@@ -632,7 +632,7 @@
 | E-2 | 서비스별 실행 방식 | 정함 | 전부 ECS on EC2(학습용). 측정용 묶음 c6i.large에 Core·queue-api를 서버 1대에 1개씩, 기타용 작은 서버 1대에 FE·queue-scheduler(2026-11-13) |
 | E-3 | 평소 꺼 두는 방법 | 미정 | 측정 때만 ALB까지 만들고 끝나면 지운다(E-4와 함께) |
 | E-4 | 인프라 정의 방식 | 미정 | Terraform 같은 코드로 정의(IaC). 켜기·끄기가 명령 하나가 된다 |
-| E-5 | 서브넷과 NAT | 미정 | 공개 서브넷 + 보안 그룹으로 ALB에서 오는 접속만 허용. NAT Gateway(시간 요금) 없음 |
+| E-5 | 서브넷과 NAT | 추천 있음 | `awsvpc` + 서버·태스크는 비공개 서브넷 + NAT Gateway(측정 때만 만들고 지움). EC2의 `awsvpc` 태스크는 공개 서브넷에서 인터넷에 못 나간다(2026-11-14 확인) |
 | E-6 | Redis 위치(Core용·queue용) | 미정 | 각각 ElastiCache. Core는 D1-4 AOF를 포기하고 복제본으로 대신할지 함께 정한다 |
 | E-7 | 비밀값 전달 | 미정 | SSM Parameter Store(표준 무료). ECS가 기동 때 환경 변수로 넣는다 |
 | E-8 | 응답 압축 | 미정 | ALB는 압축하지 않는다(미확인). Core 압축을 다시 켤지(CPU 증가) 정한다 |
@@ -685,7 +685,7 @@
   | 서버 사양 고정 | 안 됨(CPU 세대 미지정) | 됨(c6i.large) | 됨 |
   | 진단 | 컨테이너 안까지(ECS Exec). 서버 전체 CPU 내역(커널·네트워크 처리·steal)은 안 보임 | 서버 전체(SSH, `top -b -d 1`) | SSH 없음, ECS Exec만(AWS 문서). 서버 전체 지표는 Datadog 데몬으로 15초 단위 |
   | 서버 수명 | — | 우리가 정함 | 최대 14일, 패치 때 유지보수 시간대(EC2 event window)에 교체(AWS 문서) |
-  | Datadog | 태스크마다 사이드카, 태스크 자원을 나눠 씀. 로그는 FireLens 등 장치가 더 필요 | 서버마다 에이전트(지금과 같음) | 데몬 태스크 지원(Datadog 문서) |
+  | Datadog | 태스크마다 사이드카, 태스크 자원을 나눠 씀. 로그는 FireLens 등 장치가 더 필요 | 서버마다 에이전트(지금과 같음) | 데몬 태스크 지원. 이 방식으로는 컨테이너 로그를 모으지 못함(Datadog 문서) |
   | 학생 팩 한도 | Fargate 태스크 5개 | 호스트 10대 | 호스트 기준(추정) |
   | 추가 비용 | 없음(단가는 EC2보다 조금 높음) | 없음 | 서버당 관리 수수료(초 단위, 금액 미확인) |
 
@@ -708,8 +708,8 @@
   때 최신 ECS용 이미지로 만들면 부담이 작다). docker 체크를 다시 켜면 11/10의 15초 멈춤(dockerd·containerd 약 1코어)이 재현될
   수 있다(추정, E-12). 순간 폭증에는 어느 방식이든 예약 확장이 필요하고, 새 Core가 요청을 받기까지는 서버 크기보다 앱 기동
   시간(D1-3, 152초)이 길다.
-- **나중에 할 것**: 태스크 정의·서비스는 그대로 두고 용량 공급자만 바꿔 같은 사다리를 Fargate·Managed Instances에서도 재고,
-  처리량·비용·진단 차이를 남긴다. 실제 오픈용으로는 같은 사양이 모자랄 때(용량 부족 오류)를 대비해 c7i.large 같은 대체
+- **나중에 할 것**: 같은 사다리를 Fargate·Managed Instances에서도 재고 처리량·비용·진단 차이를 남긴다. 옮길 때 바뀌는 것은
+  아래 "구성"의 "다른 방식으로 옮기기"에 있다. 실제 오픈용으로는 같은 사양이 모자랄 때(용량 부족 오류)를 대비해 c7i.large 같은 대체
   종류를 허용하는 것을 검토한다(Hotstar 사례, E-0).
 - **고르지 않은 안**:
   - 혼합(측정용만 EC2, FE·scheduler는 Fargate): 서버 관리가 하나 줄지만 Datadog을 데몬·사이드카 두 방식으로 붙여야 한다.
@@ -732,9 +732,38 @@
   - **고장**: 컨테이너가 죽으면 서비스가, 서버가 죽으면 ASG가 다시 만든다.
   - **네트워크(확인 필요)**: awsvpc 방식은 태스크마다 ENI(네트워크 카드)를 받는다. c6i.large·t3.small의 ENI 한도는 3개로
     기억한다(서버 1 + 태스크 2). Datadog 에이전트는 서버 네트워크를 쓰게 해 ENI를 쓰지 않는다. 기타용 서버는 FE·scheduler로
-    딱 맞는다.
+    딱 맞는다. EC2의 `awsvpc` 태스크는 공인 IP를 받지 못해 공개 서브넷에서는 인터넷에 못 나간다(E-5).
   - **개발자가 맡는 일**: 셋 중 가장 많다. 태스크 정의·서비스·ALB는 세 방식 공통이고, AMI·시작 템플릿·ASG·용량 공급자·OS
     패치·서버당 크기 계산·ENI 한도가 더해진다. 대부분 처음 한 번이고(E-4), OS 패치는 켤 때마다 최신 AMI로 만들면 거의 없다.
+  - **다른 방식으로 옮기기(2026-11-14 AWS·Datadog 문서 확인)**: 앱 태스크(Core·queue-api·FE·scheduler)는 쉽게 옮긴다.
+    어려운 것은 서버 쪽 일(Datadog 수집, 서버 진단)이다.
+    - **처음부터 지킬 것**: 네트워크는 `awsvpc`, ALB 대상 그룹은 `ip` 형식(`awsvpc`는 `ip`만 된다). 서버 경로 마운트·
+      `privileged` 같은 서버 의존 설정은 Datadog 데몬에만 두고 앱 태스크에는 넣지 않는다.
+    - **Fargate**: 서비스의 용량 공급자를 ASG에서 `FARGATE`로 바꾸는 것은 AWS가 허용하는 전환이라 롤링으로 넘어간다
+      ([UpdateService](https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_UpdateService.html)). 태스크 정의는 새
+      버전이 필요하다. Fargate는 정해진 크기 조합만 받으므로(2 vCPU면 메모리 4~16GB,
+      [Fargate 차이](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-tasks-services.html)) 위 예시
+      1920을 2048로 바꾼다. 데몬이 없어 Datadog은 태스크마다 사이드카 + 로그 전달(FireLens 등)로 바꾼다.
+    - **Managed Instances**: 위 허용 전환 목록에 없어, 같은 대상 그룹을 쓰는 새 서비스를 만들고 옛 서비스를 0으로 줄인다고
+      본다(제자리 전환 가능 여부는 확인하지 못했다). 네트워크는 `awsvpc`·`host`를 받는다
+      ([Managed Instances 차이](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/managed-instances-tasks-services.html)).
+      Datadog 에이전트는 ECS 데몬으로 돌지만(에이전트 7.77.0 이상) 이 방식으로는 컨테이너 로그를 모으지 못해 로그는 따로
+      보낸다([Datadog](https://docs.datadoghq.com/containers/amazon_ecs/managed_instances/)).
+
+### E-5. 서브넷과 NAT
+
+- **문제(2026-11-14 확인)**: EC2에 올린 `awsvpc` 태스크는 공인 IP를 받지 못해 공개 서브넷에 두면 인터넷에 나가지 못한다
+  ([AWS 문서](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-networking-awsvpc.html)). Core는 카카오 로그인 때
+  `kauth.kakao.com/oauth/token`·`kapi.kakao.com/v2/user/me`를 서버에서 부르므로(`application*.yml`) 처음 추천(공개 서브넷,
+  NAT 없음)으로는 로그인이 깨진다. Fargate는 공개 서브넷에서 태스크에 공인 IP를 붙일 수 있어 이 문제가 없다.
+- **선택지**:
+  - A. `awsvpc` + 서버·태스크는 비공개 서브넷 + NAT Gateway: Fargate·Managed Instances로 옮길 때 네트워크를 그대로 쓴다.
+    NAT는 시간·전송량 요금이지만 E-3대로 측정 때만 만들고 지우면 그 시간만 낸다(단가 미확인). 서버 SSH는 공인 IP가 없으니
+    SSM Session Manager 같은 다른 길로 한다.
+  - B. `host` 모드: 서버 1대에 1개라 포트가 겹치지 않는다. NAT가 필요 없고 지금 compose에 가깝다. 대상 그룹은 `instance`
+    형식이다. Managed Instances는 `host`를 받지만 Fargate로 갈 때는 `awsvpc`와 `ip` 대상 그룹으로 다시 만든다.
+  - bridge는 B와 같은 재작업에 동적 포트까지 더해져 뺀다.
+- **추천**: A. Fargate·Managed Instances와 비교하는 것이 E-2의 "나중에 할 것"이라 옮기기 쉬운 쪽을 고른다.
 
 ### E-6. Redis 위치(queue 포함)
 
