@@ -630,7 +630,7 @@
 | E-0 | 규모 가정 | 정함 | 초당 수십만 명 오픈 월 2~3일, 초당 1만 명 월 10일, 오픈당 약 30분 |
 | E-1 | EC2 2대 단계를 건너뛸지 | 정함 | 바로 ECS. ACM 인증서(`oneticket.site`, `*.oneticket.site`, 서울)는 11/13 발급, 아직 미사용 |
 | E-2 | 서비스별 실행 방식 | 정함 | 전부 ECS on EC2(같은 사양 측정·서버 단위 진단). 측정용 묶음 c6i.large에 Core·queue-api를 서버 1대에 1개씩, 기타용 작은 서버 1대에 FE·queue-scheduler(2026-11-15 세 방식을 다시 비교하고 확정) |
-| E-3 | 평소 꺼 두는 방법 | 추천 있음 | 실사용자 없는 부하 테스트용이라 평소 전부 끈다. ECS 서비스·ASG는 0, ALB·NAT·ElastiCache는 중지 기능이 없어 테스트 뒤 지운다(E-4). RDS는 지금처럼 중지 |
+| E-3 | 평소 꺼 두는 방법 | 정함 | Terraform 변수 하나로 켜고 끈다. 끄면 ALB·NAT·ElastiCache 삭제, ECS 서비스·서버 0, RDS 중지. 무료인 것(VPC, ECS 설정 등)은 남긴다(2026-11-15) |
 | E-4 | 인프라 정의 방식 | 정함 | Terraform. ECS 전환으로 새로 만드는 리소스는 Terraform으로 만들고 지운다. 넣을 범위·상태 파일 위치는 구현 때(2026-11-15) |
 | E-5 | 서브넷과 NAT | 추천 있음 | `awsvpc` + 서버·태스크는 비공개 서브넷 + NAT Gateway(측정 때만 만들고 지움). EC2의 `awsvpc` 태스크는 공개 서브넷에서 인터넷에 못 나간다(2026-11-14 확인) |
 | E-6 | Redis 위치(Core용·queue용) | 미정 | 각각 ElastiCache. Core는 D1-4 AOF를 포기하고 복제본으로 대신할지 함께 정한다 |
@@ -764,6 +764,34 @@
       Datadog 에이전트는 ECS 데몬으로 돌지만(에이전트 7.77.0 이상) 이 방식으로는 컨테이너 로그를 모으지 못해 로그는 따로
       보낸다([Datadog](https://docs.datadoghq.com/containers/amazon_ecs/managed_instances/)).
 
+### E-3. 평소 꺼 두는 방법
+
+- **결정(2026-11-15)**: 켜기·끄기를 Terraform 변수 하나(`on`)로 한다. 꺼져 있는 동안 무료인 것은 남기고, 중지 기능이 없어 요금이
+  나가는 것만 지운다.
+
+  | 명령 | 하는 일 |
+  | --- | --- |
+  | `terraform apply -var="on=true"` | RDS 시작, ALB·NAT Gateway·ElastiCache 생성, ECS 서비스 개수와 서버 대수를 측정 구성으로 올림, DNS 반영(E-10) |
+  | `terraform apply -var="on=false"` | ALB·NAT Gateway·ElastiCache 삭제, ECS 서비스 개수·서버 대수 0, RDS 중지 |
+
+  꺼진 동안 남는 것은 VPC·서브넷·보안 그룹·대상 그룹·IAM 역할, ECS 클러스터·태스크 정의·서비스(개수 0), 서버 묶음(0대)이고 모두
+  요금이 없다. RDS는 중지 상태로 데이터를 유지한다.
+- **고른 이유**: 실사용자가 없는 부하 테스트용이라 평소엔 전부 끈다(E-4 배경). 꺼져 있을 때도 ECS 서비스 설정이 AWS 콘솔에 남아
+  보인다. RDS 시작·중지도 같은 명령에 들어가 손으로 할 일이 없고, RDS가 7일 뒤 자동으로 다시 켜져도 `on=false`로 한 번 더
+  `apply`하면 다시 중지된다.
+- **감수하는 것**: ALB·NAT Gateway·ElastiCache 블록마다 `count = var.on ? 1 : 0` 같은 조건을 붙여 파일이 조금 복잡해진다. 켜는
+  시간은 전부 지우는 방식과 거의 같다. 오래 걸리는 ALB·NAT·Redis 생성과 서버 부팅·Core 기동(152초)은 어느 방식이든 매번 한다.
+  ElastiCache는 지울 때 데이터가 사라지고 새로 만들 때마다 주소가 바뀌어, 태스크 정의의 Redis 주소도 Terraform이 함께 바꾼다.
+- **구현 때 확인할 것**:
+  - 켤 때 ALB 리스너가 대상 그룹과 연결된 뒤에 서비스 개수를 올린다. 로드 밸런서와 연결되지 않은 대상 그룹으로는 태스크 등록이
+    실패할 것으로 본다(추정). Core는 RDS·Redis가 준비된 뒤 뜨게 한다.
+  - `aws_rds_instance_state`는 AWS provider의 비교적 새 리소스라 지원 버전과 동작을 공식 문서로 확인한다. 이 리소스는 `destroy`해도
+    RDS를 중지하지 않으므로 끌 때는 `destroy`가 아니라 `on=false`로 `apply`한다.
+- **고르지 않은 안**:
+  - 전부 지우기(`apply`/`destroy`): 파일이 가장 단순하지만 꺼진 동안 ECS 설정이 남지 않고, RDS 중지는 지울 때 명령을 실행하는
+    기능(destroy-time provisioner)으로 따로 넣어야 한다.
+  - RDS를 Terraform으로 생성·삭제: 끌 때 DB가 데이터째 지워진다.
+
 ### E-4. 인프라 정의 방식
 
 - **결정(2026-11-15)**: Terraform으로 정의한다. ECS 전환으로 새로 만드는 리소스는 Terraform으로 만들고 지운다. 무엇을 넣을지
@@ -784,7 +812,8 @@
   바뀔 것을 미리 본다. Cloudflare provider가 있어 만들 때마다 바뀌는 ALB 주소를 DNS에 같이 반영할 수 있다. 자료가 가장 많다.
 - **감수하는 것**: HCL과 Terraform 개념을 새로 익히고 첫 작성에 시간이 든다. 상태 파일(`terraform.tfstate`)을 잃으면 만든 것을
   지울 수 없어 보관을 챙긴다. 콘솔에서 손으로 바꾼 값은 다음 `apply`에서 파일 값으로 돌아가므로 변경은 파일에서만 한다.
-- **Terraform 밖에 두는 것**: RDS(데이터를 유지하고 지금처럼 중지·시작), ACM 인증서(11/13 발급), 이미지 저장소.
+- **Terraform 밖에 두는 것**: RDS 자체의 생성·삭제(Terraform이 관리하면 끌 때 DB가 데이터째 지워진다), ACM 인증서(11/13
+  발급), 이미지 저장소. RDS 시작·중지는 이미 있는 RDS의 상태만 바꾸는 `aws_rds_instance_state`로 Terraform에 넣는다(E-3).
 - **고르지 않은 안**:
   - 콘솔·CLI 스크립트: 테스트마다 약 40개(추정)를 만들고 지우기 어렵고 누락 위험이 크다.
   - AWS CDK·CloudFormation: 상태를 AWS가 보관하고 CDK는 Java로 쓸 수 있지만 Cloudflare를 다루지 못하고 예제가 적다.
