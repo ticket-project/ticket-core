@@ -36,31 +36,15 @@
       "Bash(git push --no-verify:*)"
     ]
   },
-  "hooks": {
-    "PostToolUse": [
-      {
-        "matcher": "Write|Edit|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/hooks/usecase-persistence-check.py\""
-          },
-          {
-            "type": "command",
-            "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/hooks/module-boundary-check.py\""
-          }
-        ]
+  "extraKnownMarketplaces": {
+    "ticket-agent-rules": {
+      "source": {
+        "source": "github",
+        "repo": "ticket-project/ticket-agent-rules"
       }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/hooks/usecase-persistence-check.py\""
-          }
-        ]
-      }
-    ]
+    }
+  },
+  "enabledPlugins": {
+    "ticket-rules@ticket-agent-rules": true
   }
 }
