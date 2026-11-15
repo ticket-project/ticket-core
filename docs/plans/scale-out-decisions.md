@@ -632,7 +632,7 @@
 | E-2 | 서비스별 실행 방식 | 정함 | 전부 ECS on EC2(같은 사양 측정·서버 단위 진단). 측정용 묶음 c6i.large에 Core·queue-api를 서버 1대에 1개씩, 기타용 작은 서버 1대에 FE·queue-scheduler(2026-11-15 세 방식을 다시 비교하고 확정) |
 | E-3 | 평소 꺼 두는 방법 | 정함 | Terraform 변수 하나로 켜고 끈다. 끄면 ALB·NAT·ElastiCache 삭제, ECS 서비스·서버 0, RDS 중지. 무료인 것(VPC, ECS 설정 등)은 남긴다(2026-11-15) |
 | E-4 | 인프라 정의 방식 | 정함 | Terraform. ECS 전환으로 새로 만드는 리소스는 Terraform으로 만들고 지운다. 넣을 범위·상태 파일 위치는 구현 때(2026-11-15) |
-| E-5 | 서브넷과 NAT | 추천 있음 | `awsvpc` + 서버·태스크는 비공개 서브넷 + NAT Gateway(측정 때만 만들고 지움). EC2의 `awsvpc` 태스크는 공개 서브넷에서 인터넷에 못 나간다(2026-11-14 확인) |
+| E-5 | 서브넷과 NAT | 정함 | `awsvpc` + 서버·태스크는 비공개 서브넷 + NAT Gateway(켤 때만 만듦). NAT 1대·서브넷 4개는 추천, RDS의 VPC 확인 뒤 확정(2026-11-15) |
 | E-6 | Redis 위치(Core용·queue용) | 미정 | 각각 ElastiCache. Core는 D1-4 AOF를 포기하고 복제본으로 대신할지 함께 정한다 |
 | E-7 | 비밀값 전달 | 미정 | SSM Parameter Store(표준 무료). ECS가 기동 때 환경 변수로 넣는다 |
 | E-8 | 응답 압축 | 미정 | ALB는 압축하지 않는다(미확인). Core 압축을 다시 켤지(CPU 증가) 정한다 |
@@ -824,14 +824,35 @@
   ([AWS 문서](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-networking-awsvpc.html)). Core는 카카오 로그인 때
   `kauth.kakao.com/oauth/token`·`kapi.kakao.com/v2/user/me`를 서버에서 부르므로(`application*.yml`) 처음 추천(공개 서브넷,
   NAT 없음)으로는 로그인이 깨진다. Fargate는 공개 서브넷에서 태스크에 공인 IP를 붙일 수 있어 이 문제가 없다.
+  지금 EC2에서 문제가 없던 것은 docker compose 컨테이너가 서버의 공인 IP로 나가기 때문이다. `awsvpc`는 태스크마다 서버와
+  별개의 네트워크 카드(ENI)와 사설 IP를 준다.
 - **선택지**:
-  - A. `awsvpc` + 서버·태스크는 비공개 서브넷 + NAT Gateway: Fargate·Managed Instances로 옮길 때 네트워크를 그대로 쓴다.
-    NAT는 시간·전송량 요금이지만 E-3대로 측정 때만 만들고 지우면 그 시간만 낸다(단가 미확인). 서버 SSH는 공인 IP가 없으니
-    SSM Session Manager 같은 다른 길로 한다.
-  - B. `host` 모드: 서버 1대에 1개라 포트가 겹치지 않는다. NAT가 필요 없고 지금 compose에 가깝다. 대상 그룹은 `instance`
-    형식이다. Managed Instances는 `host`를 받지만 Fargate로 갈 때는 `awsvpc`와 `ip` 대상 그룹으로 다시 만든다.
-  - bridge는 B와 같은 재작업에 동적 포트까지 더해져 뺀다.
-- **추천**: A. Fargate·Managed Instances와 비교하는 것이 E-2의 "나중에 할 것"이라 옮기기 쉬운 쪽을 고른다.
+
+  | | A: `awsvpc` + NAT | B: `host` | C: `bridge` |
+  | --- | --- | --- | --- |
+  | 태스크 주소 | 태스크마다 사설 IP | 서버 IP·포트를 그대로 씀 | 서버 IP, 서버 쪽 포트는 ECS가 빈 번호 배정 |
+  | 인터넷으로 나가기 | NAT Gateway | 서버 공인 IP | 서버 공인 IP |
+  | 한 서버에 Core 여러 개 | 됨(ENI 한도, 트렁킹으로 늘림) | 안 됨(8080이 겹침) | 됨 |
+  | 서버 위치·접속 | 비공개 서브넷, SSM Session Manager | 공개 서브넷, SSH | 공개 서브넷, SSH |
+  | 보안 그룹 단위 | 태스크 | 서버 | 서버 |
+  | ALB에서 열 포트 | 태스크 포트만 | 8080만 | 동적 범위 전체(32768~65535) |
+  | 나중에 Fargate로 | 그대로 | `awsvpc`·`ip` 대상 그룹으로 다시 만듦 | 다시 만듦 |
+
+- **결정(2026-11-15)**: A. `awsvpc`로 하고 서버·태스크는 비공개 서브넷에 두며 NAT Gateway로 나간다.
+- **고른 이유**: NAT 요금은 E-3대로 켤 때만 만들어 테스트 시간분이다. 서버가 인터넷에 드러나지 않고 보안 그룹을 태스크마다 건다.
+  한 서버에 태스크 여러 개도 되므로 E-2의 서버당 1개를 나중에 바꿔도 네트워크를 그대로 쓰고, Fargate 비교(E-2 나중에 할 것)
+  때도 그대로다. ECS·EKS 모두 비공개 서브넷 + NAT가 표준 구성이라 자료가 많다.
+- **감수하는 것**: NAT 요금(시간 + 지나간 데이터). 지나가는 것은 이미지 받기·Datadog 전송·카카오 호출이고, 부하 테스트 요청과
+  응답은 ALB로 오가 지나지 않는다. 서버 접속은 SSH 대신 SSM Session Manager로 한다. 한 서버에 많이 띄우려면 ENI 트렁킹을 켠다.
+- **고르지 않은 안**: B는 한 서버에 Core를 여러 개 띄울 수 없다. C는 NAT 없이 여러 개를 띄우지만 서버가 공인 IP로 드러나고
+  보안 그룹이 서버 단위이며 ALB에서 넓은 포트 범위를 열어야 하고 Fargate로 갈 때 다시 만든다.
+- **추천(RDS의 VPC·AZ를 확인한 뒤 구현 때 확정)**:
+  - **NAT Gateway 1대**: 여러 대는 AZ 장애 대비와 AZ 간 데이터 요금 때문인데, 테스트 때만 켜는 환경이고 나가는 데이터가 적다.
+    1대가 최대 100Gbps, 같은 목적지 동시 연결 55,000개다(AWS 문서 기억값). 운영이라면 AZ마다 둔다.
+  - **서브넷 4개(각 `/24`)**: 공개 2개(ALB는 AZ 2곳 이상 필요, NAT는 RDS와 같은 AZ 쪽), 비공개 2개(서버·Redis는 RDS와 같은
+    AZ의 비공개 1에 모아 AZ 간 지연·요금을 없애고, 비공개 2는 나중 AZ 분산 시험용으로 비워 둔다). RDS가 기본 VPC에 있으면
+    기존 공개 서브넷을 쓰고 비공개만 새로 만든다.
+- **확인할 것**: RDS의 VPC·AZ, c6i.large의 ENI 한도와 트렁킹 지원, NAT 서울 단가, SSM Session Manager에 필요한 서버 권한.
 
 ### E-6. Redis 위치(queue 포함)
 
