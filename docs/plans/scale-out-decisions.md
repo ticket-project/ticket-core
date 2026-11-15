@@ -630,14 +630,14 @@
 | E-0 | 규모 가정 | 정함 | 초당 수십만 명 오픈 월 2~3일, 초당 1만 명 월 10일, 오픈당 약 30분 |
 | E-1 | EC2 2대 단계를 건너뛸지 | 정함 | 바로 ECS. ACM 인증서(`oneticket.site`, `*.oneticket.site`, 서울)는 11/13 발급, 아직 미사용 |
 | E-2 | 서비스별 실행 방식 | 정함 | 전부 ECS on EC2(같은 사양 측정·서버 단위 진단). 측정용 묶음 c6i.large에 Core·queue-api를 서버 1대에 1개씩, 기타용 작은 서버 1대에 FE·queue-scheduler(2026-11-15 세 방식을 다시 비교하고 확정) |
-| E-3 | 평소 꺼 두는 방법 | 미정 | 측정 때만 ALB까지 만들고 끝나면 지운다(E-4와 함께) |
-| E-4 | 인프라 정의 방식 | 미정 | Terraform 같은 코드로 정의(IaC). 켜기·끄기가 명령 하나가 된다 |
+| E-3 | 평소 꺼 두는 방법 | 추천 있음 | 실사용자 없는 부하 테스트용이라 평소 전부 끈다. ECS 서비스·ASG는 0, ALB·NAT·ElastiCache는 중지 기능이 없어 테스트 뒤 지운다(E-4). RDS는 지금처럼 중지 |
+| E-4 | 인프라 정의 방식 | 정함 | Terraform. ECS 전환으로 새로 만드는 리소스는 Terraform으로 만들고 지운다. 넣을 범위·상태 파일 위치는 구현 때(2026-11-15) |
 | E-5 | 서브넷과 NAT | 추천 있음 | `awsvpc` + 서버·태스크는 비공개 서브넷 + NAT Gateway(측정 때만 만들고 지움). EC2의 `awsvpc` 태스크는 공개 서브넷에서 인터넷에 못 나간다(2026-11-14 확인) |
 | E-6 | Redis 위치(Core용·queue용) | 미정 | 각각 ElastiCache. Core는 D1-4 AOF를 포기하고 복제본으로 대신할지 함께 정한다 |
 | E-7 | 비밀값 전달 | 미정 | SSM Parameter Store(표준 무료). ECS가 기동 때 환경 변수로 넣는다 |
 | E-8 | 응답 압축 | 미정 | ALB는 압축하지 않는다(미확인). Core 압축을 다시 켤지(CPU 증가) 정한다 |
 | E-9 | nginx 설정 옮기기 | 미정 | 타임아웃·연결 상한·`/health`는 ALB와 Core Tomcat으로. ALB 유휴 시간 60초는 SockJS 25초 신호로 유지(D1-2) |
-| E-10 | DNS 전환 | 미정 | Cloudflare에서 `oneticket.site`·`queue.oneticket.site`를 ALB 주소(CNAME, 프록시 끔)로 |
+| E-10 | DNS 전환 | 미정 | Cloudflare에서 `oneticket.site`·`queue.oneticket.site`를 ALB 주소(CNAME)로. ALB는 만들 때마다 주소가 바뀌어 Terraform Cloudflare provider로 함께 반영할 수 있다. 프록시를 끄면 E-6의 queue `/state` Cloudflare 캐시가 동작하지 않아 함께 정한다 |
 | E-11 | 배포 | 미정 | GitHub Actions가 새 이미지로 ECS 서비스를 갱신(롤링). 이미지 저장소는 Docker Hub 그대로 또는 ECR |
 | E-12 | Datadog·로그 | 미정 | 서버마다 데몬 서비스로 에이전트 하나씩(지금과 같은 방식). 15초 멈춤 재현 여부를 첫 측정 전에 확인 |
 
@@ -763,6 +763,31 @@
       ([Managed Instances 차이](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/managed-instances-tasks-services.html)).
       Datadog 에이전트는 ECS 데몬으로 돌지만(에이전트 7.77.0 이상) 이 방식으로는 컨테이너 로그를 모으지 못해 로그는 따로
       보낸다([Datadog](https://docs.datadoghq.com/containers/amazon_ecs/managed_instances/)).
+
+### E-4. 인프라 정의 방식
+
+- **결정(2026-11-15)**: Terraform으로 정의한다. ECS 전환으로 새로 만드는 리소스는 Terraform으로 만들고 지운다. 무엇을 넣을지
+  (Cloudflare DNS는 E-10)와 상태 파일·`.tf` 파일 위치는 구현 때 정한다.
+- **왜 도구를 먼저 정하나**: 이 프로젝트는 실사용자용이 아니라 부하 테스트용이라 평소엔 꺼 두고 테스트 때만 켠다(E-3). 지금까지는
+  EC2·RDS를 중지·시작했지만, ALB·NAT Gateway·ElastiCache는 중지 기능이 없어 있는 동안 시간 요금이 나가고 멈추려면 지워야 한다.
+  그래서 테스트마다 다시 만들고, 다른 리소스와의 연결(대상 그룹, 라우팅 표 등)도 다시 이어야 한다. 손으로 하면 시간이 들고 하나만
+  빠뜨려도 요금이 계속 나가며, 같은 구성으로 다시 만들어야 측정끼리 비교할 수 있다(E-2 기준 1). E-5~E-11이 모두 이 도구의 파일로
+  구현되므로 먼저 정한다.
+
+  | 리소스 | 중지 기능 | 요금을 멈추는 방법 |
+  | --- | --- | --- |
+  | EC2, RDS | 있음 | 중지. RDS는 최대 7일 뒤 자동으로 다시 시작하고 저장 공간 요금은 계속 나간다 |
+  | ECS 서비스, ASG | 해당 없음 | 태스크 개수·서버 대수를 0으로 |
+  | ALB, NAT Gateway, ElastiCache | 없음 | 지운다. ElastiCache는 데이터도 사라진다 |
+  | VPC, 서브넷, 보안 그룹, 대상 그룹, IAM 역할 | 해당 없음 | 무료라 남겨도 된다 |
+- **고른 이유**: `terraform apply`·`destroy` 한 번으로 만들고 지우며, 만든 목록을 상태 파일에 기록해 지우기 누락이 없다. `plan`으로
+  바뀔 것을 미리 본다. Cloudflare provider가 있어 만들 때마다 바뀌는 ALB 주소를 DNS에 같이 반영할 수 있다. 자료가 가장 많다.
+- **감수하는 것**: HCL과 Terraform 개념을 새로 익히고 첫 작성에 시간이 든다. 상태 파일(`terraform.tfstate`)을 잃으면 만든 것을
+  지울 수 없어 보관을 챙긴다. 콘솔에서 손으로 바꾼 값은 다음 `apply`에서 파일 값으로 돌아가므로 변경은 파일에서만 한다.
+- **Terraform 밖에 두는 것**: RDS(데이터를 유지하고 지금처럼 중지·시작), ACM 인증서(11/13 발급), 이미지 저장소.
+- **고르지 않은 안**:
+  - 콘솔·CLI 스크립트: 테스트마다 약 40개(추정)를 만들고 지우기 어렵고 누락 위험이 크다.
+  - AWS CDK·CloudFormation: 상태를 AWS가 보관하고 CDK는 Java로 쓸 수 있지만 Cloudflare를 다루지 못하고 예제가 적다.
 
 ### E-5. 서브넷과 NAT
 
