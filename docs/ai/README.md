@@ -27,12 +27,15 @@
 
 ## 규칙 hook
 
-Claude Code는 [.claude/settings.json](../../.claude/settings.json)의 hook으로 팀 규칙을 필요한 순간에만 다시 알려 준다. 정규식은 후보만 좁히고 고칠지는 agent가 판단하며, 강제는 원본 테스트가 맡는다. 실행에 Python이 필요하고 Codex 등 다른 도구에는 적용되지 않는다. 발동 기록은 `.claude/hooks/fired.log`(커밋하지 않음)에 남겨 오탐·미탐 조정에 쓴다.
+Claude Code는 ticket-project 공용 플러그인 `ticket-rules`(마켓플레이스 [ticket-project/ticket-agent-rules](https://github.com/ticket-project/ticket-agent-rules), private)의 hook으로 팀 규칙을 필요한 순간에만 다시 알려 준다. 규칙 스크립트와 수정 절차는 그 저장소가 원본이고, 이 레포의 [.claude/settings.json](../../.claude/settings.json)은 마켓플레이스와 플러그인 사용만 등록한다. 정규식은 후보만 좁히고 고칠지는 agent가 판단하며, 강제는 원본 테스트가 맡는다. 실행에 Python이 필요하고 Codex 등 다른 도구에는 적용되지 않는다.
 
-| hook | 시점 | 원본 규칙 |
+| 규칙 | 시점 | 원본 규칙 |
 | --- | --- | --- |
-| [usecase-persistence-check](../../.claude/hooks/usecase-persistence-check.py) | 파일 작성 직후, 끝내기 직전 | `ArchitectureRulesTest`의 usecase·event persistence 구현 참조 금지 |
-| [module-boundary-check](../../.claude/hooks/module-boundary-check.py) | 파일 작성 직후 | `ModularityTests`; 허용 목록은 쓰는 쪽 module `package-info.java`의 `allowedDependencies` |
+| 팀 공통·레포 종류별 안내 | 세션 시작 | 각 레포 AGENTS.md와 팀 작업 약속 |
+| usecase·event의 persistence 구현 참조 | 파일 작성 직후, 끝내기 직전 | `ArchitectureRulesTest`의 usecase·event persistence 구현 참조 금지 |
+| 다른 module 공개 계약 밖 참조 | 파일 작성 직후 | `ModularityTests`; 허용 목록은 쓰는 쪽 module `package-info.java`의 `allowedDependencies` |
+
+플러그인을 사용자 범위로 설치하면 워크스페이스 루트처럼 이 레포 밖에서 연 세션에서도 동작한다. 설치와 자동 업데이트 켜는 법은 플러그인 저장소 README를 따른다.
 
 AI 문서는 backend encyclopedia가 되지 않게 작게 유지한다. 읽는 순서는 `AGENTS → 가장 관련 있는 문서 → 가장 작은 관련 source/tests`이며, 실제 repo 문서·코드·테스트를 generic skill보다 우선한다. 불일치는 근거와 함께 보고하고 정책을 임의로 바꾸지 않는다.
 
