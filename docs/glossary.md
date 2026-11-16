@@ -32,6 +32,11 @@ Show의 특정 상영 회차다. 회차 번호와 시작 시각을 가지며, �
 PerformanceSalesPolicy가 별도로 갖는다.
 _Avoid_: 회차 공연, Schedule, Session
 
+**대표 회차**:
+회차가 아니라 공연(Show) 단위로 들어온 요청이 기준으로 삼는 회차 하나다. 공연 좌석 배치도
+(`GET /api/v1/shows/{showId}/seats`)와 공연 상세의 등급 목록이 이 회차를 쓴다. 그 공연에서 가장 먼저 만들어진(ID가
+가장 작은) 회차이며, 좌석 배치도 요청인데 회차가 하나도 없으면 `ShowPerformanceNotFoundException`이다.
+
 **Seat**:
 Venue 안의 물리적 좌석이다. `(venue, floor, section, row, seatNo)`로 식별되며 회차와 무관하게
 존재한다. 같은 Venue 안에서는 이 조합이 유일해야 하지만, 다른 Venue라면 같은 좌석 주소 표기가
@@ -52,7 +57,8 @@ _Avoid_: `ShowGrade`(쓰지 않는다 — Show 단위 가격이라는 개념 자
 특정 Performance에서 판매하는 특정 Seat다. Performance와 Seat는 `N:M`이며 PerformanceSeat가
 그 연결을 담당한다. 그 회차에서의 판매 상태와, 정확히 하나의 PerformanceGrade에 속한다는 사실
 (`1:0..N`), 생성 시점에 스냅샷되어 이후 불변인 확정 가격을 가진다. 클라이언트와 OrderSeat가
-다루는 실제 판매 단위다.
+다루는 실제 판매 단위다. 어느 회차에서 어떤 Seat를 어떤 등급으로 팔지 정하는 일을 편성이라 하고, 그
+결과가 PerformanceSeat 행이다.
 _Avoid_: 회차석, SeatInstance, `ShowSeat`(쓰지 않는다 — Show 단위 좌석 편성 개념 자체를 쓰지
 않는다)
 
@@ -154,6 +160,8 @@ _Avoid_: 예매 시작, 주문 시작
 
 **PENDING 주문(결제 대기 주문)**:
 만들어졌지만 아직 결제되지 않은 주문이다. 결제 기한(`expiresAt`)이 지나면 만료되고, 회원은 회차당 하나만 가질 수 있다.
+결제 기한은 주문 시각에 판매 정책의 선점 시간(`holdDuration`)을 더한 값이다. 같은 길이를 정책 쪽에서는 선점 시간,
+주문 쪽에서는 결제 기한이라 부른다.
 
 **주문 종료**:
 취소와 만료를 합쳐 부르는 말이다. 둘 다 PENDING 주문을 끝내고 선점을 푸는 같은 뒤처리를 하며
