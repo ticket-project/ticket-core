@@ -16,6 +16,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import com.ticket.member.api.AuthenticatedMember;
 import com.ticket.security.http.RefreshTokenCookieWriter;
 import com.ticket.security.oauth.GetSocialLoginUrlsUseCase;
+import com.ticket.security.token.IssuedAuthTokens;
 import com.ticket.shared.web.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -45,15 +46,13 @@ public class AuthController {
                 description = "유효하지 않거나 만료된 Refresh Token")
     })
     @PostMapping("/refresh")
-    public ApiResponse<RefreshAuthTokenUseCase.Output> refresh(
+    public ApiResponse<TokenResponse> refresh(
             @Parameter(hidden = true)
                     @CookieValue(name = RefreshTokenCookieWriter.REFRESH_TOKEN_COOKIE_NAME, required = false)
                     final String refreshToken,
             @Parameter(hidden = true) final HttpServletResponse response) {
         final RefreshAuthTokenUseCase.Input input = RefreshAuthTokenUseCase.Input.from(refreshToken);
-        final RefreshAuthTokenUseCase.Result result = refreshAuthTokenUseCase.execute(input);
-        RefreshTokenCookieWriter.addRefreshTokenCookie(response, result.refreshToken(), result.refreshTokenExpiresIn());
-        return ApiResponse.success(result.output());
+        return withRefreshCookie(refreshAuthTokenUseCase.execute(input), response);
     }
 
     @Operation(summary = "OAuth2 토큰 교환", description = """
@@ -65,12 +64,10 @@ public class AuthController {
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "유효하지 않거나 만료된 인증 코드")
     })
     @PostMapping("/oauth2/token")
-    public ApiResponse<ExchangeOAuth2TokenUseCase.Output> exchangeOAuth2Token(
+    public ApiResponse<TokenResponse> exchangeOAuth2Token(
             @RequestBody @Valid final ExchangeOAuth2TokenRequest request,
             @Parameter(hidden = true) final HttpServletResponse response) {
-        final ExchangeOAuth2TokenUseCase.Result result = exchangeOAuth2TokenUseCase.execute(request.toInput());
-        RefreshTokenCookieWriter.addRefreshTokenCookie(response, result.refreshToken(), result.refreshTokenExpiresIn());
-        return ApiResponse.success(result.output());
+        return withRefreshCookie(exchangeOAuth2TokenUseCase.execute(request.toInput()), response);
     }
 
     @Operation(summary = "소셜 로그인 URL 조회", description = "Google, Kakao 소셜 로그인 진입 URL을 반환합니다.")
@@ -100,6 +97,26 @@ public class AuthController {
             return ApiResponse.success(output);
         } finally {
             RefreshTokenCookieWriter.deleteRefreshTokenCookie(response);
+        }
+    }
+
+    /** refresh token은 HttpOnly 쿠키로만 내보내고 본문에는 {@link TokenResponse}만 싣는다. */
+    private static ApiResponse<TokenResponse> withRefreshCookie(
+            final IssuedAuthTokens tokens, final HttpServletResponse response) {
+        RefreshTokenCookieWriter.addRefreshTokenCookie(response, tokens.refreshToken(), tokens.refreshTokenExpiresIn());
+        return ApiResponse.success(
+                new TokenResponse(tokens.accessToken(), tokens.tokenType(), tokens.expiresIn(), tokens.memberId()));
+    }
+
+    /**
+     * 토큰 재발급·OAuth2 교환의 응답 본문이다. <b>refreshToken 필드를 두지 않는다</b> — refresh token은 HttpOnly 쿠키로만 나간다. component 순서가 JSON
+     * 필드 순서다.
+     */
+    public record TokenResponse(String accessToken, String tokenType, long expiresIn, Long memberId) {
+        @Override
+        public String toString() {
+            return "TokenResponse[accessToken=[REDACTED], tokenType=" + tokenType + ", expiresIn=" + expiresIn
+                    + ", memberId=" + memberId + ']';
         }
     }
 }

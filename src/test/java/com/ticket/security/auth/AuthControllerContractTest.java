@@ -3,6 +3,7 @@ package com.ticket.security.auth;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -25,6 +26,7 @@ import com.ticket.security.exception.SecurityErrorCode;
 import com.ticket.security.exception.handler.SecurityExceptionHandler;
 import com.ticket.security.http.AuthenticatedMemberArgumentResolver;
 import com.ticket.security.oauth.GetSocialLoginUrlsUseCase;
+import com.ticket.security.token.IssuedAuthTokens;
 import com.ticket.shared.exception.handler.GlobalExceptionHandler;
 
 @SuppressWarnings("NonAsciiCharacters")
@@ -65,10 +67,8 @@ class AuthControllerContractTest {
     @Test
     void 리프레시_API는_성공_응답과_refresh_cookie를_내린다() throws Exception {
         when(refreshAuthTokenUseCase.execute(any(RefreshAuthTokenUseCase.Input.class)))
-                .thenReturn(new RefreshAuthTokenUseCase.Result(
-                        new RefreshAuthTokenUseCase.Output("new-access-token", "Bearer", 1800L, 1L),
-                        "new-refresh-token",
-                        1209600L));
+                .thenReturn(
+                        new IssuedAuthTokens("new-access-token", "new-refresh-token", "Bearer", 1800L, 1209600L, 1L));
 
         mockMvc.perform(post("/api/v1/auth/refresh").cookie(new MockCookie("refresh_token", "refresh-token")))
                 .andExpect(status().isOk())
@@ -78,16 +78,22 @@ class AuthControllerContractTest {
                 .andExpect(jsonPath("$.data.memberId").value(1))
                 .andExpect(header().string(
                                 "Set-Cookie", org.hamcrest.Matchers.containsString("refresh_token=new-refresh-token")))
-                .andExpect(jsonPath("$.error").isEmpty());
+                .andExpect(jsonPath("$.error").isEmpty())
+                // 본문은 글자 단위로 고정한다. refresh token은 HttpOnly 쿠키로만 나가고 본문에 실리면 안 된다.
+                .andExpect(jsonPath("$.data.refreshToken").doesNotExist())
+                .andExpect(content()
+                        .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("new-refresh-token"))))
+                .andExpect(
+                        content()
+                                .string(
+                                        "{\"data\":{\"accessToken\":\"new-access-token\",\"tokenType\":\"Bearer\",\"expiresIn\":1800,\"memberId\":1},\"error\":null,\"result\":\"SUCCESS\"}"));
     }
 
     @Test
     void OAuth2_token_API는_성공_응답과_refresh_cookie를_내린다() throws Exception {
         when(exchangeOAuth2TokenUseCase.execute(any(ExchangeOAuth2TokenUseCase.Input.class)))
-                .thenReturn(new ExchangeOAuth2TokenUseCase.Result(
-                        new ExchangeOAuth2TokenUseCase.Output("oauth-access-token", "Bearer", 1800L, 7L),
-                        "oauth-refresh-token",
-                        1209600L));
+                .thenReturn(new IssuedAuthTokens(
+                        "oauth-access-token", "oauth-refresh-token", "Bearer", 1800L, 1209600L, 7L));
 
         mockMvc.perform(post("/api/v1/auth/oauth2/token")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -104,7 +110,14 @@ class AuthControllerContractTest {
                 .andExpect(header().string(
                                 "Set-Cookie",
                                 org.hamcrest.Matchers.containsString("refresh_token=oauth-refresh-token")))
-                .andExpect(jsonPath("$.error").isEmpty());
+                .andExpect(jsonPath("$.error").isEmpty())
+                .andExpect(jsonPath("$.data.refreshToken").doesNotExist())
+                .andExpect(content()
+                        .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("oauth-refresh-token"))))
+                .andExpect(
+                        content()
+                                .string(
+                                        "{\"data\":{\"accessToken\":\"oauth-access-token\",\"tokenType\":\"Bearer\",\"expiresIn\":1800,\"memberId\":7},\"error\":null,\"result\":\"SUCCESS\"}"));
     }
 
     @Test
