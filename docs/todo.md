@@ -393,6 +393,23 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
 - **수동 구성 문서에 이번에 겪은 것 반영.** 새 보안 그룹의 아웃바운드 규칙이 비면 서버가 ECS에 등록되지 못한다. DAEMON
   태스크가 남으면 서버가 줄지 않는다. 두 가지를 [ECS 수동 구성](plans/ecs-manual-setup.md) 해당 단계에 적는다.
 
+## ECS 전환(2026-11-16)에서 남은 것
+
+[ECS 수동 구성](plans/ecs-manual-setup.md) A~J를 마치고 `ops/terraform`으로 가져온 뒤 `on=false`로 꺼 둔 상태에서 남은 일이다.
+
+- **RDS 자동 재시작.** AWS는 멈춘 RDS를 7일 뒤 저절로 켠다. 2026-11-16에 멈췄으므로 2026-11-23 전에
+  `terraform apply -var on=false`를 다시 실행해 끈다. 켜진 채 두면 시간당 요금이 나간다.
+- **측정용 서버 묶음의 CloudFormation 스택.** 콘솔이 만든 스택이 measure 시작 템플릿·Auto Scaling 그룹·용량 공급자를 아직
+  함께 소유한다. 스택을 지우면 Terraform이 관리하는 이 셋도 지워지므로, 스택에서 떼어 낸(retain) 뒤 지울지 그대로 둘지 정한다.
+- **용량 공급자가 서버를 0대로 줄이지 않는다.** 2026-11-16 태스크 0개, Datadog 에이전트 서비스 삭제 뒤에도
+  `CapacityProviderReservation`이 100에 머물러 서버 3대를 직접 종료했다. 원인은 확인하지 못했다. 끌 때마다 손으로 끄지 않도록
+  원인을 찾는다. 그동안의 수동 절차는 [Terraform README](../ops/terraform/README.md)에 있다.
+- **Datadog 에이전트 이미지 버전 고정.** 태스크 정의가 `latest`를 받아 켤 때마다 버전이 달라질 수 있다. 버전 태그로 고정한다.
+- **Cloudflare DNS를 Terraform으로(E-10).** 켜고 끌 때마다 A 레코드와 ALB 주소를 손으로 바꾼다. Cloudflare provider용 API
+  토큰을 만들고 레코드를 가져온다.
+- **수동 구성 문서에 이번에 겪은 것 반영.** 새 보안 그룹의 아웃바운드 규칙이 비면 서버가 ECS에 등록되지 못한다. DAEMON
+  태스크가 남으면 서버가 줄지 않는다. 두 가지를 [ECS 수동 구성](plans/ecs-manual-setup.md) 해당 단계에 적는다.
+
 ## 다른 저장소
 
 - gatling-test의 capacity 스크립트 README(`../gatling-test/scripts/capacity/README.md`)는 03 시나리오를 다섯 요청으로, 조회 응답에 공연 요약·주문 조회를 넣어
