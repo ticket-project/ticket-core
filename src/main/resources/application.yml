@@ -83,6 +83,9 @@ logging:
 server:
   forward-headers-strategy: framework
   tomcat:
+    # ALB 유휴 시간(60초)보다 길게 둔다. 같거나 짧으면 Tomcat이 막 닫은 연결에 ALB가 요청을 보내 가끔 502가 난다
+    # (기본값은 connection-timeout과 같은 60초). scale-out-decisions E-9.
+    keep-alive-timeout: 75s
     mbeanregistry:
       enabled: true
 
