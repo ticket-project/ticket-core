@@ -46,7 +46,7 @@ class CancelOrderUseCaseTest {
     @Test
     void execute는_짧은_쓰기_트랜잭션에서_실행된다() throws NoSuchMethodException {
         Transactional transactional = CancelOrderUseCase.class
-                .getDeclaredMethod("execute", CancelOrderUseCase.Input.class)
+                .getDeclaredMethod("execute", OrderKeyInput.class)
                 .getAnnotation(Transactional.class);
 
         assertThat(transactional).isNotNull();
@@ -59,7 +59,7 @@ class CancelOrderUseCaseTest {
         when(orderRepository.findByOrderKeyAndMemberIdForUpdate("order-key", 1L))
                 .thenReturn(Optional.of(order));
 
-        service.execute(new CancelOrderUseCase.Input("order-key", 1L));
+        service.execute(new OrderKeyInput("order-key", 1L));
 
         verify(orderRepository).findByOrderKeyAndMemberIdForUpdate("order-key", 1L);
         verify(orderTerminationService).cancel(order, expectedNow);
@@ -69,7 +69,7 @@ class CancelOrderUseCaseTest {
     void 본인_주문이_없으면_권한예외를_던진다() {
         when(orderRepository.findByOrderKeyAndMemberIdForUpdate("missing", 1L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.execute(new CancelOrderUseCase.Input("missing", 1L)))
+        assertThatThrownBy(() -> service.execute(new OrderKeyInput("missing", 1L)))
                 .isInstanceOf(BookingException.class)
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E5003);
     }
@@ -81,7 +81,7 @@ class CancelOrderUseCaseTest {
         when(orderRepository.findByOrderKeyAndMemberIdForUpdate("order-key", 1L))
                 .thenReturn(Optional.of(order));
 
-        assertThatThrownBy(() -> service.execute(new CancelOrderUseCase.Input("order-key", 1L)))
+        assertThatThrownBy(() -> service.execute(new OrderKeyInput("order-key", 1L)))
                 .isInstanceOf(BookingException.class)
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E5002);
 
@@ -103,7 +103,7 @@ class CancelOrderUseCaseTest {
         when(orderRepository.findByOrderKeyAndMemberIdForUpdate("order-key", 1L))
                 .thenReturn(Optional.of(order));
 
-        assertThatThrownBy(() -> service.execute(new CancelOrderUseCase.Input("order-key", 1L)))
+        assertThatThrownBy(() -> service.execute(new OrderKeyInput("order-key", 1L)))
                 .isInstanceOf(BookingException.class)
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E5002);
 

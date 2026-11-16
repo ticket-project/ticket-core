@@ -110,7 +110,7 @@ class SeatLeaseIntegrationTest extends BookingE2ETestSupport {
         final long canceler = memberId();
         final String orderKey = create(canceler, seat, inMinutes(10));
 
-        cancelOrderUseCase.execute(new CancelOrderUseCase.Input(orderKey, canceler));
+        cancelOrderUseCase.execute(new OrderKeyInput(orderKey, canceler));
 
         create(memberId(), seat, inMinutes(10));
         assertThat(countOrdersOf(seat)).isEqualTo(2L);

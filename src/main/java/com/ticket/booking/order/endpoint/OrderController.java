@@ -20,6 +20,7 @@ import com.ticket.booking.order.usecase.CancelOrderUseCase;
 import com.ticket.booking.order.usecase.CreateOrderUseCase;
 import com.ticket.booking.order.usecase.GetOrderDetailUseCase;
 import com.ticket.booking.order.usecase.GetOrderStatusUseCase;
+import com.ticket.booking.order.usecase.OrderKeyInput;
 import com.ticket.member.api.AuthenticatedMember;
 import com.ticket.shared.web.ApiResponse;
 
@@ -92,7 +93,7 @@ public class OrderController {
             @Parameter(description = "주문 키", example = "ORDER-3f24c6bc355148f6bf941f0b2f2a6c2b") @PathVariable @NotBlank
                     final String orderKey,
             @Parameter(hidden = true) final AuthenticatedMember member) {
-        final GetOrderDetailUseCase.Input input = new GetOrderDetailUseCase.Input(orderKey, member.memberId());
+        final OrderKeyInput input = new OrderKeyInput(orderKey, member.memberId());
         final GetOrderDetailUseCase.Output output = getOrderDetailUseCase.execute(input);
         return ApiResponse.success(output);
     }
@@ -107,7 +108,7 @@ public class OrderController {
             @Parameter(description = "주문 키", example = "ORDER-3f24c6bc355148f6bf941f0b2f2a6c2b") @PathVariable @NotBlank
                     final String orderKey,
             @Parameter(hidden = true) final AuthenticatedMember member) {
-        final GetOrderStatusUseCase.Input input = new GetOrderStatusUseCase.Input(orderKey, member.memberId());
+        final OrderKeyInput input = new OrderKeyInput(orderKey, member.memberId());
         final GetOrderStatusUseCase.Output output = getOrderStatusUseCase.execute(input);
         return ApiResponse.success(output);
     }
@@ -122,7 +123,7 @@ public class OrderController {
             @Parameter(description = "주문 키", example = "ORDER-3f24c6bc355148f6bf941f0b2f2a6c2b") @PathVariable @NotBlank
                     final String orderKey,
             @Parameter(hidden = true) final AuthenticatedMember member) {
-        cancelOrderUseCase.execute(new CancelOrderUseCase.Input(orderKey, member.memberId()));
+        cancelOrderUseCase.execute(new OrderKeyInput(orderKey, member.memberId()));
         return ApiResponse.success();
     }
 }

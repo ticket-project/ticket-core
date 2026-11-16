@@ -41,7 +41,7 @@ class GetOrderStatusUseCaseTest {
     void 결제대기_주문의_남은시간을_반환한다() {
         when(repository.findByOrderKeyAndMemberId("order-key", 1L)).thenReturn(Optional.of(order()));
 
-        GetOrderStatusUseCase.Output output = useCase.execute(new GetOrderStatusUseCase.Input("order-key", 1L));
+        GetOrderStatusUseCase.Output output = useCase.execute(new OrderKeyInput("order-key", 1L));
 
         assertThat(output.status()).isEqualTo(OrderState.PENDING);
         assertThat(output.remainingSeconds()).isEqualTo(600L);
@@ -61,7 +61,7 @@ class GetOrderStatusUseCaseTest {
                 "올림픽홀");
         when(repository.findByOrderKeyAndMemberId("order-key", 1L)).thenReturn(Optional.of(expired));
 
-        GetOrderStatusUseCase.Output output = useCase.execute(new GetOrderStatusUseCase.Input("order-key", 1L));
+        GetOrderStatusUseCase.Output output = useCase.execute(new OrderKeyInput("order-key", 1L));
 
         assertThat(output.status()).isEqualTo(OrderState.EXPIRED);
         assertThat(output.remainingSeconds()).isZero();
@@ -72,7 +72,7 @@ class GetOrderStatusUseCaseTest {
     void 본인_주문이_없으면_권한예외를_던진다() {
         when(repository.findByOrderKeyAndMemberId("missing", 1L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> useCase.execute(new GetOrderStatusUseCase.Input("missing", 1L)))
+        assertThatThrownBy(() -> useCase.execute(new OrderKeyInput("missing", 1L)))
                 .isInstanceOf(BookingException.class)
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E5003);
     }

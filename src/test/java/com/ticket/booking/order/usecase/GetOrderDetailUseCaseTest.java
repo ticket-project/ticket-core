@@ -50,7 +50,7 @@ class GetOrderDetailUseCaseTest {
         when(orderRepository.findDetailByOrderKeyAndMemberId("order-key", 1L)).thenReturn(Optional.of(order()));
         when(memberLookupApi.getProfile(1L)).thenReturn(new MemberSnapshot(1L, "홍길동", "user@example.com"));
 
-        GetOrderDetailUseCase.Output output = useCase.execute(new GetOrderDetailUseCase.Input("order-key", 1L));
+        GetOrderDetailUseCase.Output output = useCase.execute(new OrderKeyInput("order-key", 1L));
 
         assertThat(output.orderKey()).isEqualTo("order-key");
         assertThat(output.show().title()).isEqualTo("뮤지컬");
@@ -71,7 +71,7 @@ class GetOrderDetailUseCaseTest {
         when(orderRepository.findDetailByOrderKeyAndMemberId("order-key", 1L)).thenReturn(Optional.of(order));
         when(memberLookupApi.getProfile(1L)).thenReturn(new MemberSnapshot(1L, "홍길동", "user@example.com"));
 
-        GetOrderDetailUseCase.Output output = useCase.execute(new GetOrderDetailUseCase.Input("order-key", 1L));
+        GetOrderDetailUseCase.Output output = useCase.execute(new OrderKeyInput("order-key", 1L));
 
         assertThat(output.tickets().count()).isEqualTo(2);
         assertThat(output.tickets().seats())
@@ -87,7 +87,7 @@ class GetOrderDetailUseCaseTest {
         when(orderRepository.findDetailByOrderKeyAndMemberId("order-key", 1L)).thenReturn(Optional.of(order()));
         when(memberLookupApi.getProfile(1L)).thenReturn(new MemberSnapshot(1L, "홍길동", "user@example.com"));
 
-        GetOrderDetailUseCase.Output output = useCase.execute(new GetOrderDetailUseCase.Input("order-key", 1L));
+        GetOrderDetailUseCase.Output output = useCase.execute(new OrderKeyInput("order-key", 1L));
 
         assertThat(output.show().title()).isEqualTo("뮤지컬");
         assertThat(output.tickets().seats().getFirst().price()).isEqualByComparingTo("120000");
@@ -97,7 +97,7 @@ class GetOrderDetailUseCaseTest {
     void 본인_주문이_없으면_권한예외를_던진다() {
         when(orderRepository.findDetailByOrderKeyAndMemberId("missing", 1L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> useCase.execute(new GetOrderDetailUseCase.Input("missing", 1L)))
+        assertThatThrownBy(() -> useCase.execute(new OrderKeyInput("missing", 1L)))
                 .isInstanceOf(BookingException.class)
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E5003);
 
@@ -109,7 +109,7 @@ class GetOrderDetailUseCaseTest {
         when(orderRepository.findDetailByOrderKeyAndMemberId("order-key", 1L)).thenReturn(Optional.of(order()));
         when(memberLookupApi.getProfile(1L)).thenThrow(new NotFoundException());
 
-        assertThatThrownBy(() -> useCase.execute(new GetOrderDetailUseCase.Input("order-key", 1L)))
+        assertThatThrownBy(() -> useCase.execute(new OrderKeyInput("order-key", 1L)))
                 .isInstanceOf(NotFoundException.class);
     }
 
