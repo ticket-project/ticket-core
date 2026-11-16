@@ -42,8 +42,8 @@ import com.ticket.show.api.PerformanceSaleInfoApi;
 import com.ticket.show.api.PerformanceSaleSnapshot;
 
 /**
- * 예매 전 확인을 고정한다. 판매 정책·입장권·회원 확인의 분기는 {@link CreateOrderUseCaseTest}가 이 reader를 실제로 조립해 관찰한다. 여기서는 진행 중 주문과 좌석 판매 상태
- * 확인, 확인 순서, 그리고 이 bean이 남은 이유인 읽기 전용 트랜잭션 계약을 본다.
+ * 예매 전 확인을 고정한다. 판매 정책·입장권·회원 확인의 분기는 {@link CreateOrderUseCaseTest}가 이 reader를 실제로 조립해 관찰한다. 여기서는 좌석 판매 상태 확인, 확인 순서,
+ * 그리고 이 bean이 남은 이유인 읽기 전용 트랜잭션 계약을 본다.
  */
 @SuppressWarnings("NonAsciiCharacters")
 @ExtendWith(MockitoExtension.class)

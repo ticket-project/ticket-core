@@ -504,8 +504,8 @@ class CreateOrderUseCaseTest {
     }
 
     /**
-     * 예매 전 확인은 {@link BookingPreflightReader}의 읽기 트랜잭션이 맡는다. 이 use case는 어느 method에서도 DB 트랜잭션을 열지 않는다 — 열면 분산락 대기·Redis
-     * 왕복이 그 안에 들어가 connection을 오래 쥔다.
+     * 예매 전 확인은 {@link BookingPreflightReader}의 읽기 트랜잭션이 맡는다. 이 use case는 어느 method에서도 DB 트랜잭션을 열지 않는다 — 열면 Redis 왕복이 그
+     * 안에 들어가 connection을 오래 쥔다.
      */
     @Test
     void use_case의_어느_method도_트랜잭션을_직접_열지_않는다() {
