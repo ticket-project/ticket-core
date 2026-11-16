@@ -56,7 +56,7 @@ KOPIS 공연목록 조회(`pblprfr`)는 개발가이드 기준 기간이 **최�
 - **등록일**: 새로 넣는 행의 `created_at`은 **실제 수집·등록 시각**이다. 최신순 정렬의 기준이 이 값이라, 고정값을 쓰면 새 공연이 최신순 상단에 올라오지 못한다. **기존 행의 등록일은 건드리지 않는다.**
 - **카테고리·기간 균형**: 후보를 (카테고리 x 조회 구간)으로 나눠 번갈아 고른다. KOPIS 목록은 장르가 몰려 나오는 구간이 있어 앞에서부터 자르면 한 카테고리가 `--target`을 다 먹고, 구간을 안 섞으면 공연 기간이 앞으로 몰린다.
 - **조회수(`view_count`)**: 신규 수집분은 **130,000~220,000**을 받는다. 기존 시드가 12,000~125,000이라 **인기순 목록 상단을 신규 공연이 차지한다.** 이 값은 실측 지표가 아니라 시드가 만드는 합성값이고, "얼마나 인기 있는가"가 아니라 "테스트 화면 어디에 노출할 것인가"를 정하는 손잡이다. 실제 조회수 집계가 들어오면 덮여야 한다. 대역 안에서는 `mt20id` 해시로 흩어 놓아 배너(최신순)와 목록(인기순)의 상위 구성이 서로 달라진다.
-- **백업**: 병합 전 `kopis-curated.sql.bak` 생성.
+- **되돌리기**: 백업 파일을 만들지 않는다. 시드 SQL은 git이 추적하므로 `git checkout -- seed/sql/kopis-curated.sql`로 되돌린다.
 - **장르 매핑**: `genre-map.mjs` 참고. 복합/기타 등 매핑 불가 장르는 스킵.
 - **회차·판매정책**: 회차마다 `PERFORMANCES`(일정)와 `BOOKING_PERFORMANCE_SALES_POLICIES`(접수 기간·선점 한도, `FORCE_OFF`) 두 줄을 만든다. 회차가 모두 같은 날이면 최대 3일로 흩고, 공연의 종료일·표시 판매 종료는 마지막 회차와 그 접수 마감에 맞춘다. `CuratedSeedStatementsTest`가 파일 전체에서 이 규칙을 확인한다.
 - **좌석/등급**: `SEATS` 복제와 `GRADES` / `PERFORMANCE_GRADES` / `PERFORMANCE_SEATS`는 SQL 파일 안의 `INSERT ... SELECT`가 신규 VENUES·SHOWS·PERFORMANCES에 자동 적용하므로 별도 생성하지 않는다. 끼워 넣는 지점은 아래 "병합 지점" 참고.
@@ -85,7 +85,7 @@ node --test "seed/kopis/*.test.mjs"
 대부분의 공연이 예매중이 되게 한다. 파일을 그 자리에서 고치고 백업을 만들지 않는다
 (`python seed/kopis/reschedule-dates.py seed/sql/kopis-curated.sql`).
 
-문제가 있으면 `kopis-curated.sql.bak`으로 복원한다.
+문제가 있으면 `git checkout -- seed/sql/kopis-curated.sql`로 되돌린다.
 
 ## 병합 지점
 
