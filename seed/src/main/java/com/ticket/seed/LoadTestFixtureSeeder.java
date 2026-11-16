@@ -30,8 +30,7 @@ final class LoadTestFixtureSeeder implements SeedTask {
     /** 부하 픽스처 ID 대역의 시작이다. 이보다 작은 ID는 공용 시드다. 대형 대역도 이보다 크다. */
     static final long ID_BASE = 910000000L;
 
-    static final int SEAT_COUNT = 2000;
-    static final Size STANDARD = new Size(ID_BASE, SEAT_COUNT, 50, 500, 356);
+    static final Size STANDARD = new Size(ID_BASE, 2000, 50, 500, 356);
     static final Size LARGE = new Size(920000000L, 15_000, 150, 1400, 850);
     private static final String CREATED_BY = "LOAD_TEST_FIXTURE";
     private static final int SEATS_PER_SECTION = 200;

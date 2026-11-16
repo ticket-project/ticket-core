@@ -33,7 +33,7 @@ import com.ticket.seed.support.SeedTestDatabase;
 class SeedLocalTest {
     private static final long FIXTURE_ID_BASE = LoadTestFixtureSeeder.ID_BASE;
     private static final int FIXTURE_PERFORMANCE_COUNT = 8;
-    private static final int FIXTURE_SEAT_COUNT = LoadTestFixtureSeeder.SEAT_COUNT;
+    private static final int FIXTURE_SEAT_COUNT = LoadTestFixtureSeeder.STANDARD.seatCount();
     private static final int MEMBER_COUNT = 25;
 
     private static String jdbcUrl;
