@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -27,7 +28,6 @@ import com.ticket.booking.seat.usecase.GetSeatStatusUseCase.SeatStatus;
 import com.ticket.booking.seat.usecase.SeatAvailabilityBitsReader;
 import com.ticket.member.api.AuthenticatedMember;
 import com.ticket.security.exception.handler.SecurityExceptionHandler;
-import com.ticket.security.http.AuthenticatedMemberArgumentResolver;
 import com.ticket.shared.exception.handler.GlobalExceptionHandler;
 import com.ticket.show.api.PerformanceSummarySnapshot;
 
@@ -51,7 +51,7 @@ class PerformanceSeatQueryControllerContractTest {
                 getPerformanceSeatMapUseCase,
                 getSeatOccupancyUseCase);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
-                .setCustomArgumentResolvers(new AuthenticatedMemberArgumentResolver())
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(
                         new GlobalExceptionHandler(), new BookingExceptionHandler(), new SecurityExceptionHandler())
                 .build();

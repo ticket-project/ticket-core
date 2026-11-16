@@ -17,6 +17,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -37,7 +38,7 @@ import com.ticket.security.jwt.JwtAccessTokenCodec;
  */
 @WebMvcTest(controllers = ApiSecurityConfigTest.TestController.class)
 @ContextConfiguration(classes = TicketApplication.class)
-@Import({ApiSecurityConfig.class, SecurityWebMvcConfig.class, ApiSecurityConfigTest.TestController.class})
+@Import({ApiSecurityConfig.class, ApiSecurityConfigTest.TestController.class})
 @TestPropertySource(properties = "app.cors.allowed-origins=http://localhost:3000")
 @SuppressWarnings("NonAsciiCharacters")
 class ApiSecurityConfigTest {
@@ -191,7 +192,7 @@ class ApiSecurityConfigTest {
         }
 
         @GetMapping("/api/v1/private-test")
-        public String privateApi(final AuthenticatedMember memberPrincipal) {
+        public String privateApi(@AuthenticationPrincipal final AuthenticatedMember memberPrincipal) {
             return memberPrincipal.memberId() + ":" + memberPrincipal.role();
         }
 
@@ -206,7 +207,7 @@ class ApiSecurityConfigTest {
         }
 
         @GetMapping("/api/v1/members/me/likes")
-        public String myLikes(final AuthenticatedMember member) {
+        public String myLikes(@AuthenticationPrincipal final AuthenticatedMember member) {
             return member.memberId().toString();
         }
 

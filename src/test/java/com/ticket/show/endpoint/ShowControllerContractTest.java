@@ -21,13 +21,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.ticket.member.api.AuthenticatedMember;
 import com.ticket.member.exception.handler.MemberExceptionHandler;
 import com.ticket.security.exception.handler.SecurityExceptionHandler;
-import com.ticket.security.http.AuthenticatedMemberArgumentResolver;
 import com.ticket.shared.api.CursorPage;
 import com.ticket.shared.exception.handler.GlobalExceptionHandler;
 import com.ticket.show.domain.show.SaleDisplayStatus;
@@ -143,13 +143,8 @@ class ShowControllerContractTest {
         verifyNoInteractions(likes);
     }
 
-    @Test
-    void 찜_목록은_인증_정보가_없으면_401을_반환한다() throws Exception {
-        GetMyShowLikesUseCase likes = mock(GetMyShowLikesUseCase.class);
-        SecurityContextHolder.clearContext();
-        likesMockMvc(likes).perform(get("/api/v1/members/me/likes")).andExpect(status().isUnauthorized());
-        verifyNoInteractions(likes);
-    }
+    // 인증 정보 없는 찜 목록 요청의 401은 컨트롤러가 아니라 Security 필터가 낸다(컨트롤러에 닿기 전).
+    // 그 계약은 ApiSecurityConfigTest.내_찜_목록은_인증을_요구한다가 실제 필터 체인으로 확인한다.
 
     private MockMvc likesMockMvc(final GetMyShowLikesUseCase likes) {
         ShowController controller = new ShowController(
@@ -163,7 +158,7 @@ class ShowControllerContractTest {
                 likes,
                 new ShowCursorCodec(JsonMapper.builder().build()));
         return MockMvcBuilders.standaloneSetup(controller)
-                .setCustomArgumentResolvers(new AuthenticatedMemberArgumentResolver())
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(
                         new GlobalExceptionHandler(),
                         new ShowExceptionHandler(),

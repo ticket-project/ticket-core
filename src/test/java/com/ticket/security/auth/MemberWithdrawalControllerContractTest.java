@@ -12,13 +12,13 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.ticket.member.api.AuthenticatedMember;
 import com.ticket.member.exception.handler.MemberExceptionHandler;
 import com.ticket.security.exception.handler.SecurityExceptionHandler;
-import com.ticket.security.http.AuthenticatedMemberArgumentResolver;
 import com.ticket.shared.exception.handler.GlobalExceptionHandler;
 
 /** 탈퇴 endpoint가 member.web에서 security.auth로 옮겨진 뒤에도 URL·인증 회원 ID 전달·응답이 같은지 고정한다. */
@@ -31,7 +31,7 @@ class MemberWithdrawalControllerContractTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(new MemberWithdrawalController(withdrawCurrentMemberUseCase))
-                .setCustomArgumentResolvers(new AuthenticatedMemberArgumentResolver())
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(
                         new GlobalExceptionHandler(), new MemberExceptionHandler(), new SecurityExceptionHandler())
                 .build();
