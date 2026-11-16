@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import com.ticket.booking.OrderTerminated;
 import com.ticket.booking.order.domain.Order;
 import com.ticket.booking.order.domain.OrderSeat;
+import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -24,10 +25,13 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class OrderTerminationService {
     private final ApplicationEventPublisher eventPublisher;
+    private final PerformanceSeatRepository performanceSeatRepository;
     private final Clock clock;
 
+    /** 취소는 좌석 임대도 같은 트랜잭션에서 바로 푼다(ADR 0023). 만료는 임대 기한이 이미 지났으므로 풀 것이 없다. */
     public void cancel(final Order order, final LocalDateTime now) {
         order.cancel(now);
+        performanceSeatRepository.endLease(performanceSeatIds(order.getOrderSeats()), order.getHoldKey(), now);
         publishTerminated(order, now);
     }
 

@@ -135,7 +135,7 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
         LocalDateTime now = LocalDateTime.of(2026, 7, 28, 12, 0);
         Order future = order("future", now.plusSeconds(1), MEMBER_ID + 13);
         Order alreadyConfirmed = order("confirmed", now.minusMinutes(1));
-        alreadyConfirmed.confirm(now.minusSeconds(1));
+        alreadyConfirmed.confirm(now.minusMinutes(2));
         Order boundary = order("boundary", now, MEMBER_ID + 12);
         Order past = order("past", now.minusSeconds(1), MEMBER_ID + 11);
         inTransaction(() -> saveAll(List.of(future, alreadyConfirmed, boundary, past)));

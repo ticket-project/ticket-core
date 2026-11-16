@@ -52,6 +52,8 @@ CreateOrderUseCase          (POST /api/v1/orders)
      하나도 없을 때만 좌석 키·점유 인덱스·메타를 쓴다. 본인 selection이 아니면 E4006이고, 선택 시간이 지나 풀린
      것인지(E4007)는 실패했을 때만 선택 기록을 따로 읽어 가른다
   -> PendingOrderCreator
+       -> 좌석 임대(ADR 0023): 판매 좌석 행에 holdKey와 hold 만료 시각을 적는다. 임대가 없거나 기한이 지난
+          좌석에만 적고, 하나라도 못 적으면 E6000으로 롤백한다(Redis hold를 잃어도 같은 좌석의 두 활성 주문은 없다)
        -> 주문 aggregate 조립. 총액은 Order.addOrderSeat가 좌석
           단가를 누적해 만든다 = Σ PerformanceSeat.unitPrice (다른 값을 섞지 않는다)
        -> PENDING 주문·OrderSeat 저장     (booking DB 트랜잭션, hold_history는 2026-11-09부터 쓰지 않음)
@@ -84,7 +86,13 @@ hold(선점 메타에 회원 ID를 두어 같은 회원의 hold를 알아본다)
 DB 저장이 실패하면 `CreateOrderUseCase`가 이미 만든 Redis hold를 알림 없이 보상 해제한다(좌석마다 값이 이
 holdKey일 때만 지운다).
 
-현재 동시성 방어는 Redis 스크립트의 원자성과 `BookingPreflightReader`의 좌석 판매 상태 확인이다.
+현재 동시성 방어는 Redis 스크립트의 원자성, `BookingPreflightReader`의 좌석 판매 상태 확인, 그리고 DB 좌석 임대다.
+Redis는 빠른 문지기, 좌석의 최종 판정은 DB다([ADR 0023](adr/0023-seat-lease-is-guarded-by-db.md)). 주문 생성 트랜잭션이
+`performance_seats`의 `held_by_hold_key`·`held_until`을 조건부 UPDATE로 적는다. 같은 좌석을 동시에 적으면 뒤 트랜잭션이 행
+잠금을 기다렸다가 거절되고, 좌석 집합이 엇갈려 교착이 나면 PostgreSQL이 끊은 쪽도 `E6000`이다. 만료는 임대 기한(= 주문
+만료 시각)이 지나면 다음 주문이 덮어쓰므로 DB에서 할 일이 없고, 취소는 같은 트랜잭션에서 기한을 취소 시각으로 당긴다.
+Redis hold는 이 기한보다 조금 늦게 풀리므로(TTL을 Lua 실행 시각부터 센다) 정상 흐름에서 임대가 주문을 막지 않는다.
+롤링 배포 중 직전 버전이 만든 주문은 임대가 없어 Redis만 지킨다.
 Redis hold는 Lua 스크립트 한 번으로 좌석 키가 하나도 없을 때만 모두 저장해 다른 hold를 덮어쓰지 않는다.
 충돌하면 아무것도 쓰지 않고 `E6000`(409)으로 거절한다(충돌한 hold가 같은 회원 것이면 `E5004`).
 `PerformanceSeat`는 `@Version`(낙관적 락)만 갖고 상태를 바꾸는 메서드가 없다 — 결제 승인 시점에
@@ -165,6 +173,7 @@ CancelOrderUseCase / ExpireOrderUseCase
   -> PENDING 주문 row lock
   -> OrderTerminationService
        -> CANCELED 또는 EXPIRED 전이
+       -> 취소면 좌석 임대 기한을 지금으로 당긴다(만료는 기한이 이미 지났다)
        -> hold history 저장
        -> 같은 트랜잭션 안에서 OrderTerminated 이벤트 발행
   -> DB 커밋 및 connection 반환

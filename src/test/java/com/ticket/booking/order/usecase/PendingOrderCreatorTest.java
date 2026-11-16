@@ -4,14 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -25,6 +28,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ticket.booking.exception.BookingErrorCode;
+import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.hold.domain.Hold;
 import com.ticket.booking.hold.domain.TimeOrderedKeys;
 import com.ticket.booking.order.domain.Order;
@@ -32,6 +37,7 @@ import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.order.domain.OrderSeat;
 import com.ticket.booking.order.domain.OrderState;
 import com.ticket.booking.seat.domain.PerformanceSeat;
+import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.show.api.PerformanceSaleSnapshot;
 
 /**
@@ -52,12 +58,37 @@ class PendingOrderCreatorTest {
     @Mock
     private OrderRepository orderRepository;
 
+    @Mock
+    private PerformanceSeatRepository performanceSeatRepository;
+
     private PendingOrderCreator pendingOrderCreator;
 
     @BeforeEach
     void setUp() {
-        pendingOrderCreator =
-                new PendingOrderCreator(orderRepository, new TimeOrderedKeys(java.time.Clock.systemUTC()));
+        pendingOrderCreator = new PendingOrderCreator(
+                orderRepository,
+                performanceSeatRepository,
+                new TimeOrderedKeys(java.time.Clock.systemUTC()),
+                java.time.Clock.systemUTC());
+        // 기본은 요청 좌석을 모두 임대한다.
+        lenient()
+                .when(performanceSeatRepository.lease(any(), any(), any(), any()))
+                .thenAnswer(
+                        invocation -> invocation.<Collection<?>>getArgument(0).size());
+    }
+
+    /** 다른 활성 주문이 잡은 좌석이 하나라도 있으면 주문을 저장하지 않고 좌석 충돌로 거절한다(ADR 0023). */
+    @Test
+    void 좌석_임대에_하나라도_실패하면_E6000으로_거절하고_저장하지_않는다() {
+        final List<PerformanceSeat> seats = List.of(
+                performanceSeat(101L, 201L, 1L, BigDecimal.TEN), performanceSeat(102L, 202L, 1L, BigDecimal.TEN));
+        doReturn(1).when(performanceSeatRepository).lease(any(), any(), any(), any());
+
+        assertThatThrownBy(() -> pendingOrderCreator.create(20L, 10L, hold(), seats, saleSnapshot()))
+                .isInstanceOfSatisfying(
+                        BookingException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(BookingErrorCode.E6000));
+        verify(orderRepository, never()).save(any(Order.class));
     }
 
     @Test

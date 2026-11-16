@@ -37,6 +37,18 @@ class OrderTest {
         assertThat(order.getConfirmedAt()).isEqualTo(now);
     }
 
+    /** 만료 시각이 지난 주문의 좌석은 이미 다른 주문이 잡았을 수 있다. 결제 확정은 만료 시각 전에만 된다. */
+    @Test
+    void 만료시각이_지난_주문은_확정할_수_없다() {
+        LocalDateTime expiresAt = LocalDateTime.of(2026, 3, 15, 12, 0);
+        Order order = createOrder(expiresAt);
+
+        assertThatThrownBy(() -> order.confirm(expiresAt))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("만료된 주문은 확정할 수 없습니다");
+        assertThat(order.getStatus()).isEqualTo(OrderState.PENDING);
+    }
+
     @Test
     void pending_주문은_만료시각이_지나면_만료할_수_있다() {
         LocalDateTime expiresAt = LocalDateTime.of(2026, 3, 15, 12, 0);

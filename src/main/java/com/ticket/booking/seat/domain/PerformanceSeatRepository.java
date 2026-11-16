@@ -1,9 +1,11 @@
 package com.ticket.booking.seat.domain;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -49,4 +51,35 @@ public interface PerformanceSeatRepository extends Repository<PerformanceSeat, L
               and s.state = com.ticket.booking.seat.domain.PerformanceSeatState.RESERVED
             """)
     List<Long> findReservedSeatIds(@Param("performanceId") Long performanceId);
+
+    /**
+     * 좌석 임대를 적는다(ADR 0023). 판매 중이고 임대가 없거나 기한이 지난 좌석에만 적으므로, 돌려준 행 수가 요청 좌석 수보다 적으면 다른 활성 주문이 잡은 좌석이 있다. 같은 좌석을 동시에 적으면
+     * 뒤 트랜잭션이 행 잠금을 기다렸다가, 앞이 커밋하면 조건을 다시 평가해 그 좌석을 적지 못한다. 열이 entity에 없어 native로 쓴다.
+     */
+    @Modifying
+    @Query(value = """
+            update performance_seats
+               set held_by_hold_key = :holdKey, held_until = :heldUntil
+             where id in (:ids)
+               and state = 'AVAILABLE'
+               and (held_until is null or held_until <= :now)
+            """, nativeQuery = true)
+    int lease(
+            @Param("ids") Collection<Long> performanceSeatIds,
+            @Param("holdKey") String holdKey,
+            @Param("heldUntil") LocalDateTime heldUntil,
+            @Param("now") LocalDateTime now);
+
+    /** 이 hold가 잡은 좌석 임대의 기한을 {@code now}로 당겨 바로 풀어 준다. 그사이 다른 hold로 넘어간 좌석은 건드리지 않는다. */
+    @Modifying
+    @Query(value = """
+            update performance_seats
+               set held_until = :now
+             where id in (:ids)
+               and held_by_hold_key = :holdKey
+            """, nativeQuery = true)
+    int endLease(
+            @Param("ids") Collection<Long> performanceSeatIds,
+            @Param("holdKey") String holdKey,
+            @Param("now") LocalDateTime now);
 }
