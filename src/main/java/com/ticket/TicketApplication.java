@@ -1,6 +1,7 @@
 package com.ticket;
 
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.modulith.Modulith;
 
 /**
@@ -13,8 +14,12 @@ import org.springframework.modulith.Modulith;
  * {@code CorsProperties}이고, 그 밖의 실행 설정은 {@code shared.config}에 둔다.
  *
  * <p>{@code sharedModules}는 shared를 모든 {@code @ApplicationModuleTest}에 포함시킨다. 따라서 공통 설정은 모듈별 기동 테스트에서도 동작해야 한다.
+ *
+ * <p>{@code @ConfigurationProperties} 타입은 {@code @ConfigurationPropertiesScan}이 모두 등록한다. 모듈마다
+ * {@code @EnableConfigurationProperties}를 두지 않는다.
  */
 @Modulith(sharedModules = "shared")
+@ConfigurationPropertiesScan
 public class TicketApplication {
     public static void main(String[] args) {
         SpringApplication.run(TicketApplication.class, args);
