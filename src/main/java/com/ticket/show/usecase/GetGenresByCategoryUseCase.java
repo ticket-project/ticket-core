@@ -28,7 +28,7 @@ public class GetGenresByCategoryUseCase {
         final List<Genre> genres;
 
         if (input.categoryCode == null || input.categoryCode.isBlank()) {
-            genres = genreRepository.findAllOrderByCategoryAndName();
+            genres = genreRepository.findAllByOrderByCategoryIdAscNameAsc();
         } else {
             genres = genreRepository.findAllByCategoryCodeOrderByName(input.categoryCode);
         }

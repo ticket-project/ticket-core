@@ -17,8 +17,6 @@ import org.springframework.data.repository.query.Param;
 public interface PerformanceRepository extends Repository<Performance, Long> {
     List<Performance> findAllByShowIdOrderByStartTimeAscPerformanceNoAsc(Long showId);
 
-    Optional<Performance> findById(Long performanceId);
-
     /** 대표 회차는 이 show에서 가장 먼저 만들어진(ID가 가장 작은) 회차다. */
     @Query("SELECT MIN(p.id) FROM Performance p WHERE p.showId = :showId")
     Optional<Long> findRepresentativePerformanceIdByShowId(@Param("showId") long showId);
@@ -30,13 +28,4 @@ public interface PerformanceRepository extends Repository<Performance, Long> {
             ORDER BY pg.sortOrder ASC
             """)
     List<PerformanceGrade> findRepresentativePerformanceGrades(@Param("showId") Long showId);
-
-    /**
-     * 이 회차에 배정된 모든 PerformanceGrade를 반환한다.
-     *
-     * <p>등급 코드·이름은 담기지 않는다. 지금 production 경로는 이 메서드를 쓰지 않고, Grade까지 한 번에 읽는
-     * {@code ShowQuerydslRepository#findPerformanceGrades}를 쓴다.
-     */
-    @Query("SELECT pg FROM PerformanceGrade pg WHERE pg.performance.id = :performanceId")
-    List<PerformanceGrade> findPerformanceGrades(@Param("performanceId") long performanceId);
 }
