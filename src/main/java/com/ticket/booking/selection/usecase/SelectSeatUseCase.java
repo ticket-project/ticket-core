@@ -15,13 +15,16 @@ import com.ticket.booking.salespolicy.domain.PerformanceSalesPolicy;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.domain.PerformanceSeatState;
 import com.ticket.booking.seat.domain.PerformanceSeatStateRow;
+import com.ticket.booking.seat.port.SeatStatusEvent;
+import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
+import com.ticket.booking.selection.domain.SeatSelectionService;
 
 import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
 public class SelectSeatUseCase {
-    private final SeatSelectionWriter seatSelectionWriter;
+    private final SeatSelectionService seatSelectionService;
     private final PerformanceSeatRepository performanceSeatRepository;
     private final BookingEntryGuard bookingEntryGuard;
     private final Clock clock;
@@ -47,13 +50,13 @@ public class SelectSeatUseCase {
         final Long performanceSeatId = requireSelectableSeat(input.performanceId(), input.seatId());
 
         // 선점 확인·선택·SELECTED 발행은 저장소 스크립트 하나가 한다 — 뒤늦은 만료 알림이 이 SELECTED 뒤에 끼어들지 못한다.
-        seatSelectionWriter.select(
+        seatSelectionService.select(
                 input.performanceId(),
                 input.seatId(),
                 input.memberId(),
-                performanceSeatId,
-                policy.getBookingWindow().getClosesAt(),
-                policy.maxSeatCount());
+                policy.maxSeatCount(),
+                new SeatStatusEvent(
+                        input.performanceId(), performanceSeatId, input.seatId(), SeatStatusAction.SELECTED, now));
     }
 
     /**

@@ -2,6 +2,8 @@ package com.ticket.booking.selection.usecase;
 
 import static com.ticket.shared.api.InputChecks.requirePositiveId;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -10,6 +12,8 @@ import org.springframework.stereotype.Service;
 
 import com.ticket.booking.seat.domain.PerformanceSeat;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
+import com.ticket.booking.seat.port.SeatStatusEvent;
+import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 import com.ticket.booking.selection.domain.SeatSelectionService;
 import com.ticket.booking.selection.domain.SeatSelectionStore;
 
@@ -25,7 +29,7 @@ import lombok.RequiredArgsConstructor;
 public class DeselectAllSeatsUseCase {
     private final SeatSelectionStore seatSelectionStore;
     private final PerformanceSeatRepository performanceSeatRepository;
-    private final SeatSelectionWriter seatSelectionWriter;
+    private final Clock clock;
 
     public record Input(Long performanceId, Long memberId) {
         public Input {
@@ -43,8 +47,19 @@ public class DeselectAllSeatsUseCase {
         // 알림 표시값(performanceSeatId)은 한 번에 읽어 좌석마다 DB를 다시 읽지 않는다. 해제와 발행은 좌석마다 스크립트
         // 하나라, 그 사이 남이 다시 고른 좌석을 비었다고 알리지 않는다.
         final Map<Long, Long> performanceSeatIdBySeatId = resolvePerformanceSeatIds(input.performanceId(), seatIds);
-        seatIds.forEach(seatId -> seatSelectionWriter.deselectIfOwned(
-                input.performanceId(), seatId, input.memberId(), performanceSeatIdBySeatId.get(seatId)));
+        // 남의 선택이면 조용히 넘어간다.
+        final String memberKey = SeatSelectionService.memberKeyOf(input.memberId());
+        final LocalDateTime now = LocalDateTime.now(clock);
+        seatIds.forEach(seatId -> seatSelectionStore.releaseIfOwned(
+                input.performanceId(),
+                seatId,
+                memberKey,
+                new SeatStatusEvent(
+                        input.performanceId(),
+                        performanceSeatIdBySeatId.get(seatId),
+                        seatId,
+                        SeatStatusAction.DESELECTED,
+                        now)));
     }
 
     private Map<Long, Long> resolvePerformanceSeatIds(final Long performanceId, final List<Long> seatIds) {

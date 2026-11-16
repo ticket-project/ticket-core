@@ -6,9 +6,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.stream.LongStream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,6 +24,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.ticket.booking.seat.domain.PerformanceSeat;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.domain.PerformanceSeatState;
+import com.ticket.booking.seat.port.SeatStatusEvent;
+import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 import com.ticket.booking.selection.domain.SeatSelectionStore;
 import com.ticket.booking.selection.domain.SeatSelectionStore.ExpiredSelection;
 
@@ -27,11 +34,10 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 @ExtendWith(MockitoExtension.class)
 @SuppressWarnings("NonAsciiCharacters")
 class NotifyExpiredSelectionsUseCaseTest {
-    @Mock
-    private SeatSelectionStore seatSelectionStore;
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-08-04T01:00:00Z"), ZoneId.of("Asia/Seoul"));
 
     @Mock
-    private SeatSelectionWriter seatSelectionWriter;
+    private SeatSelectionStore seatSelectionStore;
 
     @Mock
     private PerformanceSeatRepository performanceSeatRepository;
@@ -41,8 +47,8 @@ class NotifyExpiredSelectionsUseCaseTest {
 
     @BeforeEach
     void setUp() {
-        useCase = new NotifyExpiredSelectionsUseCase(
-                seatSelectionStore, seatSelectionWriter, performanceSeatRepository, meterRegistry);
+        useCase =
+                new NotifyExpiredSelectionsUseCase(seatSelectionStore, performanceSeatRepository, CLOCK, meterRegistry);
     }
 
     @Test
@@ -54,8 +60,8 @@ class NotifyExpiredSelectionsUseCaseTest {
 
         assertThat(useCase.execute()).isEqualTo(2);
 
-        verify(seatSelectionWriter).notifyReleasedIfFree(10L, 20L, 501L);
-        verify(seatSelectionWriter).notifyReleasedIfFree(10L, 21L, 502L);
+        verify(seatSelectionStore).publishIfFree(10L, 20L, deselected(20L, 501L));
+        verify(seatSelectionStore).publishIfFree(10L, 21L, deselected(21L, 502L));
         assertThat(meterRegistry
                         .get("booking.seat.selection.expiration.delay")
                         .timer()
@@ -81,12 +87,17 @@ class NotifyExpiredSelectionsUseCaseTest {
         when(performanceSeatRepository.findAllByPerformanceIdAndSeatIdIn(10L, List.of(20L, 21L)))
                 .thenReturn(List.of());
         doThrow(new IllegalStateException("redis down"))
-                .when(seatSelectionWriter)
-                .notifyReleasedIfFree(10L, 20L, null);
+                .when(seatSelectionStore)
+                .publishIfFree(10L, 20L, deselected(20L, null));
 
         useCase.execute();
 
-        verify(seatSelectionWriter).notifyReleasedIfFree(10L, 21L, null);
+        verify(seatSelectionStore).publishIfFree(10L, 21L, deselected(21L, null));
+    }
+
+    private SeatStatusEvent deselected(final long seatId, final @Nullable Long performanceSeatId) {
+        return new SeatStatusEvent(
+                10L, performanceSeatId, seatId, SeatStatusAction.DESELECTED, LocalDateTime.now(CLOCK));
     }
 
     private PerformanceSeat seat(final long seatId, final long performanceSeatId) {

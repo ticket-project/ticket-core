@@ -145,7 +145,6 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
 - `src/test/java/com/ticket/member/persistence/MemberSocialAccountPersistenceTest.java`: orphanRemoval·CascadeType.REMOVE가
   붙으면 실패한다고 주석에 적었지만, 탈퇴는 soft delete라 두 설정이 붙어도 통과한다. 실제 방어는
   `MemberSocialAccountMappingTest`다. 주석을 고치거나 실제로 잡는 사례를 만든다.
-- `SeatSelectionWriterTest`의 이름 일부("락 내부", "DB검증 후", "락 획득 시점")는 assertion이 직접 확인하지 않는다.
 
 ### 쓰이지 않는 테스트 대역과 메서드
 

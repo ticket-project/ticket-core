@@ -6,12 +6,16 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -19,22 +23,27 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.ticket.booking.seat.domain.PerformanceSeat;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.domain.PerformanceSeatState;
+import com.ticket.booking.seat.port.SeatStatusEvent;
+import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 import com.ticket.booking.selection.domain.SeatSelectionStore;
 
 @ExtendWith(MockitoExtension.class)
 @SuppressWarnings("NonAsciiCharacters")
 class DeselectAllSeatsUseCaseTest {
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-08-04T01:00:00Z"), ZoneId.of("Asia/Seoul"));
+
     @Mock
     private SeatSelectionStore seatSelectionStore;
 
     @Mock
     private PerformanceSeatRepository performanceSeatRepository;
 
-    @Mock
-    private SeatSelectionWriter seatSelectionWriter;
-
-    @InjectMocks
     private DeselectAllSeatsUseCase useCase;
+
+    @BeforeEach
+    void setUp() {
+        useCase = new DeselectAllSeatsUseCase(seatSelectionStore, performanceSeatRepository, CLOCK);
+    }
 
     /** 선택 중인 좌석마다 미리 한 번에 조회한 performanceSeatId로 해제를 넘긴다. 해제와 발행은 좌석마다 저장소 스크립트 하나다. */
     @Test
@@ -45,9 +54,8 @@ class DeselectAllSeatsUseCaseTest {
 
         useCase.execute(new DeselectAllSeatsUseCase.Input(10L, 1L));
 
-        verify(seatSelectionWriter).deselectIfOwned(10L, 20L, 1L, 501L);
-        verify(seatSelectionWriter).deselectIfOwned(10L, 21L, 1L, 502L);
-        verifyNoMoreInteractions(seatSelectionWriter);
+        verify(seatSelectionStore).releaseIfOwned(10L, 20L, "1", deselected(20L, 501L));
+        verify(seatSelectionStore).releaseIfOwned(10L, 21L, "1", deselected(21L, 502L));
     }
 
     @Test
@@ -59,7 +67,13 @@ class DeselectAllSeatsUseCaseTest {
         verify(performanceSeatRepository, times(0))
                 .findAllByPerformanceIdAndSeatIdIn(
                         org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyList());
-        verifyNoMoreInteractions(seatSelectionWriter);
+        verify(seatSelectionStore).getSelectedSeatIdsByMember(10L, "1");
+        verifyNoMoreInteractions(seatSelectionStore);
+    }
+
+    private SeatStatusEvent deselected(final long seatId, final long performanceSeatId) {
+        return new SeatStatusEvent(
+                10L, performanceSeatId, seatId, SeatStatusAction.DESELECTED, LocalDateTime.now(CLOCK));
     }
 
     private PerformanceSeat performanceSeat(final long seatId, final long performanceSeatId) {
