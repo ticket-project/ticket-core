@@ -563,8 +563,8 @@ public class ShowQuerydslRepository {
     }
 
     /**
-     * 회차에 배정된 PerformanceGrade와 그 Grade를 한 번의 조인으로 읽는다. left join이라 Grade가 없는 편성도 빠지지 않는다 — 그런 편성을 데이터 깨짐으로 터뜨리는 일은
-     * 호출하는 use case가 한다.
+     * 회차에 배정된 PerformanceGrade와 그 Grade를 한 번의 조인으로, 표시 순서({@code sortOrder})대로 읽는다. left join이라 Grade가 없는 편성도 빠지지 않는다 —
+     * 그런 편성을 데이터 깨짐으로 터뜨리는 일은 호출하는 use case가 한다.
      */
     public List<GradeRow> findPerformanceGrades(final long performanceId) {
         return queryFactory
@@ -573,6 +573,7 @@ public class ShowQuerydslRepository {
                 .leftJoin(grade)
                 .on(grade.id.eq(performanceGrade.gradeId))
                 .where(performanceGrade.performance.id.eq(performanceId))
+                .orderBy(performanceGrade.sortOrder.asc())
                 .fetch()
                 .stream()
                 .map(row -> new GradeRow(required(row, performanceGrade), row.get(grade)))
