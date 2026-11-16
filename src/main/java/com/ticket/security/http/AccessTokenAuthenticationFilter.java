@@ -9,6 +9,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -16,8 +17,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.ticket.member.api.AuthenticatedMember;
+import com.ticket.security.exception.AuthException;
 import com.ticket.security.jwt.JwtAccessTokenCodec;
-import com.ticket.security.token.AccessTokenReadResult;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -40,20 +41,19 @@ public class AccessTokenAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        AccessTokenReadResult readResult;
+        AuthenticatedMember member = null;
         try {
-            final String token = extractBearerToken(authorizationHeader);
-            readResult = accessTokenReader.read(token);
+            member = accessTokenReader.authenticate(extractBearerToken(authorizationHeader));
         } catch (final IllegalArgumentException exception) {
             // Bearer 형식 자체가 잘못된 경우다. 토큰 검증까지 가지 않는다.
-            readResult = new AccessTokenReadResult.Invalid();
+            markFailure(request, JwtAccessTokenCodec.INVALID_MESSAGE);
+        } catch (final AuthException exception) {
+            markFailure(request, exception.getData());
         }
 
         try {
-            switch (readResult) {
-                case AccessTokenReadResult.Authenticated authenticated -> authenticate(authenticated.member());
-                case AccessTokenReadResult.Expired ignored -> markFailure(request, AccessTokenFailure.EXPIRED);
-                case AccessTokenReadResult.Invalid ignored -> markFailure(request, AccessTokenFailure.INVALID);
+            if (member != null) {
+                authenticate(member);
             }
             filterChain.doFilter(request, response);
         } finally {
@@ -78,7 +78,7 @@ public class AccessTokenAuthenticationFilter extends OncePerRequestFilter {
         return token;
     }
 
-    private void markFailure(final HttpServletRequest request, final String reason) {
+    private void markFailure(final HttpServletRequest request, final @Nullable Object reason) {
         log.warn("access token verification failed. reason={}", reason);
         request.setAttribute(AccessTokenFailure.REQUEST_ATTRIBUTE, reason);
     }

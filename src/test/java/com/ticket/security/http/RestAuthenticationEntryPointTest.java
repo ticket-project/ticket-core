@@ -14,7 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 인증 실패 응답 계약을 고정한다.
  *
  * <p>이 핸들러는 Spring MVC 메시지 컨버터를 거치지 않고 {@code response.getWriter()}에 직접 쓰므로 {@code GlobalExceptionHandler}를 검증하는 테스트가 이
- * 경로를 대신 지켜주지 못한다. 특히 {@code jwt.error} request attribute로 갈라지는 문구가 {@code error.message}가 아니라
+ * 경로를 대신 지켜주지 못한다. 특히 필터가 {@code jwt.error} request attribute에 남긴 만료·무효 문구가 {@code error.message}가 아니라
  * <b>{@code error.data}</b>에 실린다는 점이 계약이다 — {@code error.message}에는 {@code SecurityErrorCode#E1000}의 고정 문구가 들어간다.
  */
 @SuppressWarnings("NonAsciiCharacters")
@@ -44,17 +44,12 @@ class RestAuthenticationEntryPointTest {
 
     @Test
     void 만료된_토큰은_error_data에_재로그인_안내를_싣는다() throws Exception {
-        assertThat(errorData(commence("expired"))).isEqualTo("토큰이 만료되었습니다. 다시 로그인해주세요.");
+        assertThat(errorData(commence("토큰이 만료되었습니다. 다시 로그인해주세요."))).isEqualTo("토큰이 만료되었습니다. 다시 로그인해주세요.");
     }
 
     @Test
     void 유효하지_않은_토큰은_error_data에_해당_문구를_싣는다() throws Exception {
-        assertThat(errorData(commence("invalid"))).isEqualTo("유효하지 않은 토큰입니다.");
-    }
-
-    @Test
-    void 알_수_없는_jwt_error_값은_기본_문구로_떨어진다() throws Exception {
-        assertThat(errorData(commence("something-else"))).isEqualTo("로그인이 필요합니다.");
+        assertThat(errorData(commence("유효하지 않은 토큰입니다."))).isEqualTo("유효하지 않은 토큰입니다.");
     }
 
     private MockHttpServletResponse commence(final String jwtError) throws Exception {
