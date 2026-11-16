@@ -85,6 +85,9 @@ class ArchitectureRulesTest {
 
     /** 규칙 회귀 검증용 fixture다. 운영 규칙 평가({@code @AnalyzeClasses})는 test class를 빼므로 여기에만 들어온다. */
     private static final JavaClasses ARCH_FIXTURES = new ClassFileImporter().importPackages("com.ticket.archfixture");
+    /** {@code @RestController} fixture는 component scan에 걸리지 않게 com.ticket 밖에 둔다. */
+    private static final JavaClasses PRINCIPAL_FIXTURES =
+            new ClassFileImporter().importPackages("archfixture.principal");
 
     // ---------------------------------------------------------------- 공개면 스냅샷
 
@@ -562,7 +565,10 @@ class ArchitectureRulesTest {
 
     @Test
     void 인증_주체_규칙이_어노테이션_누락을_잡는다() {
-        assertThat(violationsOf(컨트롤러의_AuthenticatedMember에는_AuthenticationPrincipal이_붙는다))
+        assertThat(컨트롤러의_AuthenticatedMember에는_AuthenticationPrincipal이_붙는다
+                        .evaluate(PRINCIPAL_FIXTURES)
+                        .getFailureReport()
+                        .getDetails())
                 .as("@AuthenticationPrincipal 없는 AuthenticatedMember 파라미터를 잡는다")
                 .anyMatch(detail -> detail.contains("MissingPrincipalFixtureController"))
                 .as("@AuthenticationPrincipal이 붙은 파라미터는 허용한다")
