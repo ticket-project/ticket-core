@@ -226,8 +226,8 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
   `CREATE INDEX`와 `CONCURRENTLY` 중에서 고른다.
 - **결제 마감(2026-10-28, 결제가 붙는다고 가정).** 결제는 승인까지 주문 만료 시각 안에 끝나야 하고, 넘으면 취소한다.
   승인 요청 직전에 만료 시각을 확인해 지났으면 요청하지 않고, 승인 응답이 만료 뒤에 오면 확정하지 않고 PG에 결제 취소를
-  요청하며, 결과를 모르는 결제는 PG 결제 조회로 확인해 취소한다. 확정 때는 좌석이 아직 이 주문 것인지도 본다(아래
-  좌석 단위 DB 방어선). 결제 페이지에 들어갈 때 시간을 늘리지 않는다.
+  요청하며, 결과를 모르는 결제는 PG 결제 조회로 확인해 취소한다. 확정 때는 좌석 임대를 `RESERVED`로 바꾸는 문장 하나로 좌석이 아직 이 주문
+  것인지도 본다([ADR 0023](adr/0023-seat-lease-is-guarded-by-db.md)). 결제 페이지에 들어갈 때 시간을 늘리지 않는다.
 
 남은 것:
 
@@ -245,13 +245,6 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
   자동 취소 건수 지표를 넣는다.
 - **좌석 장부 클러스터 대응.** Redis Cluster로 가기 전에 전역 장부를 회차별 장부와 회차 목록으로, hold 메타 키에 회차
   hash tag를 붙인다(D1-5).
-
-### 좌석 단위 DB 방어선(리뷰 P0-5)
-
-booking V4는 회원·회차당 PENDING 1건만 DB로 막는다. 같은 좌석이 두 PENDING 주문에 들어가는 것은 Redis hold에만
-의존한다. Redis 데이터 손실이나 만료 지연이 있으면 겹친 PENDING이 생기고, 결제 확정을 붙이면 이중 판매가 된다.
-`Order.confirm()`은 만료 시각도 hold도 확인하지 않는다. 결제를 연결하기 전에 좌석 단위 예약 테이블이나 partial unique
-index 중 무엇으로 막을지 ADR로 정한다.
 
 ### 리뷰 문서와 로컬 브랜치 처리
 

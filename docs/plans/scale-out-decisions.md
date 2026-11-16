@@ -188,8 +188,8 @@
 
 - **정할 것**: Core Redis에 AOF를 켤지, 메모리가 찼을 때 `noeviction`을 쓸지.
 - **왜**: Core Redis는 좌석 hold를 담는다. 재시작으로 데이터를 잃거나 메모리 부족으로 키가 밀려나면, 주문은 PENDING인데
-  좌석은 빈 것으로 보인다. 좌석 단위 DB 방어선이 아직 없어서([남은 작업](../todo.md)의 "좌석 단위 DB 방어선") 이 손실은
-  겹친 PENDING 주문으로 이어질 수 있다.
+  좌석은 빈 것으로 보인다. 2026-11-16까지는 좌석 단위 DB 방어선이 없어 이 손실이 겹친 PENDING 주문으로 이어질 수 있었다(지금은
+  [ADR 0023](../adr/0023-seat-lease-is-guarded-by-db.md) 좌석 임대가 막는다).
 - **함께 볼 것**: ticket-queue는 부하 테스트 격리 때문에 AOF를 껐다. Core는 저장하는 데이터가 달라서 그 설정을 따라가지
   않는다. ElastiCache는 Valkey와 Redis OSS 2.8.22 이후 버전에서 `appendonly`를 지원하지 않는다(AWS ElastiCache API
   문서 `CacheCluster`). ElastiCache로 가면 대책은 복제본과 좌석 단위 DB 방어선이다.
