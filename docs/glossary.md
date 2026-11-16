@@ -91,7 +91,8 @@ _Avoid_: Lock, Reservation
 좌석 상태 응답의 `OCCUPIED`와 점유 좌석 API(`.../seats/occupied`)는 화면에서 막을 좌석을 보내므로 점유에 판매 확정(`RESERVED`) 좌석을 더해 보낸다.
 
 **holdKey / orderKey**:
-holdKey는 선점 한 건의 식별자로 주문과 선점을 잇는다. 선점이 TTL로 만료되면 holdKey로 주문을 찾아 만료시킨다.
+holdKey는 선점 한 건의 식별자로 주문과 선점을 잇는다. 주문이 끝난 뒤 Redis 선점 해제와 DB 좌석 임대(`held_by_hold_key`)는
+이 값이 같은 좌석만 푼다. 주문 만료는 holdKey가 아니라 주문의 만료 시각으로 청소가 정한다.
 orderKey는 외부에 보이는 주문 번호로 URL에 쓰이고, 내부 숫자 id를 드러내지 않는다.
 
 **선점 이력(HoldHistory)**:
