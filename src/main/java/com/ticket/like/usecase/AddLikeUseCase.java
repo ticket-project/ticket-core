@@ -4,12 +4,10 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ticket.like.domain.LikeRepository;
 import com.ticket.like.domain.LikeType;
 import com.ticket.like.exception.LikeErrorCode;
 import com.ticket.like.exception.LikeException;
-import com.ticket.shared.api.InputChecks;
 
 import lombok.RequiredArgsConstructor;
 
@@ -26,18 +24,7 @@ import lombok.RequiredArgsConstructor;
 public class AddLikeUseCase {
     private final LikeRepository likeRepository;
 
-    public record Input(Long memberId, LikeType likeType, Long targetId) {
-        public Input {
-            InputChecks.requirePositiveId(memberId, "memberId");
-            InputChecks.requireProvided(likeType, "likeType");
-            InputChecks.requirePositiveId(targetId, "targetId");
-        }
-    }
-
-    /** 공개 API JSON 이름 {@code showId}는 대상이 공연뿐이던 시절의 계약이라 그대로 고정한다. */
-    public record Output(@JsonProperty("showId") Long targetId, boolean liked, long likeCount) {}
-
-    public Output execute(final Input input) {
+    public LikeStatus execute(final LikeInput input) {
         final Long memberId = input.memberId();
         final LikeType likeType = input.likeType();
         final Long targetId = input.targetId();
@@ -58,6 +45,6 @@ public class AddLikeUseCase {
             }
         }
 
-        return new Output(targetId, true, likeRepository.countByLikeTypeAndTargetId(likeType, targetId));
+        return new LikeStatus(targetId, true, likeRepository.countByLikeTypeAndTargetId(likeType, targetId));
     }
 }

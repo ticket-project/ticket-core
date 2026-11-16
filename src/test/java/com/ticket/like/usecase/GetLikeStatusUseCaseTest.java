@@ -34,7 +34,7 @@ class GetLikeStatusUseCaseTest {
                 .thenReturn(true);
         when(likeRepository.countByLikeTypeAndTargetId(LikeType.SHOW, 2L)).thenReturn(7L);
 
-        GetLikeStatusUseCase.Output output = useCase.execute(new GetLikeStatusUseCase.Input(1L, LikeType.SHOW, 2L));
+        LikeStatus output = useCase.execute(new LikeInput(1L, LikeType.SHOW, 2L));
 
         assertThat(output.liked()).isTrue();
         assertThat(output.likeCount()).isEqualTo(7L);
@@ -43,7 +43,7 @@ class GetLikeStatusUseCaseTest {
     @ParameterizedTest
     @MethodSource("invalidComponents")
     void memberId나_targetId가_유효하지_않으면_Input_생성에서_예외를_던진다(final Long memberId, final Long targetId) {
-        assertThatThrownBy(() -> new GetLikeStatusUseCase.Input(memberId, LikeType.SHOW, targetId))
+        assertThatThrownBy(() -> new LikeInput(memberId, LikeType.SHOW, targetId))
                 .isInstanceOf(InvalidRequestException.class);
     }
 

@@ -40,7 +40,7 @@ class RemoveLikeUseCaseTest {
                 .thenReturn(Optional.of(like));
         when(likeRepository.countByLikeTypeAndTargetId(LikeType.SHOW, 2L)).thenReturn(4L);
 
-        RemoveLikeUseCase.Output output = useCase.execute(new RemoveLikeUseCase.Input(1L, LikeType.SHOW, 2L));
+        LikeStatus output = useCase.execute(new LikeInput(1L, LikeType.SHOW, 2L));
 
         assertThat(output.targetId()).isEqualTo(2L);
         assertThat(output.liked()).isFalse();
@@ -54,7 +54,7 @@ class RemoveLikeUseCaseTest {
                 .thenReturn(Optional.empty());
         when(likeRepository.countByLikeTypeAndTargetId(LikeType.SHOW, 2L)).thenReturn(4L);
 
-        RemoveLikeUseCase.Output output = useCase.execute(new RemoveLikeUseCase.Input(1L, LikeType.SHOW, 2L));
+        LikeStatus output = useCase.execute(new LikeInput(1L, LikeType.SHOW, 2L));
 
         assertThat(output.liked()).isFalse();
         assertThat(output.likeCount()).isEqualTo(4L);
@@ -64,13 +64,13 @@ class RemoveLikeUseCaseTest {
     @ParameterizedTest
     @MethodSource("invalidComponents")
     void memberId나_targetId가_유효하지_않으면_Input_생성에서_예외를_던진다(final Long memberId, final Long targetId) {
-        assertThatThrownBy(() -> new RemoveLikeUseCase.Input(memberId, LikeType.SHOW, targetId))
+        assertThatThrownBy(() -> new LikeInput(memberId, LikeType.SHOW, targetId))
                 .isInstanceOf(InvalidRequestException.class);
     }
 
     @Test
     void likeType이_없으면_예외를_던진다() {
-        assertThatThrownBy(() -> new RemoveLikeUseCase.Input(1L, null, 2L)).isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> new LikeInput(1L, null, 2L)).isInstanceOf(InvalidRequestException.class);
     }
 
     @Test

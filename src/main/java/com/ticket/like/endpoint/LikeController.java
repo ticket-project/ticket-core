@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ticket.like.domain.LikeType;
 import com.ticket.like.usecase.AddLikeUseCase;
 import com.ticket.like.usecase.GetLikeStatusUseCase;
+import com.ticket.like.usecase.LikeInput;
+import com.ticket.like.usecase.LikeStatus;
 import com.ticket.like.usecase.RemoveLikeUseCase;
 import com.ticket.member.api.AuthenticatedMember;
 import com.ticket.shared.web.ApiResponse;
@@ -41,10 +43,10 @@ public class LikeController {
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "인증 실패")
     })
     @PostMapping("/shows/{showId}")
-    public ApiResponse<AddLikeUseCase.Output> likeShow(
+    public ApiResponse<LikeStatus> likeShow(
             @Parameter(hidden = true) final AuthenticatedMember member,
             @Parameter(description = "공연 ID", example = "1") @PathVariable @Positive final Long showId) {
-        final AddLikeUseCase.Input input = new AddLikeUseCase.Input(member.memberId(), LikeType.SHOW, showId);
+        final LikeInput input = new LikeInput(member.memberId(), LikeType.SHOW, showId);
         return ApiResponse.success(addLikeUseCase.execute(input));
     }
 
@@ -54,10 +56,10 @@ public class LikeController {
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "인증 실패")
     })
     @DeleteMapping("/shows/{showId}")
-    public ApiResponse<RemoveLikeUseCase.Output> unlikeShow(
+    public ApiResponse<LikeStatus> unlikeShow(
             @Parameter(hidden = true) final AuthenticatedMember member,
             @Parameter(description = "공연 ID", example = "1") @PathVariable @Positive final Long showId) {
-        final RemoveLikeUseCase.Input input = new RemoveLikeUseCase.Input(member.memberId(), LikeType.SHOW, showId);
+        final LikeInput input = new LikeInput(member.memberId(), LikeType.SHOW, showId);
         return ApiResponse.success(removeLikeUseCase.execute(input));
     }
 
@@ -67,11 +69,10 @@ public class LikeController {
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "인증 실패")
     })
     @GetMapping("/shows/{showId}")
-    public ApiResponse<GetLikeStatusUseCase.Output> getLikeStatus(
+    public ApiResponse<LikeStatus> getLikeStatus(
             @Parameter(hidden = true) final AuthenticatedMember member,
             @Parameter(description = "공연 ID", example = "1") @PathVariable @Positive final Long showId) {
-        final GetLikeStatusUseCase.Input input =
-                new GetLikeStatusUseCase.Input(member.memberId(), LikeType.SHOW, showId);
+        final LikeInput input = new LikeInput(member.memberId(), LikeType.SHOW, showId);
         return ApiResponse.success(getLikeStatusUseCase.execute(input));
     }
 }
