@@ -23,8 +23,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.ticket.booking.admission.AdmissionVerifier;
 import com.ticket.booking.admission.BookingEntryGuard;
+import com.ticket.booking.admission.JwtAdmissionVerifier;
 import com.ticket.booking.exception.BookingErrorCode;
 import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.order.usecase.BookingPreflightReader.Preflight;
@@ -57,7 +57,7 @@ class BookingPreflightReaderTest {
     private PerformanceSalesPolicyRepository performanceSalesPolicyRepository;
 
     @Mock
-    private AdmissionVerifier admissionVerifier;
+    private JwtAdmissionVerifier admissionVerifier;
 
     @Mock
     private MemberLookupApi memberLookupApi;

@@ -23,8 +23,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.ticket.booking.admission.AdmissionVerifier;
 import com.ticket.booking.admission.BookingEntryGuard;
+import com.ticket.booking.admission.JwtAdmissionVerifier;
 import com.ticket.booking.exception.AdmissionErrorCode;
 import com.ticket.booking.exception.AdmissionTokenException;
 import com.ticket.booking.exception.BookingErrorCode;
@@ -63,7 +63,7 @@ class GetSeatStatusUseCaseTest {
     private HoldStore holdStore;
 
     @Mock
-    private AdmissionVerifier admissionVerifier;
+    private JwtAdmissionVerifier admissionVerifier;
 
     private GetSeatStatusUseCase useCase;
 
