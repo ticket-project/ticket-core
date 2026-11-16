@@ -69,7 +69,8 @@ class GetShowsUseCaseTest {
                                 null,
                                 new VenueSnapshot.SeatMapLayout(0, 0, 0.0))));
 
-        GetShowsUseCase.Output output = useCase.execute(new GetShowsUseCase.Input(param, 10, ShowSort.from("popular")));
+        CursorPage<GetShowsUseCase.ShowResponse, ShowCursor> output =
+                useCase.execute(new GetShowsUseCase.Input(param, 10, ShowSort.from("popular")));
 
         assertThat(output.items()).hasSize(1);
         assertThat(output.items().getFirst().title()).isEqualTo("concert");
@@ -104,7 +105,8 @@ class GetShowsUseCaseTest {
         when(showRepository.findGenreNamesByShowIds(List.of(1L))).thenReturn(Map.of());
         when(venueLookupApi.getSummaries(Set.of(7L))).thenReturn(Map.of());
 
-        GetShowsUseCase.Output output = useCase.execute(new GetShowsUseCase.Input(param, 10, ShowSort.from("popular")));
+        CursorPage<GetShowsUseCase.ShowResponse, ShowCursor> output =
+                useCase.execute(new GetShowsUseCase.Input(param, 10, ShowSort.from("popular")));
 
         assertThat(output.items()).hasSize(1);
         assertThat(output.items().getFirst().title()).isEqualTo("concert");

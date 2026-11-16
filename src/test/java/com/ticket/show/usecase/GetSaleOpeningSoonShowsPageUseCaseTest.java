@@ -74,7 +74,7 @@ class GetSaleOpeningSoonShowsPageUseCaseTest {
                                 null,
                                 new VenueSnapshot.SeatMapLayout(0, 0, 0.0))));
 
-        GetSaleOpeningSoonShowsPageUseCase.Output output =
+        CursorPage<GetSaleOpeningSoonShowsPageUseCase.ShowResponse, ShowCursor> output =
                 useCase.execute(new GetSaleOpeningSoonShowsPageUseCase.Input(param, 10, ShowSort.POPULAR));
 
         assertThat(output.items())

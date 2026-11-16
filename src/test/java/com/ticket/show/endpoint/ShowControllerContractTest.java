@@ -28,6 +28,7 @@ import com.ticket.member.api.AuthenticatedMember;
 import com.ticket.member.exception.handler.MemberExceptionHandler;
 import com.ticket.security.exception.handler.SecurityExceptionHandler;
 import com.ticket.security.http.AuthenticatedMemberArgumentResolver;
+import com.ticket.shared.api.CursorPage;
 import com.ticket.shared.exception.handler.GlobalExceptionHandler;
 import com.ticket.show.domain.show.SaleDisplayStatus;
 import com.ticket.show.domain.show.SaleType;
@@ -62,7 +63,7 @@ class ShowControllerContractTest {
     @Test
     void 찜_커서는_십진수_문자열로_주고받고_인증된_회원_id를_사용한다() throws Exception {
         GetMyShowLikesUseCase likes = mock(GetMyShowLikesUseCase.class);
-        when(likes.execute(any())).thenReturn(new GetMyShowLikesUseCase.Output(List.of(), false, 9L));
+        when(likes.execute(any())).thenReturn(new CursorPage<>(List.of(), false, 9L));
         MockMvc mockMvc = likesMockMvc(likes);
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken(
@@ -89,7 +90,7 @@ class ShowControllerContractTest {
     @ValueSource(strings = {"", "   "})
     void 찜_커서가_비어있으면_첫_페이지로_본다(final String cursor) throws Exception {
         GetMyShowLikesUseCase likes = mock(GetMyShowLikesUseCase.class);
-        when(likes.execute(any())).thenReturn(new GetMyShowLikesUseCase.Output(List.of(), false, null));
+        when(likes.execute(any())).thenReturn(new CursorPage<>(List.of(), false, null));
         MockMvc mockMvc = likesMockMvc(likes);
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken(
@@ -202,7 +203,7 @@ class ShowControllerContractTest {
                 "SEOUL",
                 "장소");
         when(getShowsUseCase.execute(any(GetShowsUseCase.Input.class)))
-                .thenReturn(new GetShowsUseCase.Output(List.of(show), true, NEXT_POSITION));
+                .thenReturn(new CursorPage<>(List.of(show), true, NEXT_POSITION));
 
         mockMvc.perform(get("/api/v1/shows").param("size", "5"))
                 .andExpect(status().isOk())
@@ -233,7 +234,7 @@ class ShowControllerContractTest {
         SearchShowsUseCase.ShowResponse item = new SearchShowsUseCase.ShowResponse(
                 1L, "공연", "image", "장소", LocalDate.of(2026, 3, 20), LocalDate.of(2026, 3, 21), "SEOUL", 10L);
         when(searchShowsUseCase.execute(any(SearchShowsUseCase.Input.class)))
-                .thenReturn(new SearchShowsUseCase.Output(List.of(item), true, NEXT_POSITION));
+                .thenReturn(new CursorPage<>(List.of(item), true, NEXT_POSITION));
 
         mockMvc.perform(get("/api/v1/shows/search").param("keyword", "공연"))
                 .andExpect(status().isOk())
@@ -251,7 +252,7 @@ class ShowControllerContractTest {
         CountSearchShowsUseCase count = mock(CountSearchShowsUseCase.class);
         when(latest.execute(any())).thenReturn(new GetLatestShowsUseCase.Output(List.of()));
         when(soon.execute(any())).thenReturn(new GetSaleOpeningSoonShowsUseCase.Output(List.of()));
-        when(soonPage.execute(any())).thenReturn(new GetSaleOpeningSoonShowsPageUseCase.Output(List.of(), false, null));
+        when(soonPage.execute(any())).thenReturn(new CursorPage<>(List.of(), false, null));
         when(count.execute(any())).thenReturn(new CountSearchShowsUseCase.Output(0));
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new ShowController(
                         mock(GetShowsUseCase.class),
