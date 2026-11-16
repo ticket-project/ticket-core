@@ -176,6 +176,6 @@ class SelectSeatUseCaseTest {
                 10L,
                 new BookingWindow(orderOpenTime, orderCloseTime),
                 new HoldPolicy(4, Duration.ofSeconds(300)),
-                queueRequired ? new QueuePolicy(QueueMode.FORCE_ON, null) : QueuePolicy.none());
+                queueRequired ? new QueuePolicy(QueueMode.FORCE_ON, null) : new QueuePolicy(null, null));
     }
 }

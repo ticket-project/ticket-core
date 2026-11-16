@@ -568,7 +568,7 @@ class CreateOrderUseCaseTest {
                 PERFORMANCE_ID,
                 new BookingWindow(orderOpenTime, orderCloseTime),
                 new HoldPolicy(maxCanHoldCount, HOLD_DURATION),
-                queueRequired ? new QueuePolicy(QueueMode.FORCE_ON, null) : QueuePolicy.none());
+                queueRequired ? new QueuePolicy(QueueMode.FORCE_ON, null) : new QueuePolicy(null, null));
     }
 
     private PerformanceSaleSnapshot saleSnapshot() {

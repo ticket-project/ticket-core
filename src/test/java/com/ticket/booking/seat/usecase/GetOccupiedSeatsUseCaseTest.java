@@ -202,7 +202,7 @@ class GetOccupiedSeatsUseCaseTest {
                 10L,
                 new BookingWindow(orderOpenTime, orderCloseTime),
                 new HoldPolicy(4, Duration.ofSeconds(300)),
-                queueRequired ? new QueuePolicy(QueueMode.FORCE_ON, null) : QueuePolicy.none());
+                queueRequired ? new QueuePolicy(QueueMode.FORCE_ON, null) : new QueuePolicy(null, null));
     }
 
     /** 점유 목록 재사용 시간이 지나는 것을 보려고 테스트에서만 시간을 앞으로 민다. */

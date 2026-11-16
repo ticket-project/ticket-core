@@ -5,8 +5,6 @@ import java.time.LocalDateTime;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 
-import com.ticket.shared.exception.InvalidRequestException;
-
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -25,16 +23,8 @@ public class BookingWindow {
     @Column(name = "order_closes_at", nullable = false)
     private LocalDateTime closesAt;
 
+    /** 운영 코드는 이 생성자를 쓰지 않는다(정책 행은 seed가 SQL로 넣는다). 시작이 마감보다 앞서야 한다는 규칙은 DB CHECK가 지킨다. */
     public BookingWindow(final LocalDateTime opensAt, final LocalDateTime closesAt) {
-        if (opensAt == null) {
-            throw new InvalidRequestException("opensAt는 필수입니다.");
-        }
-        if (closesAt == null) {
-            throw new InvalidRequestException("closesAt는 필수입니다.");
-        }
-        if (!opensAt.isBefore(closesAt)) {
-            throw new InvalidRequestException("opensAt는 closesAt보다 이전이어야 합니다.");
-        }
         this.opensAt = opensAt;
         this.closesAt = closesAt;
     }

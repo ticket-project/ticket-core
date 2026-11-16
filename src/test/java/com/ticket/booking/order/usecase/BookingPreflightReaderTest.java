@@ -154,7 +154,7 @@ class BookingPreflightReaderTest {
                 PERFORMANCE_ID,
                 new BookingWindow(NOW.minusHours(1), NOW.plusHours(3)),
                 new HoldPolicy(4, Duration.ofSeconds(600)),
-                QueuePolicy.none());
+                new QueuePolicy(null, null));
     }
 
     private PerformanceSaleSnapshot saleSnapshot() {
