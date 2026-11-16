@@ -24,6 +24,7 @@ import com.ticket.booking.seat.usecase.GetSeatAvailabilityUseCase;
 import com.ticket.booking.seat.usecase.GetSeatOccupancyUseCase;
 import com.ticket.booking.seat.usecase.GetSeatStatusUseCase;
 import com.ticket.booking.seat.usecase.GetSeatStatusUseCase.SeatStatus;
+import com.ticket.booking.seat.usecase.SeatAvailabilityBitsReader;
 import com.ticket.member.api.AuthenticatedMember;
 import com.ticket.security.exception.handler.SecurityExceptionHandler;
 import com.ticket.security.http.AuthenticatedMemberArgumentResolver;
@@ -120,7 +121,7 @@ class PerformanceSeatQueryControllerContractTest {
     @Test
     void seat_occupancy는_admission_token을_넘기고_가용_비트를_base64_문자열로_돌려준다() throws Exception {
         when(getSeatOccupancyUseCase.execute(new GetSeatOccupancyUseCase.Input(10L, 100L, "admission-token")))
-                .thenReturn(new GetSeatOccupancyUseCase.Output(
+                .thenReturn(new SeatAvailabilityBitsReader.Snapshot(
                         8,
                         new byte[] {(byte) 0b1011_0110},
                         new PerformanceSummarySnapshot("싱어게인", "충청", LocalDateTime.of(2026, 3, 20, 19, 30))));

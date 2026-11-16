@@ -13,6 +13,7 @@ import com.ticket.booking.seat.usecase.GetPerformanceSeatMapUseCase;
 import com.ticket.booking.seat.usecase.GetSeatAvailabilityUseCase;
 import com.ticket.booking.seat.usecase.GetSeatOccupancyUseCase;
 import com.ticket.booking.seat.usecase.GetSeatStatusUseCase;
+import com.ticket.booking.seat.usecase.SeatAvailabilityBitsReader;
 import com.ticket.member.api.AuthenticatedMember;
 import com.ticket.shared.web.ApiResponse;
 
@@ -94,7 +95,7 @@ public class PerformanceSeatQueryController {
             description = "seatId 오름차순 좌석마다 1비트(1 = 고를 수 있음)를 base64로 반환합니다. 바이트 안에서는 앞 좌석이 높은 비트이고 남는 비트는 0입니다."
                     + " seatCount로 배치도 좌석 수와 맞는지 확인합니다. 회차별로 최대 1초 전 값일 수 있습니다. 요약은 .../seats/occupied와 같습니다.")
     @GetMapping("/{performanceId}/seats/occupancy")
-    public ApiResponse<GetSeatOccupancyUseCase.Output> getSeatOccupancy(
+    public ApiResponse<SeatAvailabilityBitsReader.Snapshot> getSeatOccupancy(
             @Parameter(description = "회차 ID", example = "1") @PathVariable @Positive final Long performanceId,
             // 헤더 이름은 ticket-queue와 맞춘 계약이다. admission 내부 상수를 import하지 않는다.
             @Parameter(description = "Queue Server가 발급한 admission token")

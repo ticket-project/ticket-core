@@ -32,7 +32,10 @@ public class SeatAvailabilityBitsReader {
     private final SeatOccupancy seatOccupancy;
     private final PerformanceSummaryApi performanceSummaryApi;
 
-    /** {@code available}은 호출한 쪽이 고치지 않는다. */
+    /**
+     * {@code available}은 seatId 오름차순 좌석마다 1비트(1 = 고를 수 있음)이고 바이트 안에서는 앞 좌석이 높은 비트다. JSON에서는 base64 문자열이다. 받는 쪽은
+     * {@code seatCount}로 배치도와 좌석 수가 같은지 확인한다. 호출한 쪽이 고치지 않는다. 좌석 점유 비트 API 응답 본문으로 그대로 나간다.
+     */
     @SuppressWarnings("ArrayRecordComponent")
     public record Snapshot(int seatCount, byte[] available, PerformanceSummarySnapshot summary) {}
 
