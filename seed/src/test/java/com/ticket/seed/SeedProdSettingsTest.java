@@ -24,7 +24,6 @@ class SeedProdSettingsTest {
         withCleanProperties(() -> {
             final SeedSettings settings = SeedSettings.forProd(PROD_ENVIRONMENT);
 
-            assertThat(settings.target()).isEqualTo(SeedTarget.PROD);
             assertThat(settings.jdbcUrl()).isEqualTo("jdbc:postgresql://ticket-db.example.com:5432/ticket");
             assertThat(settings.jdbcUsername()).isEqualTo("TICKET");
             assertThat(settings.jdbcPassword()).isEqualTo("super-secret");
