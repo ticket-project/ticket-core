@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +47,10 @@ class SeatLeaseIntegrationTest extends BookingE2ETestSupport {
 
     @Autowired
     private EntityManager entityManager;
+
+    /** 앱과 같은 시계로 시각을 만든다. 시스템 시간대(CI는 UTC)로 만들면 앱 시계(KST)와 9시간 어긋난다. */
+    @Autowired
+    private Clock clock;
 
     @Test
     void 활성_주문이_잡은_좌석은_다른_주문이_E6000으로_거절된다() {
@@ -92,7 +97,7 @@ class SeatLeaseIntegrationTest extends BookingE2ETestSupport {
     @Test
     void 기한이_지난_임대는_다음_주문이_넘겨받는다() {
         final PerformanceSeat seat = persistSeat();
-        create(memberId(), seat, LocalDateTime.now().minusSeconds(1));
+        create(memberId(), seat, LocalDateTime.now(clock).minusSeconds(1));
 
         create(memberId(), seat, inMinutes(10));
 
@@ -129,8 +134,8 @@ class SeatLeaseIntegrationTest extends BookingE2ETestSupport {
         return MEMBER_IDS.incrementAndGet();
     }
 
-    private static LocalDateTime inMinutes(final long minutes) {
-        return LocalDateTime.now().plusMinutes(minutes);
+    private LocalDateTime inMinutes(final long minutes) {
+        return LocalDateTime.now(clock).plusMinutes(minutes);
     }
 
     private static void sleep() {
