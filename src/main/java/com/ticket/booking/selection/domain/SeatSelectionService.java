@@ -70,38 +70,6 @@ public class SeatSelectionService {
         throw new BookingException(BookingErrorCode.E4002);
     }
 
-    /** 이 회원이 지금 선택 중인 좌석. 일괄 해제가 좌석마다 알림 표시값을 미리 읽으려고 쓴다. */
-    public Set<Long> getSelectedSeatIds(final Long performanceId, final Long memberId) {
-        return seatSelectionStore.getSelectedSeatIdsByMember(performanceId, memberKeyOf(memberId));
-    }
-
-    /**
-     * 본인 선택이면 해제한다. 남의 선택이어도 오류로 보지 않는다. {@code deselected}가 있으면 지웠고 선점되지 않은 좌석일 때 발행한다.
-     *
-     * @return 이 호출이 지웠으면 true
-     */
-    public boolean deselectIfOwned(
-            final Long performanceId,
-            final Long seatId,
-            final Long memberId,
-            final @Nullable SeatStatusEvent deselected) {
-        return seatSelectionStore.releaseIfOwned(performanceId, seatId, memberKeyOf(memberId), deselected);
-    }
-
-    /** 만료 시각이 지난 선택을 장부에서 최대 {@code limit}개 꺼낸다. 알릴지는 {@link #notifyIfFree}가 좌석마다 다시 확인한다. */
-    public List<SeatSelectionStore.ExpiredSelection> popExpired(final int limit) {
-        return seatSelectionStore.popExpired(limit);
-    }
-
-    /** 이미 끝난 선택(TTL 만료)을 알린다. 선택도 선점도 없는 좌석일 때만 발행한다 — 그 사이 다시 선택됐거나 선점으로 넘어간 좌석은 알리지 않는다. */
-    public void notifyIfFree(final Long performanceId, final Long seatId, final SeatStatusEvent deselected) {
-        seatSelectionStore.publishIfFree(performanceId, seatId, deselected);
-    }
-
-    public Set<Long> getSelectingSeatIds(final Long performanceId) {
-        return seatSelectionStore.getSelectingSeatIds(performanceId);
-    }
-
     /**
      * 주문하려는 좌석이 모두 이 회원이 지금 선택 중인 좌석인지 확인한다(ADR 0021).
      *
@@ -124,7 +92,8 @@ public class SeatSelectionService {
         throw new BookingException(BookingErrorCode.E4006);
     }
 
-    private String memberKeyOf(final Long memberId) {
+    /** 저장소의 회원 키다. 선택을 직접 저장소에 묻는 호출자도 이 형식을 쓴다. */
+    public static String memberKeyOf(final Long memberId) {
         return memberId.toString();
     }
 

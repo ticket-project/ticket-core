@@ -39,7 +39,7 @@ import com.ticket.booking.salespolicy.domain.QueuePolicy;
 import com.ticket.booking.salespolicy.usecase.PerformanceSaleFinder;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.domain.SeatOccupancy;
-import com.ticket.booking.selection.domain.SeatSelectionService;
+import com.ticket.booking.selection.domain.SeatSelectionStore;
 import com.ticket.show.api.PerformanceSummaryApi;
 import com.ticket.show.api.PerformanceSummarySnapshot;
 
@@ -56,7 +56,7 @@ class GetOccupiedSeatsUseCaseTest {
     private PerformanceSeatRepository performanceSeatRepository;
 
     @Mock
-    private SeatSelectionService seatSelectionService;
+    private SeatSelectionStore seatSelectionStore;
 
     @Mock
     private HoldStore holdStore;
@@ -73,7 +73,7 @@ class GetOccupiedSeatsUseCaseTest {
     void setUp() {
         useCase = new GetOccupiedSeatsUseCase(
                 performanceSeatRepository,
-                new SeatOccupancy(seatSelectionService, holdStore),
+                new SeatOccupancy(seatSelectionStore, holdStore),
                 new BookingEntryGuard(new PerformanceSaleFinder(performanceSalesPolicyRepository), admissionVerifier),
                 performanceSummaryApi,
                 CLOCK);
@@ -83,7 +83,7 @@ class GetOccupiedSeatsUseCaseTest {
     void 판매_확정_좌석과_redis_선택_선점_좌석을_합쳐_seatId_오름차순으로_한_번씩_돌려준다() {
         when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy()));
         when(performanceSeatRepository.findReservedSeatIds(10L)).thenReturn(List.of(7L, 2L));
-        when(seatSelectionService.getSelectingSeatIds(10L)).thenReturn(Set.of(5L, 2L));
+        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of(5L, 2L));
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of(9L));
 
         GetOccupiedSeatsUseCase.Output output =
@@ -99,7 +99,7 @@ class GetOccupiedSeatsUseCaseTest {
                 new PerformanceSummarySnapshot("싱어게인", "충청", LocalDateTime.of(2026, 3, 20, 19, 30));
         when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy()));
         when(performanceSeatRepository.findReservedSeatIds(10L)).thenReturn(List.of());
-        when(seatSelectionService.getSelectingSeatIds(10L)).thenReturn(Set.of());
+        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of());
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
         when(performanceSummaryApi.getPerformanceSummary(10L)).thenReturn(summary);
 
@@ -116,7 +116,7 @@ class GetOccupiedSeatsUseCaseTest {
     void 일초_안에_다시_부르면_점유_목록은_다시_읽지_않고_진입_검사는_매번_한다() {
         when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy()));
         when(performanceSeatRepository.findReservedSeatIds(10L)).thenReturn(List.of(7L));
-        when(seatSelectionService.getSelectingSeatIds(10L)).thenReturn(Set.of(5L));
+        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of(5L));
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
 
         useCase.execute(new GetOccupiedSeatsUseCase.Input(10L, 100L, "admission-token"));
@@ -126,7 +126,7 @@ class GetOccupiedSeatsUseCaseTest {
         assertThat(second.occupiedSeatIds()).containsExactly(5L, 7L);
         verify(performanceSalesPolicyRepository, times(2)).findById(10L);
         verify(performanceSeatRepository, times(1)).findReservedSeatIds(10L);
-        verify(seatSelectionService, times(1)).getSelectingSeatIds(10L);
+        verify(seatSelectionStore, times(1)).getSelectingSeatIds(10L);
         verify(holdStore, times(1)).getHoldingSeatIds(10L);
     }
 
@@ -135,13 +135,13 @@ class GetOccupiedSeatsUseCaseTest {
         final MutableClock clock = new MutableClock(CLOCK.instant(), CLOCK.getZone());
         useCase = new GetOccupiedSeatsUseCase(
                 performanceSeatRepository,
-                new SeatOccupancy(seatSelectionService, holdStore),
+                new SeatOccupancy(seatSelectionStore, holdStore),
                 new BookingEntryGuard(new PerformanceSaleFinder(performanceSalesPolicyRepository), admissionVerifier),
                 performanceSummaryApi,
                 clock);
         when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy()));
         when(performanceSeatRepository.findReservedSeatIds(10L)).thenReturn(List.of());
-        when(seatSelectionService.getSelectingSeatIds(10L)).thenReturn(Set.of(5L), Set.of(5L, 6L));
+        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of(5L), Set.of(5L, 6L));
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
 
         useCase.execute(new GetOccupiedSeatsUseCase.Input(10L, 100L, "admission-token"));
@@ -150,14 +150,14 @@ class GetOccupiedSeatsUseCaseTest {
         assertThat(useCase.execute(new GetOccupiedSeatsUseCase.Input(10L, 100L, "admission-token"))
                         .occupiedSeatIds())
                 .containsExactly(5L, 6L);
-        verify(seatSelectionService, times(2)).getSelectingSeatIds(10L);
+        verify(seatSelectionStore, times(2)).getSelectingSeatIds(10L);
     }
 
     @Test
     void 점유된_좌석이_없으면_빈_목록이다() {
         when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy()));
         when(performanceSeatRepository.findReservedSeatIds(10L)).thenReturn(List.of());
-        when(seatSelectionService.getSelectingSeatIds(10L)).thenReturn(Set.of());
+        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of());
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
 
         assertThat(useCase.execute(new GetOccupiedSeatsUseCase.Input(10L, 100L, "admission-token"))
@@ -174,7 +174,7 @@ class GetOccupiedSeatsUseCaseTest {
                 .isInstanceOf(BookingException.class)
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E3001);
 
-        verifyNoInteractions(performanceSeatRepository, seatSelectionService, holdStore);
+        verifyNoInteractions(performanceSeatRepository, seatSelectionStore, holdStore);
     }
 
     @Test
@@ -189,7 +189,7 @@ class GetOccupiedSeatsUseCaseTest {
                 .isInstanceOf(AdmissionTokenException.class)
                 .hasFieldOrPropertyWithValue("errorCode", AdmissionErrorCode.E8000);
 
-        verifyNoInteractions(performanceSeatRepository, seatSelectionService, holdStore);
+        verifyNoInteractions(performanceSeatRepository, seatSelectionStore, holdStore);
     }
 
     private PerformanceSalesPolicy openPolicy() {

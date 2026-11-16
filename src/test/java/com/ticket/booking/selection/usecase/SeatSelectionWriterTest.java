@@ -31,6 +31,7 @@ import com.ticket.booking.seat.domain.PerformanceSeatState;
 import com.ticket.booking.seat.port.SeatStatusEvent;
 import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 import com.ticket.booking.selection.domain.SeatSelectionService;
+import com.ticket.booking.selection.domain.SeatSelectionStore;
 
 /**
  * writer는 알림 이벤트를 만들어 선택 서비스에 넘기기만 한다. 선점 확인·상태 변경·발행의 원자성과 순서는 저장소 스크립트가 지키므로 {@code CoreRedisIntegrationTest}가 실제
@@ -46,13 +47,16 @@ class SeatSelectionWriterTest {
     private SeatSelectionService seatSelectionService;
 
     @Mock
+    private SeatSelectionStore seatSelectionStore;
+
+    @Mock
     private PerformanceSeatRepository performanceSeatRepository;
 
     private SeatSelectionWriter writer;
 
     @BeforeEach
     void setUp() {
-        writer = new SeatSelectionWriter(seatSelectionService, performanceSeatRepository, CLOCK);
+        writer = new SeatSelectionWriter(seatSelectionService, seatSelectionStore, performanceSeatRepository, CLOCK);
     }
 
     @Test
@@ -86,7 +90,7 @@ class SeatSelectionWriterTest {
     void 일괄_해제는_받은_performanceSeatId를_그대로_쓴다() {
         writer.deselectIfOwned(10L, 20L, 1L, 501L);
 
-        verify(seatSelectionService).deselectIfOwned(10L, 20L, 1L, deselected(501L));
+        verify(seatSelectionStore).releaseIfOwned(10L, 20L, "1", deselected(501L));
         verify(performanceSeatRepository, never()).findAllByPerformanceIdAndSeatIdIn(anyLong(), anyList());
     }
 
@@ -94,7 +98,7 @@ class SeatSelectionWriterTest {
     void 만료_알림은_받은_performanceSeatId로_비어_있을_때만_발행하도록_넘긴다() {
         writer.notifyReleasedIfFree(10L, 20L, 501L);
 
-        verify(seatSelectionService).notifyIfFree(10L, 20L, deselected(501L));
+        verify(seatSelectionStore).publishIfFree(10L, 20L, deselected(501L));
         verify(performanceSeatRepository, never()).findAllByPerformanceIdAndSeatIdIn(anyLong(), anyList());
     }
 
@@ -102,7 +106,7 @@ class SeatSelectionWriterTest {
     void 회차_판매_좌석을_찾지_못해도_알린다() {
         writer.notifyReleasedIfFree(10L, 20L, null);
 
-        verify(seatSelectionService).notifyIfFree(10L, 20L, deselected(null));
+        verify(seatSelectionStore).publishIfFree(10L, 20L, deselected(null));
     }
 
     private SeatStatusEvent deselected(final @Nullable Long performanceSeatId) {

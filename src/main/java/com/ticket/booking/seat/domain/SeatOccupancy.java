@@ -6,7 +6,7 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 import com.ticket.booking.hold.domain.HoldStore;
-import com.ticket.booking.selection.domain.SeatSelectionService;
+import com.ticket.booking.selection.domain.SeatSelectionStore;
 
 import lombok.RequiredArgsConstructor;
 
@@ -19,12 +19,12 @@ import lombok.RequiredArgsConstructor;
 @Component
 @RequiredArgsConstructor
 public class SeatOccupancy {
-    private final SeatSelectionService seatSelectionService;
+    private final SeatSelectionStore seatSelectionStore;
     private final HoldStore holdStore;
 
     /** 회차 전체의 점유 좌석이다. 좌석마다 묻지 않고 선택·선점 index를 한 번씩 읽는다. */
     public Set<Long> occupiedSeatIds(final Long performanceId) {
-        final Set<Long> selectingSeatIds = seatSelectionService.getSelectingSeatIds(performanceId);
+        final Set<Long> selectingSeatIds = seatSelectionStore.getSelectingSeatIds(performanceId);
         final Set<Long> holdingSeatIds = holdStore.getHoldingSeatIds(performanceId);
 
         final Set<Long> occupiedSeatIds = HashSet.newHashSet(selectingSeatIds.size() + holdingSeatIds.size());

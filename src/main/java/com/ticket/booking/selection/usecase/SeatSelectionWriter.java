@@ -14,6 +14,7 @@ import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.port.SeatStatusEvent;
 import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 import com.ticket.booking.selection.domain.SeatSelectionService;
+import com.ticket.booking.selection.domain.SeatSelectionStore;
 
 import lombok.RequiredArgsConstructor;
 
@@ -30,6 +31,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class SeatSelectionWriter {
     private final SeatSelectionService seatSelectionService;
+    private final SeatSelectionStore seatSelectionStore;
     private final PerformanceSeatRepository performanceSeatRepository;
     private final Clock clock;
 
@@ -64,14 +66,17 @@ public class SeatSelectionWriter {
     /** 본인 선택이면 해제하고 알린다. 남의 선택이면 조용히 넘어간다(일괄 해제). */
     public void deselectIfOwned(
             final Long performanceId, final Long seatId, final Long memberId, final @Nullable Long performanceSeatId) {
-        seatSelectionService.deselectIfOwned(
-                performanceId, seatId, memberId, deselected(performanceId, seatId, performanceSeatId));
+        seatSelectionStore.releaseIfOwned(
+                performanceId,
+                seatId,
+                SeatSelectionService.memberKeyOf(memberId),
+                deselected(performanceId, seatId, performanceSeatId));
     }
 
     /** 이미 끝난 선택(TTL 만료)을 알린다. 그 사이 다른 사용자가 다시 선택했거나 선점으로 넘어간 좌석은 알리지 않는다. */
     public void notifyReleasedIfFree(
             final Long performanceId, final Long seatId, final @Nullable Long performanceSeatId) {
-        seatSelectionService.notifyIfFree(performanceId, seatId, deselected(performanceId, seatId, performanceSeatId));
+        seatSelectionStore.publishIfFree(performanceId, seatId, deselected(performanceId, seatId, performanceSeatId));
     }
 
     private SeatStatusEvent deselected(

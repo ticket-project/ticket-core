@@ -42,7 +42,7 @@ import com.ticket.booking.seat.domain.PerformanceSeatState;
 import com.ticket.booking.seat.domain.PerformanceSeatStateRow;
 import com.ticket.booking.seat.domain.SeatOccupancy;
 import com.ticket.booking.seat.usecase.GetSeatStatusUseCase.SeatStatus;
-import com.ticket.booking.selection.domain.SeatSelectionService;
+import com.ticket.booking.selection.domain.SeatSelectionStore;
 
 @ExtendWith(MockitoExtension.class)
 @SuppressWarnings("NonAsciiCharacters")
@@ -57,7 +57,7 @@ class GetSeatStatusUseCaseTest {
     private PerformanceSeatRepository performanceSeatRepository;
 
     @Mock
-    private SeatSelectionService seatSelectionService;
+    private SeatSelectionStore seatSelectionStore;
 
     @Mock
     private HoldStore holdStore;
@@ -75,7 +75,7 @@ class GetSeatStatusUseCaseTest {
                 new GetSeatStatusUseCase(
                         new PerformanceSeatIdsReader(performanceSeatRepository),
                         performanceSeatRepository,
-                        new SeatOccupancy(seatSelectionService, holdStore),
+                        new SeatOccupancy(seatSelectionStore, holdStore),
                         new BookingEntryGuard(
                                 new PerformanceSaleFinder(performanceSalesPolicyRepository), admissionVerifier),
                         CLOCK);
@@ -89,7 +89,7 @@ class GetSeatStatusUseCaseTest {
                         new PerformanceSeatStateRow(101L, 1L, PerformanceSeatState.AVAILABLE),
                         new PerformanceSeatStateRow(102L, 2L, PerformanceSeatState.AVAILABLE)));
         when(performanceSeatRepository.findReservedSeatIds(10L)).thenReturn(List.of(2L));
-        when(seatSelectionService.getSelectingSeatIds(10L)).thenReturn(Set.of(1L));
+        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of(1L));
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
 
         GetSeatStatusUseCase.Output output =
@@ -110,7 +110,7 @@ class GetSeatStatusUseCaseTest {
         when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy()));
         when(performanceSeatRepository.findStatesByPerformanceId(10L)).thenReturn(dbStates);
         when(performanceSeatRepository.findReservedSeatIds(10L)).thenReturn(List.of(2L));
-        when(seatSelectionService.getSelectingSeatIds(10L)).thenReturn(Set.of());
+        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of());
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
 
         GetSeatStatusUseCase.Output output =
@@ -133,7 +133,7 @@ class GetSeatStatusUseCaseTest {
                 new PerformanceSeatStateRow(103L, 3L, PerformanceSeatState.AVAILABLE));
         when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy()));
         when(performanceSeatRepository.findStatesByPerformanceId(10L)).thenReturn(dbStates);
-        when(seatSelectionService.getSelectingSeatIds(10L)).thenReturn(Set.of());
+        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of());
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
 
         GetSeatStatusUseCase.Output output =
@@ -157,7 +157,7 @@ class GetSeatStatusUseCaseTest {
                 .isInstanceOf(BookingException.class)
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E3001);
 
-        verifyNoInteractions(performanceSeatRepository, seatSelectionService, holdStore);
+        verifyNoInteractions(performanceSeatRepository, seatSelectionStore, holdStore);
     }
 
     @Test
@@ -169,14 +169,14 @@ class GetSeatStatusUseCaseTest {
                 .isInstanceOf(BookingException.class)
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E3002);
 
-        verifyNoInteractions(performanceSeatRepository, seatSelectionService, holdStore);
+        verifyNoInteractions(performanceSeatRepository, seatSelectionStore, holdStore);
     }
 
     @Test
     void 대기열이_필요없는_회차는_입장_검사를_하지_않는다() {
         when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy()));
         when(performanceSeatRepository.findStatesByPerformanceId(10L)).thenReturn(List.of());
-        when(seatSelectionService.getSelectingSeatIds(10L)).thenReturn(Set.of());
+        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of());
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
 
         useCase.execute(new GetSeatStatusUseCase.Input(10L, 100L, "admission-token"));
@@ -195,7 +195,7 @@ class GetSeatStatusUseCaseTest {
                 .isInstanceOf(AdmissionTokenException.class)
                 .hasFieldOrPropertyWithValue("errorCode", AdmissionErrorCode.E8000);
 
-        verifyNoInteractions(performanceSeatRepository, seatSelectionService, holdStore);
+        verifyNoInteractions(performanceSeatRepository, seatSelectionStore, holdStore);
     }
 
     private PerformanceSalesPolicy openPolicy() {

@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 
 import com.ticket.booking.seat.domain.PerformanceSeat;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
-import com.ticket.booking.selection.domain.SeatSelectionService;
+import com.ticket.booking.selection.domain.SeatSelectionStore;
 import com.ticket.booking.selection.domain.SeatSelectionStore.ExpiredSelection;
 
 import io.micrometer.core.instrument.MeterRegistry;
@@ -32,17 +32,17 @@ import lombok.extern.slf4j.Slf4j;
 public class NotifyExpiredSelectionsUseCase {
     private static final int BATCH_SIZE = 100;
 
-    private final SeatSelectionService seatSelectionService;
+    private final SeatSelectionStore seatSelectionStore;
     private final SeatSelectionWriter seatSelectionWriter;
     private final PerformanceSeatRepository performanceSeatRepository;
     private final Timer delay;
 
     public NotifyExpiredSelectionsUseCase(
-            final SeatSelectionService seatSelectionService,
+            final SeatSelectionStore seatSelectionStore,
             final SeatSelectionWriter seatSelectionWriter,
             final PerformanceSeatRepository performanceSeatRepository,
             final MeterRegistry meterRegistry) {
-        this.seatSelectionService = seatSelectionService;
+        this.seatSelectionStore = seatSelectionStore;
         this.seatSelectionWriter = seatSelectionWriter;
         this.performanceSeatRepository = performanceSeatRepository;
         this.delay = Timer.builder("booking.seat.selection.expiration.delay")
@@ -54,7 +54,7 @@ public class NotifyExpiredSelectionsUseCase {
     public int execute() {
         int popped = 0;
         while (true) {
-            final List<ExpiredSelection> expired = seatSelectionService.popExpired(BATCH_SIZE);
+            final List<ExpiredSelection> expired = seatSelectionStore.popExpired(BATCH_SIZE);
             expired.forEach(selection -> delay.record(Duration.ofMillis(Math.max(0L, selection.delayMillis()))));
             expired.stream()
                     .collect(Collectors.groupingBy(ExpiredSelection::performanceId))
