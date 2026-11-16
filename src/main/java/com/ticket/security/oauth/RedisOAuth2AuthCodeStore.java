@@ -27,15 +27,7 @@ public class RedisOAuth2AuthCodeStore {
 
     public Optional<Long> consumeCode(final String code) {
         final RBucket<String> bucket = redissonClient.getBucket(KEY_PREFIX + code, StringCodec.INSTANCE);
-        final String memberId = bucket.getAndDelete();
-        if (memberId == null) {
-            return Optional.empty();
-        }
-
-        try {
-            return Optional.of(Long.parseLong(memberId));
-        } catch (NumberFormatException e) {
-            return Optional.empty();
-        }
+        // 값은 createCode가 String.valueOf(Long)으로만 쓴다. 숫자가 아니면 손상이라 예외로 드러낸다.
+        return Optional.ofNullable(bucket.getAndDelete()).map(Long::valueOf);
     }
 }
