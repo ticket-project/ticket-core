@@ -2,7 +2,6 @@ package com.ticket.booking.hold.persistence;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -122,12 +121,6 @@ public class RedissonHoldStore implements HoldStore {
             return 1
             """;
 
-    private static final String READ_ACTIVE_SEAT_IDS_SCRIPT = """
-            local redisTime = redis.call('TIME')
-            local nowMillis = redisTime[1] * 1000 + math.floor(redisTime[2] / 1000)
-            return redis.call('zrangebyscore', KEYS[1], '(' .. nowMillis, '+inf')
-            """;
-
     private final RedissonClient redissonClient;
     private final SeatStatusRelay seatStatusRelay;
 
@@ -192,16 +185,7 @@ public class RedissonHoldStore implements HoldStore {
 
     @Override
     public Set<Long> getHoldingSeatIds(final Long performanceId) {
-        final List<String> seatIds = redissonClient
-                .getScript(StringCodec.INSTANCE)
-                .eval(
-                        RScript.Mode.READ_ONLY,
-                        READ_ACTIVE_SEAT_IDS_SCRIPT,
-                        RScript.ReturnType.LIST,
-                        List.<Object>of(HoldRedisKey.holdSeatIndex(performanceId)));
-        final Set<Long> result = HashSet.newHashSet(seatIds.size());
-        seatIds.forEach(seatId -> result.add(Long.valueOf(seatId)));
-        return result;
+        return HoldRedisKey.readActiveSeatIds(redissonClient, HoldRedisKey.holdSeatIndex(performanceId));
     }
 
     private void release(

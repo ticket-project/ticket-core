@@ -2,7 +2,6 @@ package com.ticket.booking.selection.persistence;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -108,12 +107,6 @@ public class RedissonSeatSelectionStore implements SeatSelectionStore {
      * 만료분은 score 범위 필터로 제외되므로 조회 경로에서 인덱스를 정리하지 않는다. 정리는 selectIfAbsent, releaseIfOwned와 인덱스 키 자체의 TTL이 담당하고, 멤버 수는 회차
      * 인덱스가 회차 좌석 수를 넘지 않는다. 회원별 인덱스는 활성 선택이 회원 한도를 넘지 않고, 만료된 지 ARGV[5]ms 안의 선택이 더 남는다.
      */
-    private static final String READ_ACTIVE_SEAT_IDS_SCRIPT = """
-            local redisTime = redis.call('TIME')
-            local nowMillis = redisTime[1] * 1000 + math.floor(redisTime[2] / 1000)
-            return redis.call('zrangebyscore', KEYS[1], '(' .. nowMillis, '+inf')
-            """;
-
     /** 만료된 지 ARGV[1]ms 이내인 선택. 정리 시점에 따라 더 오래된 만료가 남아 있을 수 있어 범위로 자른다. */
     private static final String READ_RECENTLY_EXPIRED_SEAT_IDS_SCRIPT = """
             local redisTime = redis.call('TIME')
@@ -211,12 +204,13 @@ public class RedissonSeatSelectionStore implements SeatSelectionStore {
 
     @Override
     public Set<Long> getSelectingSeatIds(final Long performanceId) {
-        return readActiveSeatIds(SeatSelectionRedisKey.selectSeatIndex(performanceId));
+        return HoldRedisKey.readActiveSeatIds(redissonClient, SeatSelectionRedisKey.selectSeatIndex(performanceId));
     }
 
     @Override
     public Set<Long> getSelectedSeatIdsByMember(final Long performanceId, final String memberId) {
-        return readActiveSeatIds(SeatSelectionRedisKey.selectMemberIndex(performanceId, memberId));
+        return HoldRedisKey.readActiveSeatIds(
+                redissonClient, SeatSelectionRedisKey.selectMemberIndex(performanceId, memberId));
     }
 
     @Override
@@ -227,22 +221,7 @@ public class RedissonSeatSelectionStore implements SeatSelectionStore {
                         RScript.ReturnType.LIST,
                         List.<Object>of(SeatSelectionRedisKey.selectMemberIndex(performanceId, memberId)),
                         EXPIRED_SELECTION_RETENTION.toMillis());
-        return toSeatIds(seatIds);
-    }
-
-    private Set<Long> readActiveSeatIds(final String indexKey) {
-        final List<String> seatIds = script().eval(
-                        RScript.Mode.READ_ONLY,
-                        READ_ACTIVE_SEAT_IDS_SCRIPT,
-                        RScript.ReturnType.LIST,
-                        List.<Object>of(indexKey));
-        return toSeatIds(seatIds);
-    }
-
-    private Set<Long> toSeatIds(final List<String> seatIds) {
-        final Set<Long> result = HashSet.newHashSet(seatIds.size());
-        seatIds.forEach(seatId -> result.add(Long.valueOf(seatId)));
-        return result;
+        return HoldRedisKey.toSeatIds(seatIds);
     }
 
     private RBucket<String> bucket(final Long performanceId, final Long seatId) {
