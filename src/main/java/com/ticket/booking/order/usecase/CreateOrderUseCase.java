@@ -15,8 +15,8 @@ import org.springframework.stereotype.Service;
 import com.ticket.booking.exception.BookingErrorCode;
 import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.hold.domain.Hold;
-import com.ticket.booking.hold.domain.HoldRegistry;
 import com.ticket.booking.hold.domain.HoldStore;
+import com.ticket.booking.hold.domain.TimeOrderedKeys;
 import com.ticket.booking.order.domain.OrderRemainingTime;
 import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.order.domain.OrderState;
@@ -70,8 +70,8 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class CreateOrderUseCase {
     private final BookingPreflightReader bookingPreflightReader;
-    private final HoldRegistry holdRegistry;
     private final HoldStore holdStore;
+    private final TimeOrderedKeys timeOrderedKeys;
     private final SeatSelectionService seatSelectionService;
     private final PendingOrderCreator pendingOrderCreator;
     private final OrderRepository orderRepository;
@@ -146,22 +146,32 @@ public class CreateOrderUseCase {
      * 본인이 선택 중인 좌석으로만 선점한다(ADR 0021). 확인과 선점이 저장소 스크립트 하나라 그 사이에 선택이 해제되고 남이 다시 고른 좌석을 선점할 수 없다.
      *
      * <p>스크립트는 "본인이 선택 중이 아님"(E4006)만 안다. 선택 시간이 지나 풀린 것(E4007)인지는 실패했을 때만 선택 기록을 따로 읽어 가른다 — 정상 주문은 Redis를 한 번만 부른다.
+     *
+     * <p>유효 시간은 판매 정책이 정하고 {@code expiresAt}으로 표현한다. 이 값을 Redis TTL로 적용하는 일은 {@link HoldStore} 구현이 한다.
      */
     private Hold holdSeats(
             final Input input,
             final RequestedSeatIds requestedSeatIds,
             final Duration holdDuration,
             final LocalDateTime now) {
-        try {
-            return holdRegistry.createHold(
-                    input.memberId(), input.performanceId(), requestedSeatIds.toList(), holdDuration, now);
-        } catch (final BookingException exception) {
-            if (exception.getErrorCode() == BookingErrorCode.E4006) {
+        final Hold hold = new Hold(
+                timeOrderedKeys.next("HOLD-"),
+                input.memberId(),
+                input.performanceId(),
+                requestedSeatIds.toList(),
+                now.plus(holdDuration));
+        return switch (holdStore.saveIfAbsent(hold, holdDuration)) {
+            case SAVED -> hold;
+            case HELD_BY_OTHER -> throw new BookingException(BookingErrorCode.E6000);
+            // 같은 회원의 다른 주문 생성이 이 좌석을 먼저 잡았다(더블클릭 등). 그 주문이 진행 중이거나 이미 끝났어도 진행 중 주문 오류로 답한다.
+            case HELD_BY_SAME_MEMBER -> throw new BookingException(BookingErrorCode.E5004);
+            case NOT_SELECTED -> {
+                // 선택 시간이 지나 풀렸으면 E4007, 아니면 E4006을 던진다. 그사이 다시 모두 선택돼 있으면 E4006 그대로다.
                 seatSelectionService.requireSelectedBy(
                         input.performanceId(), input.memberId(), requestedSeatIds.toList());
+                throw new BookingException(BookingErrorCode.E4006);
             }
-            throw exception;
-        }
+        };
     }
 
     /** 본인 선택 확인에 실패했는데 같은 회원·회차의 PENDING 주문이 있으면 진행 중 주문 오류로 바꾼다. 앞 주문의 후처리가 선택을 지운 경우다. 실패한 요청에서만 DB를 한 번 더 읽는다. */

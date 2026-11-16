@@ -42,8 +42,9 @@ import com.ticket.booking.exception.AdmissionTokenException;
 import com.ticket.booking.exception.BookingErrorCode;
 import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.hold.domain.Hold;
-import com.ticket.booking.hold.domain.HoldRegistry;
 import com.ticket.booking.hold.domain.HoldStore;
+import com.ticket.booking.hold.domain.HoldStore.SaveResult;
+import com.ticket.booking.hold.domain.TimeOrderedKeys;
 import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.order.domain.OrderState;
 import com.ticket.booking.salespolicy.domain.BookingWindow;
@@ -99,10 +100,10 @@ class CreateOrderUseCaseTest {
     private PerformanceSaleInfoApi performanceSaleInfoApi;
 
     @Mock
-    private HoldRegistry holdRegistry;
+    private HoldStore holdStore;
 
     @Mock
-    private HoldStore holdStore;
+    private TimeOrderedKeys timeOrderedKeys;
 
     @Mock
     private SeatSelectionService seatSelectionService;
@@ -115,6 +116,7 @@ class CreateOrderUseCaseTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(timeOrderedKeys.next("HOLD-")).thenReturn("hold-key");
         createOrderUseCase =
                 // 실제 BookingEntryGuard를 mock repository/verifier 위에 씌운다 -- 그래야 "대기열이 필요할 때만
                 // 검증"이라는 분기가 mock에 가려지지 않고 그대로 검증된다.
@@ -125,8 +127,8 @@ class CreateOrderUseCaseTest {
                                 memberLookupApi,
                                 performanceSeatRepository,
                                 performanceSaleInfoApi),
-                        holdRegistry,
                         holdStore,
+                        timeOrderedKeys,
                         seatSelectionService,
                         pendingOrderCreator,
                         orderRepository,
@@ -146,7 +148,7 @@ class CreateOrderUseCaseTest {
                 memberLookupApi,
                 performanceSeatRepository,
                 performanceSaleInfoApi,
-                holdRegistry,
+                holdStore,
                 pendingOrderCreator);
     }
 
@@ -163,7 +165,7 @@ class CreateOrderUseCaseTest {
                 memberLookupApi,
                 performanceSeatRepository,
                 performanceSaleInfoApi,
-                holdRegistry,
+                holdStore,
                 pendingOrderCreator);
     }
 
@@ -180,8 +182,7 @@ class CreateOrderUseCaseTest {
                 .thenReturn(seats);
         when(performanceSaleInfoApi.getSaleSnapshot(PERFORMANCE_ID, Set.copyOf(seatIds.toList())))
                 .thenReturn(saleSnapshot);
-        when(holdRegistry.createHold(MEMBER_ID, PERFORMANCE_ID, seatIds.toList(), HOLD_DURATION, FIXED_NOW))
-                .thenReturn(hold);
+        when(holdStore.saveIfAbsent(hold, HOLD_DURATION)).thenReturn(SaveResult.SAVED);
         when(pendingOrderCreator.create(MEMBER_ID, PERFORMANCE_ID, hold, seats, saleSnapshot))
                 .thenReturn("order-key");
 
@@ -197,13 +198,13 @@ class CreateOrderUseCaseTest {
                 memberLookupApi,
                 performanceSeatRepository,
                 performanceSaleInfoApi,
-                holdRegistry,
+                holdStore,
                 pendingOrderCreator);
         inOrder.verify(performanceSalesPolicyRepository).findById(PERFORMANCE_ID);
         inOrder.verify(memberLookupApi).requireActive(MEMBER_ID);
         inOrder.verify(performanceSeatRepository).findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, seatIds.toList());
         inOrder.verify(performanceSaleInfoApi).getSaleSnapshot(PERFORMANCE_ID, Set.copyOf(seatIds.toList()));
-        inOrder.verify(holdRegistry).createHold(MEMBER_ID, PERFORMANCE_ID, seatIds.toList(), HOLD_DURATION, FIXED_NOW);
+        inOrder.verify(holdStore).saveIfAbsent(hold, HOLD_DURATION);
         inOrder.verify(pendingOrderCreator).create(MEMBER_ID, PERFORMANCE_ID, hold, seats, saleSnapshot);
     }
 
@@ -261,8 +262,7 @@ class CreateOrderUseCaseTest {
                 .thenReturn(seats);
         when(performanceSaleInfoApi.getSaleSnapshot(PERFORMANCE_ID, Set.copyOf(seatIds.toList())))
                 .thenReturn(saleSnapshot);
-        when(holdRegistry.createHold(MEMBER_ID, PERFORMANCE_ID, seatIds.toList(), HOLD_DURATION, FIXED_NOW))
-                .thenReturn(hold);
+        when(holdStore.saveIfAbsent(hold, HOLD_DURATION)).thenReturn(SaveResult.SAVED);
         when(pendingOrderCreator.create(MEMBER_ID, PERFORMANCE_ID, hold, seats, saleSnapshot))
                 .thenReturn("order-key");
     }
@@ -286,8 +286,7 @@ class CreateOrderUseCaseTest {
         when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
         when(performanceSeatRepository.findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, seatIds.toList()))
                 .thenReturn(seats);
-        when(holdRegistry.createHold(MEMBER_ID, PERFORMANCE_ID, seatIds.toList(), HOLD_DURATION, FIXED_NOW))
-                .thenReturn(hold);
+        when(holdStore.saveIfAbsent(hold, HOLD_DURATION)).thenReturn(SaveResult.SAVED);
 
         createOrderUseCase.execute(input);
 
@@ -354,7 +353,7 @@ class CreateOrderUseCaseTest {
         assertThatThrownBy(() -> createOrderUseCase.execute(input(seatIds))).isInstanceOf(NotFoundException.class);
 
         verifyNoInteractions(
-                orderRepository, performanceSeatRepository, performanceSaleInfoApi, holdRegistry, pendingOrderCreator);
+                orderRepository, performanceSeatRepository, performanceSaleInfoApi, holdStore, pendingOrderCreator);
     }
 
     @Test
@@ -378,8 +377,7 @@ class CreateOrderUseCaseTest {
         final List<Long> seatIds = List.of(1L, 2L);
         when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
         stubAvailableSeats(RequestedSeatIds.from(seatIds));
-        when(holdRegistry.createHold(MEMBER_ID, PERFORMANCE_ID, seatIds, HOLD_DURATION, FIXED_NOW))
-                .thenThrow(new BookingException(BookingErrorCode.E4006));
+        when(holdStore.saveIfAbsent(hold(seatIds), HOLD_DURATION)).thenReturn(SaveResult.NOT_SELECTED);
         doThrow(new BookingException(BookingErrorCode.E4007))
                 .when(seatSelectionService)
                 .requireSelectedBy(PERFORMANCE_ID, MEMBER_ID, seatIds);
@@ -397,8 +395,32 @@ class CreateOrderUseCaseTest {
         when(orderRepository.existsPendingByMemberIdAndPerformanceId(MEMBER_ID, PERFORMANCE_ID))
                 .thenReturn(true);
         stubAvailableSeats(RequestedSeatIds.from(seatIds));
-        when(holdRegistry.createHold(MEMBER_ID, PERFORMANCE_ID, seatIds, HOLD_DURATION, FIXED_NOW))
-                .thenThrow(new BookingException(BookingErrorCode.E4006));
+        when(holdStore.saveIfAbsent(hold(seatIds), HOLD_DURATION)).thenReturn(SaveResult.NOT_SELECTED);
+
+        assertError(seatIds, BookingErrorCode.E5004);
+
+        verifyNoInteractions(pendingOrderCreator);
+    }
+
+    @Test
+    void 다른_회원이_먼저_선점한_좌석이면_좌석_충돌이다() {
+        final List<Long> seatIds = List.of(1L, 2L);
+        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
+        stubAvailableSeats(RequestedSeatIds.from(seatIds));
+        when(holdStore.saveIfAbsent(hold(seatIds), HOLD_DURATION)).thenReturn(SaveResult.HELD_BY_OTHER);
+
+        assertError(seatIds, BookingErrorCode.E6000);
+
+        verifyNoInteractions(pendingOrderCreator);
+    }
+
+    /** 같은 회원의 다른 주문 생성이 좌석을 먼저 잡았으면(더블클릭) 진행 중 주문 오류다. */
+    @Test
+    void 같은_회원이_먼저_선점한_좌석이면_진행중_주문_오류다() {
+        final List<Long> seatIds = List.of(1L, 2L);
+        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
+        stubAvailableSeats(RequestedSeatIds.from(seatIds));
+        when(holdStore.saveIfAbsent(hold(seatIds), HOLD_DURATION)).thenReturn(SaveResult.HELD_BY_SAME_MEMBER);
 
         assertError(seatIds, BookingErrorCode.E5004);
 
@@ -416,8 +438,7 @@ class CreateOrderUseCaseTest {
         when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(5)));
         when(performanceSeatRepository.findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, seatIds.toList()))
                 .thenReturn(seats);
-        when(holdRegistry.createHold(MEMBER_ID, PERFORMANCE_ID, seatIds.toList(), HOLD_DURATION, FIXED_NOW))
-                .thenReturn(hold);
+        when(holdStore.saveIfAbsent(hold, HOLD_DURATION)).thenReturn(SaveResult.SAVED);
         when(pendingOrderCreator.create(eq(MEMBER_ID), eq(PERFORMANCE_ID), eq(hold), eq(seats), any()))
                 .thenThrow(new DataIntegrityViolationException("uk_orders_pending_member_performance"));
 
@@ -436,8 +457,7 @@ class CreateOrderUseCaseTest {
         when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(5)));
         when(performanceSeatRepository.findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, seatIds.toList()))
                 .thenReturn(seats);
-        when(holdRegistry.createHold(MEMBER_ID, PERFORMANCE_ID, seatIds.toList(), HOLD_DURATION, FIXED_NOW))
-                .thenReturn(hold);
+        when(holdStore.saveIfAbsent(hold, HOLD_DURATION)).thenReturn(SaveResult.SAVED);
         when(pendingOrderCreator.create(eq(MEMBER_ID), eq(PERFORMANCE_ID), eq(hold), eq(seats), any()))
                 .thenThrow(new RuntimeException("order failed"));
 
@@ -459,8 +479,7 @@ class CreateOrderUseCaseTest {
         when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(5)));
         when(performanceSeatRepository.findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, seatIds.toList()))
                 .thenReturn(seats);
-        when(holdRegistry.createHold(MEMBER_ID, PERFORMANCE_ID, seatIds.toList(), HOLD_DURATION, FIXED_NOW))
-                .thenReturn(hold);
+        when(holdStore.saveIfAbsent(hold, HOLD_DURATION)).thenReturn(SaveResult.SAVED);
         when(pendingOrderCreator.create(eq(MEMBER_ID), eq(PERFORMANCE_ID), eq(hold), eq(seats), any()))
                 .thenThrow(originalException);
         doThrow(new RuntimeException("release failed"))
@@ -518,8 +537,8 @@ class CreateOrderUseCaseTest {
 
     private void stubHold(final RequestedSeatIds seatIds) {
         lenient()
-                .when(holdRegistry.createHold(MEMBER_ID, PERFORMANCE_ID, seatIds.toList(), HOLD_DURATION, FIXED_NOW))
-                .thenReturn(hold(seatIds.toList()));
+                .when(holdStore.saveIfAbsent(hold(seatIds.toList()), HOLD_DURATION))
+                .thenReturn(SaveResult.SAVED);
     }
 
     private void assertError(final List<Long> seatIds, final BookingErrorCode expected) {
