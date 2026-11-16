@@ -24,8 +24,8 @@ import com.ticket.seed.support.SeedTestDatabase;
  * <p>스키마는 손으로 쓴 DDL이 아니라 운영과 같은 Flyway migration으로 만든다({@link AppSchema}) — 그래서 유니크 제약·인덱스를 포함한 진짜 스키마 아래서 적재가 성립하는지를
  * 본다.
  *
- * <p>공용 시드 전체 적재는 약 130만 행 이상이라 한 번만 돌린다. 그래서 이 클래스는 하나의 DB를 공유하며 순서를 고정한다: 빈 스키마 적재 → 관계 검증 → 재실행 멱등성 → 회원 인증 호환성 →
- * (마지막) 부분 적재 감지. 마지막 테스트는 일부러 데이터를 지우므로 반드시 끝에 둔다.
+ * <p>공용 시드 전체 적재는 약 130만 행 이상이라 한 번만 돌린다. 그래서 이 클래스는 하나의 DB를 공유하며 순서를 고정한다: 빈 스키마 적재 → 재실행 → 회원 인증 호환성. 공용 데이터의
+ * 관계(공연장·좌석·등급·가격·판매정책)는 적재할 때마다 {@link CuratedSeedVerifier}가 커밋 전에 검사한다.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -95,116 +95,23 @@ class SeedLocalTest {
                         "performance_id >= " + FIXTURE_ID_BASE
                                 + " AND queue_mode = 'FORCE_OFF' AND queue_level = 'LEVEL_1'"))
                 .isEqualTo(FIXTURE_PERFORMANCE_COUNT);
-        assertThat(count("MEMBERS", "email LIKE 'loadtest%@test.com'")).isEqualTo(MEMBER_COUNT);
-    }
-
-    @Test
-    @Order(2)
-    void 공연장_회차_좌석_등급_가격_판매정책_관계가_유지된다() {
-        assertThat(count(
-                        "PERFORMANCE_SEATS ps"
-                                + " JOIN PERFORMANCES p ON p.id = ps.performance_id"
-                                + " JOIN SHOWS sh ON sh.id = p.show_id"
-                                + " JOIN SEATS st ON st.id = ps.seat_id",
-                        "st.venue_id <> sh.venue_id"))
-                .as("회차좌석의 물리 좌석은 그 공연의 공연장에 속해야 한다")
-                .isZero();
-
-        assertThat(count(
-                        "PERFORMANCE_SEATS ps" + " LEFT JOIN PERFORMANCE_GRADES pg ON pg.id = ps.performance_grade_id",
-                        "pg.id IS NULL OR pg.performance_id <> ps.performance_id"))
-                .as("회차좌석의 등급은 같은 회차의 PERFORMANCE_GRADES여야 한다")
-                .isZero();
-
-        assertThat(count(
-                        "PERFORMANCE_SEATS ps" + " JOIN PERFORMANCE_GRADES pg ON pg.id = ps.performance_grade_id",
-                        "ps.unit_price <> pg.price"))
-                .as("회차좌석 단가의 원본은 PerformanceGrade.price다(ADR 0005)")
-                .isZero();
-
-        assertThat(count("PERFORMANCE_GRADES pg LEFT JOIN GRADES g ON g.id = pg.grade_id", "g.id IS NULL"))
-                .as("회차 등급은 실재하는 GRADES 코드를 가리켜야 한다")
-                .isZero();
-
-        assertThat(count(
-                        "PERFORMANCES p"
-                                + " LEFT JOIN BOOKING_PERFORMANCE_SALES_POLICIES sp ON sp.performance_id = p.id",
-                        "sp.performance_id IS NULL"))
-                .as("모든 회차에 예매 판매정책이 있어야 한다")
-                .isZero();
-
-        assertThat(count(
-                        "SHOWS sh LEFT JOIN VENUES v ON v.id = sh.venue_id",
-                        "sh.venue_id IS NOT NULL AND v.id IS NULL"))
-                .as("공연은 실재하는 공연장을 가리켜야 한다")
-                .isZero();
-
-        assertThat(count("GRADES", "code IN ('VIP', 'R', 'S', 'A')"))
-                .as("등급 코드는 code당 하나만 있어야 한다")
-                .isEqualTo(4);
-
-        final Long showGradePriceDifferences = jdbcTemplate.queryForObject("""
-                        SELECT COUNT(*) FROM (
-                          SELECT p.show_id, pg.grade_id
-                          FROM PERFORMANCE_GRADES pg
-                          JOIN PERFORMANCES p ON p.id = pg.performance_id
-                          GROUP BY p.show_id, pg.grade_id
-                          HAVING COUNT(DISTINCT pg.price) > 1
-                        ) differing_grade_prices
-                        """, Long.class);
-        assertThat(showGradePriceDifferences)
-                .as("기존 프론트 호환 기간에는 같은 공연의 회차별 등급 가격이 같아야 한다")
-                .isZero();
-
-        final Long showSeatPriceDifferences = jdbcTemplate.queryForObject("""
-                        SELECT COUNT(*) FROM (
-                          SELECT p.show_id, ps.seat_id
-                          FROM PERFORMANCE_SEATS ps
-                          JOIN PERFORMANCES p ON p.id = ps.performance_id
-                          GROUP BY p.show_id, ps.seat_id
-                          HAVING COUNT(DISTINCT ps.unit_price) > 1
-                        ) differing_seat_prices
-                        """, Long.class);
-        assertThat(showSeatPriceDifferences)
-                .as("기존 공연별 좌석 배치도에 표시할 가격은 모든 회차에서 같아야 한다")
-                .isZero();
-
-        final Long showSeatLayoutDifferences = jdbcTemplate.queryForObject("""
-                        SELECT COUNT(*) FROM (
-                          SELECT p.show_id, ps.seat_id
-                          FROM PERFORMANCE_SEATS ps
-                          JOIN PERFORMANCES p ON p.id = ps.performance_id
-                          JOIN PERFORMANCE_GRADES pg ON pg.id = ps.performance_grade_id
-                          GROUP BY p.show_id, ps.seat_id
-                          HAVING COUNT(*) <> (
-                            SELECT COUNT(*) FROM PERFORMANCES compared
-                            WHERE compared.show_id = p.show_id
-                          )
-                          OR COUNT(DISTINCT pg.grade_id) > 1
-                        ) differing_seat_layouts
-                        """, Long.class);
-        assertThat(showSeatLayoutDifferences)
-                .as("기존 프론트 호환 기간에는 같은 공연의 회차별 좌석 구성과 등급 배정이 같아야 한다")
-                .isZero();
         // 부하 테스트 전용 데이터의 등급별 가격(구역 1~2 VIP 150000, 마지막 구역 A 60000).
         assertThat(count("PERFORMANCE_SEATS", "performance_id = " + (FIXTURE_ID_BASE + 1) + " AND unit_price = 150000"))
                 .isEqualTo(400);
         assertThat(count("PERFORMANCE_SEATS", "performance_id = " + (FIXTURE_ID_BASE + 1) + " AND unit_price = 60000"))
                 .isEqualTo(600);
+        assertThat(count("MEMBERS", "email LIKE 'loadtest%@test.com'")).isEqualTo(MEMBER_COUNT);
+    }
+
+    /** 실제 공용 시드 SQL로 "이미 적재됨" 판정을 보는 유일한 테스트다. 판정이 틀리면 다시 넣거나 일부 적재로 보고 0이 아닌 코드로 끝난다. */
+    @Test
+    @Order(2)
+    void 이미_적재된_상태에서_다시_실행해도_정상_종료한다() {
+        assertThat(SeedLocalMain.execute()).as("이미 적재된 상태에서도 정상 종료").isZero();
     }
 
     @Test
     @Order(3)
-    void 같은_명령을_다시_실행해도_데이터가_중복되지_않는다() {
-        final Map<String, Long> before = snapshot();
-
-        assertThat(SeedLocalMain.execute()).as("이미 적재된 상태에서도 정상 종료").isZero();
-
-        assertThat(snapshot()).isEqualTo(before);
-    }
-
-    @Test
-    @Order(4)
     void 생성된_테스트_회원은_비밀번호_없는_활성_회원이다() {
         final String email = "loadtest1@test.com";
         final Map<String, Object> row =
@@ -218,7 +125,7 @@ class SeedLocalTest {
     }
 
     @Test
-    @Order(5)
+    @Order(4)
     void 실제_앱_entity_매핑으로_시드_회원을_읽을_수_있다() {
         try (var context = AppSchema.openContext(jdbcUrl)) {
             final var entityManagerFactory = context.getBean(jakarta.persistence.EntityManagerFactory.class);
@@ -236,30 +143,6 @@ class SeedLocalTest {
                 assertThat(member.getCreatedBy()).isNotBlank();
             }
         }
-    }
-
-    private static Map<String, Long> snapshot() {
-        return Map.of(
-                "CATEGORIES",
-                count("CATEGORIES"),
-                "VENUES",
-                count("VENUES"),
-                "SHOWS",
-                count("SHOWS"),
-                "SEATS",
-                count("SEATS"),
-                "PERFORMANCES",
-                count("PERFORMANCES"),
-                "PERFORMANCE_GRADES",
-                count("PERFORMANCE_GRADES"),
-                "PERFORMANCE_SEATS",
-                count("PERFORMANCE_SEATS"),
-                "BOOKING_PERFORMANCE_SALES_POLICIES",
-                count("BOOKING_PERFORMANCE_SALES_POLICIES"),
-                "GRADES",
-                count("GRADES"),
-                "MEMBERS",
-                count("MEMBERS"));
     }
 
     private static long curatedCount(final String table, final String idColumn) {
