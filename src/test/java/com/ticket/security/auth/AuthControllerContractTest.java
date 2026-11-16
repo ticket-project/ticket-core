@@ -17,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockCookie;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -25,7 +26,6 @@ import com.ticket.member.exception.handler.MemberExceptionHandler;
 import com.ticket.security.exception.AuthException;
 import com.ticket.security.exception.SecurityErrorCode;
 import com.ticket.security.exception.handler.SecurityExceptionHandler;
-import com.ticket.security.http.AuthenticatedMemberArgumentResolver;
 import com.ticket.security.token.IssuedAuthTokens;
 import com.ticket.shared.exception.handler.GlobalExceptionHandler;
 
@@ -42,7 +42,7 @@ class AuthControllerContractTest {
         AuthController controller =
                 new AuthController(refreshAuthTokenUseCase, exchangeOAuth2TokenUseCase, logoutUseCase);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
-                .setCustomArgumentResolvers(new AuthenticatedMemberArgumentResolver())
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(
                         new GlobalExceptionHandler(), new MemberExceptionHandler(), new SecurityExceptionHandler())
                 .build();
