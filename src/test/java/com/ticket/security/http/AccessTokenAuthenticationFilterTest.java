@@ -19,8 +19,9 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.ticket.member.api.AuthenticatedMember;
+import com.ticket.security.exception.AuthException;
+import com.ticket.security.exception.SecurityErrorCode;
 import com.ticket.security.jwt.JwtAccessTokenCodec;
-import com.ticket.security.token.AccessTokenReadResult;
 
 @SuppressWarnings("NonAsciiCharacters")
 class AccessTokenAuthenticationFilterTest {
@@ -42,8 +43,7 @@ class AccessTokenAuthenticationFilterTest {
         };
 
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer access-token");
-        when(accessTokenReader.read("access-token"))
-                .thenReturn(new AccessTokenReadResult.Authenticated(new AuthenticatedMember(7L, "MEMBER")));
+        when(accessTokenReader.authenticate("access-token")).thenReturn(new AuthenticatedMember(7L, "MEMBER"));
 
         assertThatThrownBy(() -> filter.doFilter(request, response, downstream))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -65,7 +65,7 @@ class AccessTokenAuthenticationFilterTest {
                 (ignoredRequest, ignoredResponse) -> invocations.incrementAndGet());
 
         assertThat(invocations).hasValue(1);
-        verify(accessTokenReader, never()).read(org.mockito.ArgumentMatchers.anyString());
+        verify(accessTokenReader, never()).authenticate(org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
@@ -82,8 +82,8 @@ class AccessTokenAuthenticationFilterTest {
                 (ignoredRequest, ignoredResponse) -> invocations.incrementAndGet());
 
         assertThat(invocations).hasValue(1);
-        assertThat(request.getAttribute("jwt.error")).isEqualTo("invalid");
-        verify(accessTokenReader, never()).read(org.mockito.ArgumentMatchers.anyString());
+        assertThat(request.getAttribute("jwt.error")).isEqualTo(JwtAccessTokenCodec.INVALID_MESSAGE);
+        verify(accessTokenReader, never()).authenticate(org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
@@ -93,7 +93,8 @@ class AccessTokenAuthenticationFilterTest {
         final MockHttpServletRequest request = new MockHttpServletRequest();
         final AtomicInteger invocations = new AtomicInteger();
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer expired-token");
-        when(accessTokenReader.read("expired-token")).thenReturn(new AccessTokenReadResult.Expired());
+        when(accessTokenReader.authenticate("expired-token"))
+                .thenThrow(new AuthException(SecurityErrorCode.E1000, JwtAccessTokenCodec.EXPIRED_MESSAGE));
 
         filter.doFilter(
                 request,
@@ -101,7 +102,7 @@ class AccessTokenAuthenticationFilterTest {
                 (ignoredRequest, ignoredResponse) -> invocations.incrementAndGet());
 
         assertThat(invocations).hasValue(1);
-        assertThat(request.getAttribute("jwt.error")).isEqualTo("expired");
+        assertThat(request.getAttribute("jwt.error")).isEqualTo(JwtAccessTokenCodec.EXPIRED_MESSAGE);
     }
 
     @Test
@@ -111,7 +112,7 @@ class AccessTokenAuthenticationFilterTest {
         final MockHttpServletRequest request = new MockHttpServletRequest();
         final AuthenticatedMember member = new AuthenticatedMember(7L, "MEMBER");
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer access-token");
-        when(accessTokenReader.read("access-token")).thenReturn(new AccessTokenReadResult.Authenticated(member));
+        when(accessTokenReader.authenticate("access-token")).thenReturn(member);
 
         filter.doFilter(
                 request,

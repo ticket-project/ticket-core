@@ -27,8 +27,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.ticket.TicketApplication;
 import com.ticket.member.api.AuthenticatedMember;
+import com.ticket.security.exception.AuthException;
+import com.ticket.security.exception.SecurityErrorCode;
 import com.ticket.security.jwt.JwtAccessTokenCodec;
-import com.ticket.security.token.AccessTokenReadResult;
 
 /**
  * {@code @ContextConfiguration(classes = TicketApplication.class)}: {@code @WebMvcTest}는 명시가 없으면 같은 package에서 가장 가까운
@@ -89,8 +90,7 @@ class ApiSecurityConfigTest {
 
     @Test
     void 일반_api는_유효한_internal_auth_token으로_접근할_수_있다() throws Exception {
-        Mockito.when(accessTokenReader.read("access-token"))
-                .thenReturn(new AccessTokenReadResult.Authenticated(new AuthenticatedMember(7L, "MEMBER")));
+        Mockito.when(accessTokenReader.authenticate("access-token")).thenReturn(new AuthenticatedMember(7L, "MEMBER"));
 
         mockMvc.perform(get("/api/v1/private-test").header("Authorization", "Bearer access-token"))
                 .andExpect(status().isOk())
@@ -102,7 +102,8 @@ class ApiSecurityConfigTest {
 
     @Test
     void 일반_api는_유효하지_않은_internal_auth_token이면_401을_반환한다() throws Exception {
-        Mockito.when(accessTokenReader.read("not-a-valid-token")).thenReturn(new AccessTokenReadResult.Invalid());
+        Mockito.when(accessTokenReader.authenticate("not-a-valid-token"))
+                .thenThrow(new AuthException(SecurityErrorCode.E1000, JwtAccessTokenCodec.INVALID_MESSAGE));
 
         mockMvc.perform(get("/api/v1/private-test").header("Authorization", "Bearer not-a-valid-token"))
                 .andExpect(status().isUnauthorized());
@@ -110,7 +111,8 @@ class ApiSecurityConfigTest {
 
     @Test
     void 만료된_token이면_보호_api가_401을_반환한다() throws Exception {
-        Mockito.when(accessTokenReader.read("expired-token")).thenReturn(new AccessTokenReadResult.Expired());
+        Mockito.when(accessTokenReader.authenticate("expired-token"))
+                .thenThrow(new AuthException(SecurityErrorCode.E1000, JwtAccessTokenCodec.EXPIRED_MESSAGE));
 
         mockMvc.perform(get("/api/v1/private-test").header(HttpHeaders.AUTHORIZATION, "Bearer expired-token"))
                 .andExpect(status().isUnauthorized());
@@ -146,8 +148,7 @@ class ApiSecurityConfigTest {
     void 내_찜_목록은_인증을_요구한다() throws Exception {
         mockMvc.perform(get("/api/v1/members/me/likes")).andExpect(status().isUnauthorized());
 
-        Mockito.when(accessTokenReader.read("access-token"))
-                .thenReturn(new AccessTokenReadResult.Authenticated(new AuthenticatedMember(7L, "MEMBER")));
+        Mockito.when(accessTokenReader.authenticate("access-token")).thenReturn(new AuthenticatedMember(7L, "MEMBER"));
         mockMvc.perform(get("/api/v1/members/me/likes").header(HttpHeaders.AUTHORIZATION, "Bearer access-token"))
                 .andExpect(status().isOk())
                 .andExpect(content().string("7"));
@@ -155,7 +156,8 @@ class ApiSecurityConfigTest {
 
     @Test
     void 공개_api에_유효하지_않은_token이_있어도_기존처럼_접근할_수_있다() throws Exception {
-        Mockito.when(accessTokenReader.read("invalid-token")).thenReturn(new AccessTokenReadResult.Invalid());
+        Mockito.when(accessTokenReader.authenticate("invalid-token"))
+                .thenThrow(new AuthException(SecurityErrorCode.E1000, JwtAccessTokenCodec.INVALID_MESSAGE));
 
         mockMvc.perform(get("/api/v1/shows/1").header(HttpHeaders.AUTHORIZATION, "Bearer invalid-token"))
                 .andExpect(status().isOk())

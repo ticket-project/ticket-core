@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
 import com.nimbusds.jose.JOSEException;
@@ -20,7 +21,9 @@ import com.nimbusds.jose.Payload;
 import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.JSONObjectUtils;
-import com.ticket.security.token.AccessTokenReadResult;
+import com.ticket.member.api.AuthenticatedMember;
+import com.ticket.security.exception.AuthException;
+import com.ticket.security.exception.SecurityErrorCode;
 
 @SuppressWarnings("NonAsciiCharacters")
 class JwtAccessTokenCodecTest {
@@ -45,7 +48,7 @@ class JwtAccessTokenCodecTest {
 
         String token = jwtTokenService.createAccessToken(7L, "MEMBER");
 
-        assertAuthenticated(jwtTokenService.read(token));
+        assertAuthenticated(jwtTokenService.authenticate(token));
     }
 
     @Test
@@ -54,63 +57,59 @@ class JwtAccessTokenCodecTest {
         assertSameEncoding(jwtTokenService().createAccessToken(7L, "MEMBER"), JJWT_TOKEN);
         assertSameEncoding(codec(SECRET_KEY_64, NOW).createAccessToken(7L, "MEMBER"), JJWT_TOKEN_HS512);
 
-        assertAuthenticated(jwtTokenService().read(JJWT_TOKEN));
-        assertAuthenticated(codec(SECRET_KEY_64, NOW).read(JJWT_TOKEN_HS512));
+        assertAuthenticated(jwtTokenService().authenticate(JJWT_TOKEN));
+        assertAuthenticated(codec(SECRET_KEY_64, NOW).authenticate(JJWT_TOKEN_HS512));
     }
 
     @Test
     void jjwt_토큰도_만료와_서명_불일치를_전과_같이_구분한다() {
-        assertThat(codec(SECRET_KEY, NOW.plusSeconds(3600)).read(JJWT_TOKEN))
-                .isInstanceOf(AccessTokenReadResult.Expired.class);
-        assertThat(codec(OTHER_SECRET_KEY, NOW).read(JJWT_TOKEN)).isInstanceOf(AccessTokenReadResult.Invalid.class);
+        assertExpired(() -> codec(SECRET_KEY, NOW.plusSeconds(3600)).authenticate(JJWT_TOKEN));
+        assertInvalid(() -> codec(OTHER_SECRET_KEY, NOW).authenticate(JJWT_TOKEN));
     }
 
     @Test
     void 만료된_토큰은_만료로_구분해_돌려준다() {
         String token = jwtTokenService().createAccessToken(7L, "MEMBER");
 
-        assertThat(codec(SECRET_KEY, NOW.plusSeconds(3600)).read(token))
-                .isInstanceOf(AccessTokenReadResult.Expired.class);
+        assertExpired(() -> codec(SECRET_KEY, NOW.plusSeconds(3600)).authenticate(token));
     }
 
     @Test
     void 허용_오차_없이_exp_순간까지만_유효하다() {
-        assertAuthenticated(codec(SECRET_KEY, NOW.plusSeconds(1800)).read(JJWT_TOKEN));
-        assertThat(codec(SECRET_KEY, NOW.plusSeconds(1800).plusMillis(1)).read(JJWT_TOKEN))
-                .isInstanceOf(AccessTokenReadResult.Expired.class);
+        assertAuthenticated(codec(SECRET_KEY, NOW.plusSeconds(1800)).authenticate(JJWT_TOKEN));
+        assertExpired(
+                () -> codec(SECRET_KEY, NOW.plusSeconds(1800).plusMillis(1)).authenticate(JJWT_TOKEN));
     }
 
     @Test
     void 만료는_issuer_불일치보다_먼저_판정한다() {
         String token = sign(SECRET_KEY, JWSAlgorithm.HS256, claims("other", "\"7\"", "\"MEMBER\"", ""));
 
-        assertThat(codec(SECRET_KEY, NOW.plusSeconds(3600)).read(token))
-                .isInstanceOf(AccessTokenReadResult.Expired.class);
-        assertThat(jwtTokenService().read(token)).isInstanceOf(AccessTokenReadResult.Invalid.class);
+        assertExpired(() -> codec(SECRET_KEY, NOW.plusSeconds(3600)).authenticate(token));
+        assertInvalid(() -> jwtTokenService().authenticate(token));
     }
 
     @Test
     void 서명이_다른_토큰은_invalid로_돌려준다() {
         String token = sign(OTHER_SECRET_KEY, JWSAlgorithm.HS256, claims(ISSUER, "\"7\"", "\"MEMBER\"", ""));
 
-        assertThat(jwtTokenService().read(token)).isInstanceOf(AccessTokenReadResult.Invalid.class);
+        assertInvalid(() -> jwtTokenService().authenticate(token));
     }
 
     @Test
     void secret_길이가_허용하는_HS_알고리즘만_받는다() {
         String payload = claims(ISSUER, "\"7\"", "\"MEMBER\"", "");
 
-        assertAuthenticated(codec(SECRET_KEY_64, NOW).read(sign(SECRET_KEY_64, JWSAlgorithm.HS256, payload)));
-        assertAuthenticated(codec(SECRET_KEY_64, NOW).read(sign(SECRET_KEY_64, JWSAlgorithm.HS384, payload)));
-        assertThat(jwtTokenService().read(hs512WithShortKey(payload)))
-                .isInstanceOf(AccessTokenReadResult.Invalid.class);
+        assertAuthenticated(codec(SECRET_KEY_64, NOW).authenticate(sign(SECRET_KEY_64, JWSAlgorithm.HS256, payload)));
+        assertAuthenticated(codec(SECRET_KEY_64, NOW).authenticate(sign(SECRET_KEY_64, JWSAlgorithm.HS384, payload)));
+        assertInvalid(() -> jwtTokenService().authenticate(hs512WithShortKey(payload)));
     }
 
     @Test
     void alg_none_토큰은_invalid로_돌려준다() {
         String token = base64("{\"alg\":\"none\"}") + "." + base64(claims(ISSUER, "\"7\"", "\"MEMBER\"", "")) + ".";
 
-        assertThat(jwtTokenService().read(token)).isInstanceOf(AccessTokenReadResult.Invalid.class);
+        assertInvalid(() -> jwtTokenService().authenticate(token));
     }
 
     @Test
@@ -118,20 +117,20 @@ class JwtAccessTokenCodecTest {
         String token =
                 sign(SECRET_KEY, JWSAlgorithm.HS256, claims(ISSUER, "\"7\"", "\"MEMBER\"", ",\"nbf\":" + (IAT + 10)));
 
-        assertThat(jwtTokenService().read(token)).isInstanceOf(AccessTokenReadResult.Invalid.class);
-        assertAuthenticated(codec(SECRET_KEY, NOW.plusSeconds(10)).read(token));
+        assertInvalid(() -> jwtTokenService().authenticate(token));
+        assertAuthenticated(codec(SECRET_KEY, NOW.plusSeconds(10)).authenticate(token));
     }
 
     @Test
     void 숫자_subject는_invalid로_돌려준다() {
         String token = sign(SECRET_KEY, JWSAlgorithm.HS256, claims(ISSUER, "7", "\"MEMBER\"", ""));
 
-        assertThat(jwtTokenService().read(token)).isInstanceOf(AccessTokenReadResult.Invalid.class);
+        assertInvalid(() -> jwtTokenService().authenticate(token));
     }
 
     @Test
     void 형식이_아닌_문자열은_invalid로_돌려준다() {
-        assertThat(jwtTokenService().read("not-a-token")).isInstanceOf(AccessTokenReadResult.Invalid.class);
+        assertInvalid(() -> jwtTokenService().authenticate("not-a-token"));
     }
 
     @Test
@@ -141,7 +140,7 @@ class JwtAccessTokenCodecTest {
                 JWSAlgorithm.HS256,
                 "{\"iss\":\"ticket\",\"sub\":\"7\",\"role\":\"MEMBER\",\"iat\":" + IAT + "}");
 
-        assertThat(jwtTokenService().read(token)).isInstanceOf(AccessTokenReadResult.Invalid.class);
+        assertInvalid(() -> jwtTokenService().authenticate(token));
     }
 
     @Test
@@ -151,9 +150,9 @@ class JwtAccessTokenCodecTest {
                 JWSAlgorithm.HS256,
                 "{\"iss\":\"ticket\",\"sub\":\"7\",\"iat\":" + IAT + ",\"exp\":" + (IAT + 1800) + "}");
 
-        assertThat(jwtTokenService().read(withoutRole)).isInstanceOf(AccessTokenReadResult.Invalid.class);
-        assertThat(jwtTokenService().read(sign(SECRET_KEY, JWSAlgorithm.HS256, claims(ISSUER, "\"7\"", "1", ""))))
-                .isInstanceOf(AccessTokenReadResult.Invalid.class);
+        assertInvalid(() -> jwtTokenService().authenticate(withoutRole));
+        assertInvalid(() ->
+                jwtTokenService().authenticate(sign(SECRET_KEY, JWSAlgorithm.HS256, claims(ISSUER, "\"7\"", "1", ""))));
     }
 
     @Test
@@ -163,7 +162,7 @@ class JwtAccessTokenCodecTest {
                 JWSAlgorithm.HS256,
                 "{\"iss\":\"ticket\",\"role\":\"MEMBER\",\"iat\":" + IAT + ",\"exp\":" + (IAT + 1800) + "}");
 
-        assertThat(jwtTokenService().read(token)).isInstanceOf(AccessTokenReadResult.Invalid.class);
+        assertInvalid(() -> jwtTokenService().authenticate(token));
     }
 
     @Test
@@ -179,10 +178,24 @@ class JwtAccessTokenCodecTest {
                 .isEqualTo(JSONObjectUtils.parse(new Base64URL(expected[1]).decodeToString()));
     }
 
-    private static void assertAuthenticated(final AccessTokenReadResult result) {
-        assertThat(result).isInstanceOfSatisfying(AccessTokenReadResult.Authenticated.class, authenticated -> {
-            assertThat(authenticated.member().memberId()).isEqualTo(7L);
-            assertThat(authenticated.member().role()).isEqualTo("MEMBER");
+    private static void assertAuthenticated(final AuthenticatedMember member) {
+        assertThat(member.memberId()).isEqualTo(7L);
+        assertThat(member.role()).isEqualTo("MEMBER");
+    }
+
+    /** 만료·무효는 같은 E1000이고 {@code error.data}의 401 안내 문구로만 갈린다. 문구는 FE가 보는 계약이다. */
+    private static void assertExpired(final ThrowingCallable call) {
+        assertFailure(call, "토큰이 만료되었습니다. 다시 로그인해주세요.");
+    }
+
+    private static void assertInvalid(final ThrowingCallable call) {
+        assertFailure(call, "유효하지 않은 토큰입니다.");
+    }
+
+    private static void assertFailure(final ThrowingCallable call, final String data) {
+        assertThatThrownBy(call).isInstanceOfSatisfying(AuthException.class, exception -> {
+            assertThat(exception.getErrorCode()).isEqualTo(SecurityErrorCode.E1000);
+            assertThat(exception.getData()).isEqualTo(data);
         });
     }
 
