@@ -103,10 +103,6 @@ public class RedissonSeatSelectionStore implements SeatSelectionStore {
             return 1
             """;
 
-    /**
-     * 만료분은 score 범위 필터로 제외되므로 조회 경로에서 인덱스를 정리하지 않는다. 정리는 selectIfAbsent, releaseIfOwned와 인덱스 키 자체의 TTL이 담당하고, 멤버 수는 회차
-     * 인덱스가 회차 좌석 수를 넘지 않는다. 회원별 인덱스는 활성 선택이 회원 한도를 넘지 않고, 만료된 지 ARGV[5]ms 안의 선택이 더 남는다.
-     */
     /** 만료된 지 ARGV[1]ms 이내인 선택. 정리 시점에 따라 더 오래된 만료가 남아 있을 수 있어 범위로 자른다. */
     private static final String READ_RECENTLY_EXPIRED_SEAT_IDS_SCRIPT = """
             local redisTime = redis.call('TIME')
@@ -202,6 +198,11 @@ public class RedissonSeatSelectionStore implements SeatSelectionStore {
                         seatStatusRelay.encode(deselected));
     }
 
+    /**
+     * 만료분은 score 범위 필터로 제외되므로({@link HoldRedisKey#readActiveSeatIds}) 조회 경로에서 인덱스를 정리하지 않는다. 정리는 selectIfAbsent,
+     * releaseIfOwned, 선점 확정({@code RedissonHoldStore#confirmHeld})과 인덱스 키 자체의 TTL이 담당하고, 멤버 수는 회차 인덱스가 회차 좌석 수를 넘지 않는다.
+     * 회원별 인덱스는 활성 선택이 회원 한도를 넘지 않고, 만료된 지 {@code EXPIRED_SELECTION_RETENTION} 안의 선택이 더 남는다.
+     */
     @Override
     public Set<Long> getSelectingSeatIds(final Long performanceId) {
         return HoldRedisKey.readActiveSeatIds(redissonClient, SeatSelectionRedisKey.selectSeatIndex(performanceId));
