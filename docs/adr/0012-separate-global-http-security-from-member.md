@@ -4,6 +4,12 @@
 
 일부 대체 → 0013
 
+> 2026-11-16 갱신: access token 읽기를 `JwtAccessTokenCodec` 하나로 줄여 `AccessTokenReadResult`를 지웠다(`0a3103a1`).
+> 실패는 `AuthException`(E1000)으로 던지고 만료·무효 안내 문구는 예외 data로 entry point에 넘긴다. 401 문구는 그대로다.
+> 컨트롤러는 `AuthenticatedMember`를 `@AuthenticationPrincipal`로 받고 `ArchitectureRulesTest`가 누락을 막는다(`77b056d0`).
+> 직접 만든 `AuthenticatedMemberArgumentResolver`와 등록 설정은 지웠다(`9b357fc7`). 아래 "감사 주체 계약"의 resolver 설명은
+> 당시 기록이다.
+
 > 2026-10-07 갱신: 구현이 하나뿐인 `AccessTokenReader` interface를 지우고 구현인 `JwtAccessTokenCodec`을
 > 직접 주입한다. 만료·무효를 구분하는 HTTP 경로는 그대로다. 아래의 `AccessTokenReader`는 당시 기록이다.
 > `SocialAccountUnlinker` port는 그대로 둔다. 탈퇴 use case가 provider별 프로토콜을 모르게 하는 경계다(아래 "회원 탈퇴").
