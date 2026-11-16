@@ -38,6 +38,9 @@ import com.ticket.booking.salespolicy.usecase.PerformanceSaleFinder;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.domain.PerformanceSeatState;
 import com.ticket.booking.seat.domain.PerformanceSeatStateRow;
+import com.ticket.booking.seat.port.SeatStatusEvent;
+import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
+import com.ticket.booking.selection.domain.SeatSelectionService;
 
 @ExtendWith(MockitoExtension.class)
 @SuppressWarnings("NonAsciiCharacters")
@@ -50,7 +53,7 @@ class SelectSeatUseCaseTest {
     private PerformanceSalesPolicyRepository performanceSalesPolicyRepository;
 
     @Mock
-    private SeatSelectionWriter seatSelectionWriter;
+    private SeatSelectionService seatSelectionService;
 
     @Mock
     private PerformanceSeatRepository performanceSeatRepository;
@@ -66,7 +69,7 @@ class SelectSeatUseCaseTest {
                 // 실제 BookingEntryGuard를 mock repository/verifier 위에 씌운다 -- 그래야 "대기열이 필요할 때만
                 // 검증"이라는 분기가 mock에 가려지지 않고 그대로 검증된다.
                 new SelectSeatUseCase(
-                        seatSelectionWriter,
+                        seatSelectionService,
                         performanceSeatRepository,
                         new BookingEntryGuard(
                                 new PerformanceSaleFinder(performanceSalesPolicyRepository), admissionVerifier),
@@ -81,13 +84,13 @@ class SelectSeatUseCaseTest {
 
         useCase.execute(INPUT);
 
-        InOrder inOrder = inOrder(performanceSalesPolicyRepository, performanceSeatRepository, seatSelectionWriter);
+        InOrder inOrder = inOrder(performanceSalesPolicyRepository, performanceSeatRepository, seatSelectionService);
         inOrder.verify(performanceSalesPolicyRepository).findById(10L);
         inOrder.verify(performanceSeatRepository).findSeatState(10L, 20L);
         // 검증에서 얻은 performanceSeatId와 회차 선점 한도를 넘긴다. 선점 확인과 SELECTED 발행은 저장소 스크립트가 선택과
         // 같은 순간에 한다.
-        inOrder.verify(seatSelectionWriter)
-                .select(10L, 20L, 1L, 501L, policy.getBookingWindow().getClosesAt(), 4);
+        inOrder.verify(seatSelectionService)
+                .select(10L, 20L, 1L, 4, new SeatStatusEvent(10L, 501L, 20L, SeatStatusAction.SELECTED, NOW));
     }
 
     @Test
@@ -111,7 +114,7 @@ class SelectSeatUseCaseTest {
                 .isInstanceOf(AdmissionTokenException.class)
                 .hasFieldOrPropertyWithValue("errorCode", AdmissionErrorCode.E8000);
 
-        verifyNoInteractions(performanceSeatRepository, seatSelectionWriter);
+        verifyNoInteractions(performanceSeatRepository, seatSelectionService);
     }
 
     @Test
@@ -123,7 +126,7 @@ class SelectSeatUseCaseTest {
                 .isInstanceOf(BookingException.class)
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E3001);
 
-        verifyNoInteractions(performanceSeatRepository, seatSelectionWriter, admissionVerifier);
+        verifyNoInteractions(performanceSeatRepository, seatSelectionService, admissionVerifier);
     }
 
     @Test
@@ -135,7 +138,7 @@ class SelectSeatUseCaseTest {
                 .isInstanceOf(BookingException.class)
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E4000);
 
-        verifyNoInteractions(seatSelectionWriter);
+        verifyNoInteractions(seatSelectionService);
     }
 
     @Test
@@ -148,7 +151,7 @@ class SelectSeatUseCaseTest {
                 .isInstanceOf(BookingException.class)
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E3003);
 
-        verifyNoInteractions(seatSelectionWriter);
+        verifyNoInteractions(seatSelectionService);
     }
 
     private void openPerformance() {

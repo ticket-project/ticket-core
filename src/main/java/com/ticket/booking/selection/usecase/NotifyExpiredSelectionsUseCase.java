@@ -1,6 +1,8 @@
 package com.ticket.booking.selection.usecase;
 
+import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -9,6 +11,8 @@ import org.springframework.stereotype.Service;
 
 import com.ticket.booking.seat.domain.PerformanceSeat;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
+import com.ticket.booking.seat.port.SeatStatusEvent;
+import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 import com.ticket.booking.selection.domain.SeatSelectionStore;
 import com.ticket.booking.selection.domain.SeatSelectionStore.ExpiredSelection;
 
@@ -33,18 +37,18 @@ public class NotifyExpiredSelectionsUseCase {
     private static final int BATCH_SIZE = 100;
 
     private final SeatSelectionStore seatSelectionStore;
-    private final SeatSelectionWriter seatSelectionWriter;
     private final PerformanceSeatRepository performanceSeatRepository;
+    private final Clock clock;
     private final Timer delay;
 
     public NotifyExpiredSelectionsUseCase(
             final SeatSelectionStore seatSelectionStore,
-            final SeatSelectionWriter seatSelectionWriter,
             final PerformanceSeatRepository performanceSeatRepository,
+            final Clock clock,
             final MeterRegistry meterRegistry) {
         this.seatSelectionStore = seatSelectionStore;
-        this.seatSelectionWriter = seatSelectionWriter;
         this.performanceSeatRepository = performanceSeatRepository;
+        this.clock = clock;
         this.delay = Timer.builder("booking.seat.selection.expiration.delay")
                 .description("좌석 선택 만료 시각 뒤 장부에서 꺼내기까지 걸린 시간")
                 .register(meterRegistry);
@@ -76,8 +80,16 @@ public class NotifyExpiredSelectionsUseCase {
                 .collect(Collectors.toMap(PerformanceSeat::getSeatId, PerformanceSeat::getId));
         for (final ExpiredSelection selection : expired) {
             try {
-                seatSelectionWriter.notifyReleasedIfFree(
-                        performanceId, selection.seatId(), performanceSeatIdBySeatId.get(selection.seatId()));
+                // 그 사이 다시 선택됐거나 선점으로 넘어간 좌석은 저장소 스크립트가 알리지 않는다.
+                seatSelectionStore.publishIfFree(
+                        performanceId,
+                        selection.seatId(),
+                        new SeatStatusEvent(
+                                performanceId,
+                                performanceSeatIdBySeatId.get(selection.seatId()),
+                                selection.seatId(),
+                                SeatStatusAction.DESELECTED,
+                                LocalDateTime.now(clock)));
             } catch (final RuntimeException e) {
                 log.warn("좌석 선택 만료 알림을 보내지 못했습니다. performanceId={}, seatId={}", performanceId, selection.seatId(), e);
             }

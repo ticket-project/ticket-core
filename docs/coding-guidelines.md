@@ -44,7 +44,7 @@
 ### 그 밖의 이름
 
 - 별도 클래스의 역할이 분명할 때 `Reader`, `Writer`, `Validator`, `Registrar`, `Authenticator` 등을 쓰고,
-  범용적인 `Manager`/`Helper` 이름은 피하고 역할을 그대로 쓴다(`HoldRegistry`, `SeatSelectionWriter`). [검사 없음]
+  범용적인 `Manager`/`Helper` 이름은 피하고 역할을 그대로 쓴다(`OrderHoldSnapshotReader`, `PendingOrderCreator`). [검사 없음]
 - `find...`는 부재 가능 조회, `findAll...`은 빈 목록 가능 조회, `require...`는 실패 가능한 필수 조건,
   `exists...`는 존재 판정이다. 조건만 판정하는 boolean 메서드는 `is`/`has`/`can`으로 표현한다. 동작한 뒤 성공
   여부를 돌려주는 메서드는 조건을 이름에 붙이고(`releaseIfOwned`) `is`/`has`/`can`을 붙이지 않는다. 프레임워크
