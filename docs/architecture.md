@@ -30,7 +30,7 @@ DAG의 원본은 `com.ticket.ModularityTests`, 공개 named interface의 원본�
   않는다.
 - 자동으로 강제되는 규칙은 `architecture` 태그가 붙은 구조 테스트가 원본이다 — `src/test/java/com/ticket`
   바로 아래의 `ModularityTests`, `ArchitectureRulesTest`, `DomainIsolationTest`, `AggregateAssociationTest`와
-  `SharedModulePurityTest`, `BookingLayerDependencyTest`, `ExceptionHandlerScopeTest`, `ErrorCodeUniquenessTest`다.
+  `SharedModulePurityTest`, `ExceptionHandlerScopeTest`, `ErrorCodeUniquenessTest`다.
   테스트에 없는 규칙도 자동으로 폐기하지 않는다.
 
 ## Bounded Context
@@ -54,7 +54,8 @@ DAG의 원본은 `com.ticket.ModularityTests`, 공개 named interface의 원본�
 - `security -> member`는 OAuth2 로그인·코드 교환·토큰 재발급에서 member의 공개 계약으로 소셜 신원을
   회원으로 해석하고 현재 활성 상태를 확인하기 위한 단방향 의존이다. 요청마다 도는 access token
   인증은 토큰의 서명·만료만 보고 member를 조회하지 않는다. security는 인증 흐름과 전역 API URL 접근
-  정책·401/403 변환·MVC argument resolver를 소유하고, member는 security를 참조하지 않는다.
+  정책·401/403 변환과 요청 주체를 `AuthenticatedMember`로 두는 인증 필터를 소유하고(controller는
+  `@AuthenticationPrincipal`로 받는다), member는 security를 참조하지 않는다.
 - 탈퇴 회원의 access token은 만료 전까지 인증을 통과한다. 그 사이 막아야 하는 것은 좌석을 실제로
   점유하는 주문 생성뿐이라, booking의 `CreateOrderUseCase`가 부르는 예매 전 확인(`BookingPreflightReader`)이
   `MemberLookupApi.requireActive`로 확인한다. 조회·좌석 선택·찜 연산은 확인하지 않는다.
@@ -174,7 +175,8 @@ Redis key 조립과 물리 TTL은 소유 모듈의 `persistence` 구현이 맡�
 않는다.
 
 로컬 캐시(Caffeine)는 캐시 이름을 `shared.api.CacheNames`에, 캐시별 유지 시간·상한을 `shared.config.CacheConfig`에
-한 벌씩 두고, `@Cacheable`은 값을 소유한 모듈의 bean에 붙인다(booking 판매 정책, show 회차 표시값). 판정 경로의
+한 벌씩 두고, `@Cacheable`은 값을 소유한 모듈의 bean에 붙인다(booking 판매 정책·좌석 표시값, show 회차 표시값 등.
+전체 목록은 `CacheNames`). 판정 경로의
 좌석 상태·회원·진행 중 주문은 캐시하지 않는다.
 
 ### HTTP와 공개 계약
