@@ -4,7 +4,7 @@
 // --from/--to를 주지 않으면 실행일부터 3개월 뒤까지를 본다. 고정 기본값을 두면 다시 실행할 때
 // 조용히 과거 기간만 조회한다.
 
-import { readFileSync, writeFileSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import {
@@ -637,11 +637,9 @@ async function main() {
   }
 
   // 4) 병합 — 병합 지점은 이미 main 진입부에서 확정했다.
-  copyFileSync(SQL_PATH, `${SQL_PATH}.bak`);
   const merged = sql.slice(0, splice) + block + '\n' + sql.slice(splice);
   writeFileSync(SQL_PATH, merged, 'utf8');
-  console.log(`\n[병합 완료] 백업: ${SQL_PATH}.bak`);
-  console.log(`[병합 완료] 신규 SHOWS ${shows.length}개 (id ${shows[0].id}~${shows[shows.length - 1].id}) 추가됨.`);
+  console.log(`\n[병합 완료] 신규 SHOWS ${shows.length}개 (id ${shows[0].id}~${shows[shows.length - 1].id}) 추가됨.`);
 }
 
 // 직접 실행할 때만 수집을 시작한다. 테스트는 위의 순수 함수만 import한다.
