@@ -12,7 +12,9 @@ terraform apply -var on=true -var redis_node_type=cache.t4g.micro   # 짧은 기
 - 상태 파일은 S3 `ticket-tfstate-850213989711`에 있다(버전 관리, 잠금 파일).
 - RDS·ACM 인증서·ECR·SSM 비밀값·Cloudflare DNS는 Terraform 밖이다. 켜면 DNS를 ALB 주소(`terraform output alb_dns_name`)로 직접 바꾼다.
 - 켤 때 Redis는 새로 만들어져 빈 상태로 시작하고, 주소는 SSM `/ticket/prod/{core,queue}/REDIS_HOST`가 따라간다.
-- 태스크 정의(이미지·환경 변수)는 Terraform이 바꾸지 않는다(`ignore_changes`). 원본은 Core `ops/ecs/ticket-be.json`, queue `deploy/ecs/*.json`이고 배포 workflow가 등록한다.
+- 태스크 정의의 내용(이미지·환경 변수)은 Core `ops/ecs/ticket-be.json`, queue `deploy/ecs/*.json`이 원본이고 배포 workflow가 등록한다.
+  꺼져 있을 때 workflow는 등록만 하고(ALB가 없으면 AWS가 서비스 갱신을 거절한다), `on=true`로 켜면 Terraform이 서비스를 이름별
+  최신 태스크 정의로 맞춘다. 꺼 둘 때는 서비스의 지금 버전을 그대로 둔다.
 - GitHub 배포 역할(`ticket-core-deploy`, `ticket-queue-deploy`)과 OIDC 공급자는 `github.tf`에 있고 꺼 둘 때도 남는다. 두 저장소의 배포
   workflow는 저장소 secret `AWS_ACCOUNT_ID`로 역할 ARN을 만든다.
 - 끈 뒤 30분이 지나도 ECS 서버가 남으면(2026-11-16에 용량 공급자가 0대로 줄이지 않았다) 직접 끈다:
