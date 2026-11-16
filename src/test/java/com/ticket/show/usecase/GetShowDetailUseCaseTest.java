@@ -25,7 +25,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.ticket.like.api.LikeQueryApi;
 import com.ticket.shared.exception.InvalidRequestException;
 import com.ticket.shared.exception.NotFoundException;
-import com.ticket.show.domain.GradeRepository;
 import com.ticket.show.domain.Performer;
 import com.ticket.show.domain.PerformerRepository;
 import com.ticket.show.domain.performance.PerformanceRepository;
@@ -51,9 +50,6 @@ class GetShowDetailUseCaseTest {
     private ShowRepository showRepository;
 
     @Mock
-    private GradeRepository gradeRepository;
-
-    @Mock
     private PerformerRepository performerRepository;
 
     @Mock
@@ -69,7 +65,6 @@ class GetShowDetailUseCaseTest {
         return new GetShowDetailUseCase(
                 showQuerydslRepository,
                 showRepository,
-                gradeRepository,
                 performerRepository,
                 performanceRepository,
                 likeQueryApi,
@@ -98,7 +93,7 @@ class GetShowDetailUseCaseTest {
 
     private void stubEmptyFragments() {
         when(showRepository.findGenreNamesByShowIds(List.of(1L))).thenReturn(Map.of());
-        when(performanceRepository.findRepresentativePerformanceGrades(1L)).thenReturn(List.of());
+        when(performanceRepository.findRepresentativePerformanceIdByShowId(1L)).thenReturn(Optional.empty());
         when(performanceRepository.findAllByShowIdOrderByStartTimeAscPerformanceNoAsc(1L))
                 .thenReturn(List.of());
     }
@@ -107,7 +102,7 @@ class GetShowDetailUseCaseTest {
     void show_엔티티에서_응답을_만들고_찜_개수와_venue_표시값을_조합한다() {
         when(showRepository.findById(1L)).thenReturn(Optional.of(show(5L, null)));
         when(showRepository.findGenreNamesByShowIds(List.of(1L))).thenReturn(Map.of(1L, List.of("장르")));
-        when(performanceRepository.findRepresentativePerformanceGrades(1L)).thenReturn(List.of());
+        when(performanceRepository.findRepresentativePerformanceIdByShowId(1L)).thenReturn(Optional.empty());
         when(showQuerydslRepository.findPriceSummary(1L))
                 .thenReturn(new PriceSummaryResponse(BigDecimal.valueOf(100000), BigDecimal.valueOf(200000)));
         when(performanceRepository.findAllByShowIdOrderByStartTimeAscPerformanceNoAsc(1L))

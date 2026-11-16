@@ -98,10 +98,6 @@ public class PerformanceSnapshotService implements PerformanceSaleInfoApi, Perfo
     public record GradeRow(
             PerformanceGrade performanceGrade, @Nullable Grade grade) {}
 
-    static Grade gradeOf(final Map<Long, Grade> gradesById, final PerformanceGrade performanceGrade) {
-        return requireGrade(gradesById.get(performanceGrade.getGradeId()), performanceGrade);
-    }
-
     /** {@code grade_id}는 NOT NULL FK({@code fk_performance_grades_grade})라 등급이 없으면 데이터 깨짐이다. 조용히 빼지 않고 여기서 터진다. */
     static Grade requireGrade(final @Nullable Grade grade, final PerformanceGrade performanceGrade) {
         return Objects.requireNonNull(

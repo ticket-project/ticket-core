@@ -17,7 +17,6 @@ import org.springframework.context.annotation.Import;
 import com.ticket.show.domain.Category;
 import com.ticket.show.domain.Genre;
 import com.ticket.show.domain.Grade;
-import com.ticket.show.domain.GradeRepository;
 import com.ticket.show.domain.Performer;
 import com.ticket.show.domain.PerformerRepository;
 import com.ticket.show.domain.performance.Performance;
@@ -40,9 +39,6 @@ class ShowQuerydslRepositoryDetailTest extends ReadRepositoryTestSupport {
 
     @Autowired
     private ShowRepository showRepository;
-
-    @Autowired
-    private GradeRepository gradeRepository;
 
     @Autowired
     private PerformerRepository performerRepository;
@@ -145,14 +141,9 @@ class ShowQuerydslRepositoryDetailTest extends ReadRepositoryTestSupport {
     /** 대표 가격표는 ID가 가장 작은 회차의 등급을 표시 순서대로 준다. */
     @Test
     void 대표_회차의_등급을_표시_순서대로_조회한다() {
-        var performanceGrades = performanceRepository.findRepresentativePerformanceGrades(showId);
-        var gradesById = gradeRepository.findGradeNames(performanceGrades.stream()
-                .map(com.ticket.show.domain.performance.PerformanceGrade::getGradeId)
-                .toList());
-
-        assertThat(performanceGrades)
-                .extracting(performanceGrade ->
-                        gradesById.get(performanceGrade.getGradeId()).getName() + ":" + performanceGrade.getPrice())
+        assertThat(representativeGrades())
+                .extracting(row ->
+                        row.grade().getName() + ":" + row.performanceGrade().getPrice())
                 // price는 DECIMAL(19, 2)라 소수 둘째 자리까지 읽힌다.
                 .containsExactly("VIP석:150000.00", "R석:100000.00");
     }
@@ -169,14 +160,14 @@ class ShowQuerydslRepositoryDetailTest extends ReadRepositoryTestSupport {
                 .executeUpdate();
         flushAndClear();
 
-        assertThat(performanceRepository.findRepresentativePerformanceGrades(showId))
-                .extracting(grade -> grade.getPerformance().getId())
+        assertThat(representativeGrades())
+                .extracting(row -> row.performanceGrade().getPerformance().getId())
                 .containsExactly(representativeId, representativeId);
     }
 
     @Test
     void 대표_회차가_없으면_등급도_빈_목록이다() {
-        assertThat(performanceRepository.findRepresentativePerformanceGrades(Long.MAX_VALUE))
+        assertThat(performanceRepository.findRepresentativePerformanceIdByShowId(Long.MAX_VALUE))
                 .isEmpty();
     }
 
@@ -191,8 +182,7 @@ class ShowQuerydslRepositoryDetailTest extends ReadRepositoryTestSupport {
                 .executeUpdate();
         flushAndClear();
 
-        assertThat(performanceRepository.findRepresentativePerformanceGrades(showId))
-                .isEmpty();
+        assertThat(representativeGrades()).isEmpty();
     }
 
     @Test
@@ -236,5 +226,13 @@ class ShowQuerydslRepositoryDetailTest extends ReadRepositoryTestSupport {
                 .containsExactlyInAnyOrder(
                         tuple("VIP", BigDecimal.valueOf(150000).setScale(2)),
                         tuple("R", BigDecimal.valueOf(100000).setScale(2)));
+    }
+
+    /** GetShowDetailUseCase와 같은 2단 조회다 — 대표 회차 ID를 고른 뒤 그 회차의 등급을 표시 순서대로 읽는다. */
+    private List<GradeRow> representativeGrades() {
+        return performanceRepository
+                .findRepresentativePerformanceIdByShowId(showId)
+                .map(showQuerydslRepository::findPerformanceGrades)
+                .orElse(List.of());
     }
 }

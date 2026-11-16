@@ -20,12 +20,4 @@ public interface PerformanceRepository extends Repository<Performance, Long> {
     /** 대표 회차는 이 show에서 가장 먼저 만들어진(ID가 가장 작은) 회차다. */
     @Query("SELECT MIN(p.id) FROM Performance p WHERE p.showId = :showId")
     Optional<Long> findRepresentativePerformanceIdByShowId(@Param("showId") long showId);
-
-    /** ID가 가장 작은 회차의 등급을 표시 순서대로 반환한다. */
-    @Query("""
-            SELECT pg FROM PerformanceGrade pg
-            WHERE pg.performance.id = (SELECT MIN(p.id) FROM Performance p WHERE p.showId = :showId)
-            ORDER BY pg.sortOrder ASC
-            """)
-    List<PerformanceGrade> findRepresentativePerformanceGrades(@Param("showId") Long showId);
 }

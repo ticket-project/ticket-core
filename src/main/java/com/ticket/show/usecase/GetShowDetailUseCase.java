@@ -8,7 +8,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -18,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ticket.like.api.LikeQueryApi;
 import com.ticket.show.domain.Grade;
-import com.ticket.show.domain.GradeRepository;
 import com.ticket.show.domain.Performer;
 import com.ticket.show.domain.PerformerRepository;
 import com.ticket.show.domain.performance.Performance;
@@ -30,6 +28,7 @@ import com.ticket.show.domain.show.Show;
 import com.ticket.show.domain.show.ShowRepository;
 import com.ticket.show.exception.ShowNotFoundException;
 import com.ticket.show.persistence.ShowQuerydslRepository;
+import com.ticket.show.usecase.PerformanceSnapshotService.GradeRow;
 import com.ticket.venue.api.VenueLookupApi;
 import com.ticket.venue.api.VenueSnapshot;
 
@@ -45,7 +44,6 @@ import lombok.RequiredArgsConstructor;
 public class GetShowDetailUseCase {
     private final ShowQuerydslRepository showQuerydslRepository;
     private final ShowRepository showRepository;
-    private final GradeRepository gradeRepository;
     private final PerformerRepository performerRepository;
     private final PerformanceRepository performanceRepository;
     private final LikeQueryApi likeQueryApi;
@@ -141,23 +139,17 @@ public class GetShowDetailUseCase {
                 resolvePerformanceDates(showId));
     }
 
-    /**
-     * 대표 회차의 등급 배정과 그 등급 이름을 조합한다. 표시 순서는 {@code PerformanceGrade.sortOrder}다. {@code grade_id}는 NOT NULL FK
-     * ({@code fk_performance_grades_grade})라 등급은 항상 있다.
-     */
+    /** 대표 회차(ID가 가장 작은 회차)의 등급 배정과 그 등급 이름이다. 표시 순서는 {@code PerformanceGrade.sortOrder}다. */
     private List<GradeResponse> resolveGrades(final Long showId) {
-        final List<PerformanceGrade> performanceGrades =
-                performanceRepository.findRepresentativePerformanceGrades(showId);
-        final Map<Long, Grade> gradesById = gradeRepository.findGradeNames(
-                performanceGrades.stream().map(PerformanceGrade::getGradeId).collect(Collectors.toSet()));
-
-        return performanceGrades.stream()
-                .map(performanceGrade -> toGradeResponse(performanceGrade, gradesById))
+        return performanceRepository.findRepresentativePerformanceIdByShowId(showId).stream()
+                .flatMap(performanceId -> showQuerydslRepository.findPerformanceGrades(performanceId).stream())
+                .map(GetShowDetailUseCase::toGradeResponse)
                 .toList();
     }
 
-    private GradeResponse toGradeResponse(final PerformanceGrade performanceGrade, final Map<Long, Grade> gradesById) {
-        final Grade grade = PerformanceSnapshotService.gradeOf(gradesById, performanceGrade);
+    private static GradeResponse toGradeResponse(final GradeRow row) {
+        final PerformanceGrade performanceGrade = row.performanceGrade();
+        final Grade grade = PerformanceSnapshotService.requireGrade(row.grade(), performanceGrade);
         return new GradeResponse(performanceGrade.getGradeId(), grade.getName(), performanceGrade.getPrice());
     }
 
