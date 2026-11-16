@@ -88,6 +88,25 @@ class RedissonSeatSelectionStoreIntegrationTest {
         awaitRelayed(SeatStatusAction.SELECTED);
     }
 
+    /** 회원 한도는 회원별 인덱스의 활성 선택 수로 센다. 한도를 넘는 선택은 기록하지 않고, 다른 회원의 선택은 막지 않는다. 회원별 인덱스는 만료된 선택을 10분 더 남긴다(E4007 판정 근거). */
+    @Test
+    void 회원_좌석_한도를_넘으면_선택하지_않는다() {
+        assertThat(store.selectIfAbsent(PERFORMANCE_ID, SEAT_ID, "1", TTL, 2, event(SeatStatusAction.SELECTED)))
+                .isEqualTo(SelectResult.SELECTED);
+        assertThat(store.selectIfAbsent(PERFORMANCE_ID, SEAT_ID + 1, "1", TTL, 2, event(SeatStatusAction.SELECTED)))
+                .isEqualTo(SelectResult.SELECTED);
+
+        assertThat(store.selectIfAbsent(PERFORMANCE_ID, SEAT_ID + 2, "1", TTL, 2, event(SeatStatusAction.SELECTED)))
+                .isEqualTo(SelectResult.LIMIT_EXCEEDED);
+        assertThat(store.getHolder(PERFORMANCE_ID, SEAT_ID + 2)).isNull();
+        assertThat(store.selectIfAbsent(PERFORMANCE_ID, SEAT_ID + 2, "2", TTL, 2, event(SeatStatusAction.SELECTED)))
+                .isEqualTo(SelectResult.SELECTED);
+        assertThat(redissonClient
+                        .getKeys()
+                        .remainTimeToLive(SeatSelectionRedisKey.selectMemberIndex(PERFORMANCE_ID, "1")))
+                .isGreaterThan(TTL.toMillis());
+    }
+
     /** 주문 선점이 먼저 잡은 좌석은 선택되지 않는다. 확인과 기록이 한 스크립트라 그 사이에 선점이 끼지 못한다. */
     @Test
     void 선점된_좌석은_선택하지_않고_알리지도_않는다() {
