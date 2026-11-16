@@ -48,7 +48,7 @@
 - `find...`는 부재 가능 조회, `findAll...`은 빈 목록 가능 조회, `require...`는 실패 가능한 필수 조건,
   `exists...`는 존재 판정이다. 조건만 판정하는 boolean 메서드는 `is`/`has`/`can`으로 표현한다. 동작한 뒤 성공
   여부를 돌려주는 메서드는 조건을 이름에 붙이고(`releaseIfOwned`) `is`/`has`/`can`을 붙이지 않는다. 프레임워크
-  재정의(`supportsParameter`, `equals`)와 JSON·설정에 묶인 이름(`liked`, `enforcementEnabled`)은 예외다.
+  재정의(`equals` 등)와 JSON·설정에 묶인 이름(`liked`, `enforcementEnabled`)은 예외다.
   생성은 `create`, 변환은 `from`/`to...`, 단순 조립은 `of`가 기본이다. [검사 없음]
 - 업무 오류는 하위 예외 클래스를 만들지 않고 모듈 예외에 오류 코드를 넘긴다
   (`new BookingException(BookingErrorCode.E4001)`). 공통 `NotFoundException`의 하위 타입처럼 따로 두는 예외
