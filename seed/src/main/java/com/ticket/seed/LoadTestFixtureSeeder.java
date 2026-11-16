@@ -2,7 +2,6 @@ package com.ticket.seed;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -100,10 +99,11 @@ final class LoadTestFixtureSeeder implements SeedTask {
             seedShow(now);
             seedSeats(now);
         }
-        seedPerformances(now, performanceIndexes);
-        seedSalesPolicies(now, performanceIndexes);
-        seedPerformanceGrades(now, performanceIndexes);
-        seedPerformanceSeats(now, performanceIndexes);
+        final Integer[] indexes = performanceIndexes.toArray(Integer[]::new);
+        seedPerformances(now, indexes);
+        seedSalesPolicies(now, indexes);
+        seedPerformanceGrades(now, indexes);
+        seedPerformanceSeats(now, indexes);
         return create;
     }
 
@@ -199,112 +199,102 @@ final class LoadTestFixtureSeeder implements SeedTask {
                 size.seatCount());
     }
 
-    private void seedPerformances(final LocalDateTime now, final List<Integer> performanceIndexes) {
-        final Timestamp createdAt = Timestamp.valueOf(now);
-        final List<Object[]> batch = new ArrayList<>(performanceIndexes.size());
-        for (final int index : performanceIndexes) {
-            final LocalDateTime startTime = now.plusDays(60L + index);
-            batch.add(new Object[] {
-                size.idBase() + index,
+    /** 회차 번호 n마다 한 행이다. 시작은 적재일부터 60 + n일 뒤, 공연 시간은 120분이다. */
+    private void seedPerformances(final LocalDateTime now, final Integer[] indexes) {
+        jdbcTemplate.update(
+                """
+                        INSERT INTO performances (
+                          id, show_id, performance_no, start_time, end_time,
+                          created_at, created_by
+                        )
+                        SELECT ? + n, ?, n,
+                               CAST(? AS timestamp) + (60 + n) * interval '1 day',
+                               CAST(? AS timestamp) + (60 + n) * interval '1 day' + interval '120 minutes',
+                               ?, ?
+                        FROM unnest(?::int[]) AS n
+                        """,
+                size.idBase(),
                 size.showId(),
-                index,
-                Timestamp.valueOf(startTime),
-                Timestamp.valueOf(startTime.plusMinutes(120)),
-                createdAt,
-                CREATED_BY
-            });
-        }
-        jdbcTemplate.batchUpdate("""
-                INSERT INTO performances (
-                  id, show_id, performance_no, start_time, end_time,
-                  created_at, created_by
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
-                """, batch);
+                Timestamp.valueOf(now),
+                Timestamp.valueOf(now),
+                Timestamp.valueOf(now),
+                CREATED_BY,
+                indexes);
     }
 
     /**
      * ADR 0006 "Performance의 책임 혼재" A2: 예매 기간·Hold 한도·대기열 정책은 Booking BC의 BOOKING_PERFORMANCE_SALES_POLICIES가 소유한다.
      * FORCE_OFF는 이 부하 테스트 전용 회차가 Queue 없이 Core를 직접 호출한다는 기존 의미를 그대로 보존한다. 판매 기간은 회차를 더한 시각부터 30일이다.
      */
-    private void seedSalesPolicies(final LocalDateTime now, final List<Integer> performanceIndexes) {
-        final Timestamp createdAt = Timestamp.valueOf(now);
-        final List<Object[]> batch = new ArrayList<>(performanceIndexes.size());
-        for (final int index : performanceIndexes) {
-            batch.add(new Object[] {
-                size.idBase() + index,
+    private void seedSalesPolicies(final LocalDateTime now, final Integer[] indexes) {
+        jdbcTemplate.update(
+                """
+                        INSERT INTO booking_performance_sales_policies (
+                          performance_id, order_opens_at, order_closes_at, max_hold_seat_count, hold_duration_seconds,
+                          queue_mode, queue_level, preopen_queue_starts_at,
+                          waiting_room_message, queue_policy_reason,
+                          version, created_at, created_by
+                        )
+                        SELECT ? + n, ?, ?, 2, 600, 'FORCE_OFF', 'LEVEL_1', NULL,
+                               'Core 부하 측정 전용', 'Queue 없이 Core를 직접 호출하는 전용 회차',
+                               0, ?, ?
+                        FROM unnest(?::int[]) AS n
+                        """,
+                size.idBase(),
                 Timestamp.valueOf(now.minusDays(1)),
                 Timestamp.valueOf(now.plusDays(30)),
-                2,
-                600L,
-                "FORCE_OFF",
-                "LEVEL_1",
-                null,
-                "Core 부하 측정 전용",
-                "Queue 없이 Core를 직접 호출하는 전용 회차",
-                0L,
-                createdAt,
-                CREATED_BY
-            });
-        }
-        jdbcTemplate.batchUpdate("""
-                INSERT INTO booking_performance_sales_policies (
-                  performance_id, order_opens_at, order_closes_at, max_hold_seat_count, hold_duration_seconds,
-                  queue_mode, queue_level, preopen_queue_starts_at,
-                  waiting_room_message, queue_policy_reason,
-                  version, created_at, created_by
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, batch);
+                Timestamp.valueOf(now),
+                CREATED_BY,
+                indexes);
     }
 
     /**
      * PerformanceSeat.unitPrice의 원본은 PerformanceGrade.price다(ADR 0005) — 회차마다 PERFORMANCE_GRADES를 만든다. GRADES의
      * VIP/R/S/A code는 앞서 실행된 공용 시드가 만들어 둔 것을 재사용한다.
      */
-    private void seedPerformanceGrades(final LocalDateTime now, final List<Integer> performanceIndexes) {
-        for (final int performance : performanceIndexes) {
-            final int inserted =
-                    jdbcTemplate.update("""
-                            INSERT INTO performance_grades (performance_id, grade_id, price, sort_order, created_at, created_by)
-                            SELECT ?, g.id, v.price, v.sort_order, ?, ?
-                            FROM (VALUES ('VIP', 150000, 1), ('R', 120000, 2), ('S', 90000, 3), ('A', 60000, 4))
-                                 AS v (code, price, sort_order)
-                            JOIN grades g ON g.code = v.code
-                            """, size.idBase() + performance, Timestamp.valueOf(now), CREATED_BY);
-            if (inserted != 4) {
-                throw new SeedFailure("GRADES에 VIP/R/S/A code가 모두 있어야 합니다. 공용 시드가 먼저 적재됐는지 확인하세요.");
-            }
+    private void seedPerformanceGrades(final LocalDateTime now, final Integer[] indexes) {
+        final int inserted = jdbcTemplate.update("""
+                        INSERT INTO performance_grades (performance_id, grade_id, price, sort_order, created_at, created_by)
+                        SELECT ? + n, g.id, v.price, v.sort_order, ?, ?
+                        FROM unnest(?::int[]) AS n
+                        CROSS JOIN (VALUES ('VIP', 150000, 1), ('R', 120000, 2), ('S', 90000, 3), ('A', 60000, 4))
+                             AS v (code, price, sort_order)
+                        JOIN grades g ON g.code = v.code
+                        """, size.idBase(), Timestamp.valueOf(now), CREATED_BY, indexes);
+        if (inserted != 4 * indexes.length) {
+            throw new SeedFailure("GRADES에 VIP/R/S/A code가 모두 있어야 합니다. 공용 시드가 먼저 적재됐는지 확인하세요.");
         }
     }
 
     /** 앞 구역부터 VIP 20%, R 20%, S 30%, A 30%로 나눈다. 2,000석(구역 10개)에서는 구역 1~2 VIP, 3~4 R, 5~7 S, 나머지 A로 운영 전용 데이터와 같다. */
-    private void seedPerformanceSeats(final LocalDateTime now, final List<Integer> performanceIndexes) {
-        for (final int performance : performanceIndexes) {
-            jdbcTemplate.update(
-                    """
-                            INSERT INTO performance_seats (
-                              performance_id, seat_id, state, performance_grade_id, unit_price, version,
-                              created_at, created_by
-                            )
-                            SELECT pg.performance_id, ? + i, 'AVAILABLE', pg.id, pg.price, 0, ?, ?
-                            FROM generate_series(1, ?) AS i
-                            JOIN performance_grades pg
-                              ON pg.performance_id = ?
-                             AND pg.sort_order = CASE
-                                   WHEN (i - 1) / %1$d * 10 < 2 * ? THEN 1
-                                   WHEN (i - 1) / %1$d * 10 < 4 * ? THEN 2
-                                   WHEN (i - 1) / %1$d * 10 < 7 * ? THEN 3
-                                   ELSE 4
-                                 END
-                            """.formatted(SEATS_PER_SECTION),
-                    size.idBase(),
-                    Timestamp.valueOf(now),
-                    CREATED_BY,
-                    size.seatCount(),
-                    size.idBase() + performance,
-                    size.sectionCount(),
-                    size.sectionCount(),
-                    size.sectionCount());
-        }
+    private void seedPerformanceSeats(final LocalDateTime now, final Integer[] indexes) {
+        jdbcTemplate.update(
+                """
+                        INSERT INTO performance_seats (
+                          performance_id, seat_id, state, performance_grade_id, unit_price, version,
+                          created_at, created_by
+                        )
+                        SELECT pg.performance_id, ? + i, 'AVAILABLE', pg.id, pg.price, 0, ?, ?
+                        FROM unnest(?::int[]) AS n
+                        CROSS JOIN generate_series(1, ?) AS i
+                        JOIN performance_grades pg
+                          ON pg.performance_id = ? + n
+                         AND pg.sort_order = CASE
+                               WHEN (i - 1) / %1$d * 10 < 2 * ? THEN 1
+                               WHEN (i - 1) / %1$d * 10 < 4 * ? THEN 2
+                               WHEN (i - 1) / %1$d * 10 < 7 * ? THEN 3
+                               ELSE 4
+                             END
+                        """.formatted(SEATS_PER_SECTION),
+                size.idBase(),
+                Timestamp.valueOf(now),
+                CREATED_BY,
+                indexes,
+                size.seatCount(),
+                size.idBase(),
+                size.sectionCount(),
+                size.sectionCount(),
+                size.sectionCount());
     }
 
     /**
