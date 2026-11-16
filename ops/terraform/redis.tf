@@ -24,7 +24,6 @@ locals {
 }
 
 # 💰 on=false면 지운다. 데이터는 다음에 켤 때 새로 시작한다(E-6).
-# 연습은 cache.t4g.micro. 측정할 때는 크레딧이 없는 종류(예: cache.m7g.large)로 바꾼다.
 resource "aws_elasticache_replication_group" "this" {
   for_each = var.on ? local.redis : {}
 
@@ -32,7 +31,7 @@ resource "aws_elasticache_replication_group" "this" {
   description                 = "${each.value} (ECS manual setup)"
   engine                      = "valkey"
   engine_version              = "9.1"
-  node_type                   = "cache.t4g.micro"
+  node_type                   = var.redis_node_type
   num_cache_clusters          = 1
   port                        = 6379
   parameter_group_name        = aws_elasticache_parameter_group.noeviction.name
