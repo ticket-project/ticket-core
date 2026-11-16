@@ -12,8 +12,8 @@ import com.ticket.booking.hold.domain.HoldStore;
 import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.order.usecase.CreateOrderUseCase;
 import com.ticket.booking.order.usecase.ExpirePendingOrdersUseCase;
-import com.ticket.booking.order.usecase.OrderExpirationTrigger;
 import com.ticket.bootstrap.support.BookingE2ETestSupport;
+import com.ticket.shared.config.SchedulingConfig;
 
 /**
  * 실행 모듈이 전체 컨텍스트를 실제로 조립하는지 확인한다.
@@ -48,7 +48,7 @@ class ApplicationContextLoadTest extends BookingE2ETestSupport {
 
     @Test
     void worker가_켜져_있으면_background_트리거가_등록된다() {
-        assertThat(context.getBeansOfType(OrderExpirationTrigger.class)).hasSize(1);
+        assertThat(context.getBeansOfType(SchedulingConfig.class)).hasSize(1);
         assertThat(context.getBean(ExpirePendingOrdersUseCase.class)).isNotNull();
     }
 }

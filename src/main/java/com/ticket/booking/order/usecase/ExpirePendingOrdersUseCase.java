@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import com.ticket.booking.order.usecase.ExpireOrderUseCase.ExpiredOrder;
@@ -17,6 +18,9 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 만료 시각이 지난 PENDING 주문을 {@code EXPIRED}로 바꾸는 청소다. 주문 만료의 유일한 경로다(Redis 만료 알림은 쓰지 않는다).
+ *
+ * <p>{@code worker.order-expiration.fixed-delay}(기본 5초)마다 스케줄러가 부른다. {@code worker.enabled=false}면
+ * {@code SchedulingConfig}가 스케줄러 전체를 끈다. 반환값은 스케줄러가 버리고 테스트가 쓴다.
  *
  * <p><b>모든 인스턴스가 함께 돈다.</b> 주문 한 건마다 트랜잭션을 열어 다른 인스턴스가 잠그지 않은 만료 주문 하나를 {@code FOR UPDATE SKIP LOCKED}로 잡는다. 같은 주문을 두 번
  * 처리하지 않고, 인스턴스 하나가 죽으면 DB가 롤백하며 잠금을 풀어 남은 인스턴스가 다음 조회에서 잡는다.
@@ -55,6 +59,7 @@ public class ExpirePendingOrdersUseCase {
      */
     public record Output(int processedCount, int failedCount) {}
 
+    @Scheduled(fixedDelayString = "${worker.order-expiration.fixed-delay:5000}")
     public Output execute() {
         final LocalDateTime now = LocalDateTime.now(clock);
         int processed = 0;
