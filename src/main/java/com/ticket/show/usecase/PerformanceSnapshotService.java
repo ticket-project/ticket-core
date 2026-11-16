@@ -2,13 +2,11 @@ package com.ticket.show.usecase;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -94,17 +92,8 @@ public class PerformanceSnapshotService implements PerformanceSaleInfoApi, Perfo
         return performanceRepository.findRepresentativePerformanceIdByShowId(showId);
     }
 
-    /** 회차의 PerformanceGrade와 그 Grade다. Grade가 null이면 데이터 깨짐이다({@link #requireGrade}). */
-    public record GradeRow(
-            PerformanceGrade performanceGrade, @Nullable Grade grade) {}
-
-    /** {@code grade_id}는 NOT NULL FK({@code fk_performance_grades_grade})라 등급이 없으면 데이터 깨짐이다. 조용히 빼지 않고 여기서 터진다. */
-    static Grade requireGrade(final @Nullable Grade grade, final PerformanceGrade performanceGrade) {
-        return Objects.requireNonNull(
-                grade,
-                () -> "PerformanceGrade %d의 Grade를 찾을 수 없습니다: gradeId=%d"
-                        .formatted(performanceGrade.getId(), performanceGrade.getGradeId()));
-    }
+    /** 회차의 PerformanceGrade와 그 Grade다. */
+    public record GradeRow(PerformanceGrade performanceGrade, Grade grade) {}
 
     private PerformanceShowRow requirePerformanceShow(final long performanceId) {
         return showQuerydslRepository
@@ -120,8 +109,7 @@ public class PerformanceSnapshotService implements PerformanceSaleInfoApi, Perfo
         return rows.stream()
                 .collect(Collectors.toMap(
                         row -> row.performanceGrade().getId(),
-                        row -> mapper.apply(
-                                row.performanceGrade(), requireGrade(row.grade(), row.performanceGrade()))));
+                        row -> mapper.apply(row.performanceGrade(), row.grade())));
     }
 
     static PerformanceSaleSnapshot.GradeInfo toGradeInfo(final PerformanceGrade performanceGrade, final Grade grade) {
