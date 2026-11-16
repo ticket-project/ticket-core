@@ -26,7 +26,7 @@
 | 경로 | 내용 |
 | --- | --- |
 | `sql/kopis-curated.sql` | 공용 KOPIS 큐레이티드 시드 데이터 |
-| `src/main/java/` | 시드 실행 프로그램(`com.ticket.seed.SeedLocalMain` / `SeedProdMain`, 공통 본체는 `SeedProgram`) |
+| `src/main/java/` | 시드 실행 프로그램(`com.ticket.seed.SeedMain local|prod`, 공통 본체는 `SeedProgram`) |
 | `src/test/java/` | 시드 테스트 (`.\gradlew.bat seedTest`) |
 | `src/test/resources/sql/` | 테스트용 최소 시드 SQL |
 | `kopis/` | KOPIS 수집·검증·날짜 재배치 도구 ([kopis/README.md](kopis/README.md)) |

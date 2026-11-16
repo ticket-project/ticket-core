@@ -47,7 +47,7 @@ class SeedPostgreSqlTest {
                     SeedSettings.DATASOURCE_URL_ENV, url,
                     SeedSettings.DATASOURCE_USERNAME_ENV, SeedTestDatabase.username(),
                     SeedSettings.DATASOURCE_PASSWORD_ENV, SeedTestDatabase.password());
-            assertThat(SeedProdMain.execute(environment)).isZero();
+            assertThat(SeedMain.prod(environment)).isZero();
             assertThat(jdbc.queryForObject("SELECT count(*) FROM orders", Long.class))
                     .isEqualTo(6L);
 
