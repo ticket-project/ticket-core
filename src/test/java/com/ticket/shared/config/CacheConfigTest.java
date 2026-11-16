@@ -68,6 +68,14 @@ class CacheConfigTest {
     }
 
     @Test
+    void 점유_좌석_목록은_1초_뒤_만료되고_64개까지_담는다() {
+        final Policy<Object, Object> policy = policyOf(CacheNames.OCCUPIED_SEATS);
+
+        assertThat(policy.expireAfterWrite().orElseThrow().getExpiresAfter()).isEqualTo(Duration.ofSeconds(1));
+        assertThat(policy.eviction().orElseThrow().getMaximum()).isEqualTo(64);
+    }
+
+    @Test
     void 공연장_레이아웃은_10분_뒤_만료되고_100개까지_담는다() {
         final Policy<Object, Object> policy = policyOf(CacheNames.SHOW_VENUE_LAYOUT);
 
