@@ -1,9 +1,8 @@
 package com.ticket.security.auth;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -48,11 +47,11 @@ class MemberWithdrawalControllerContractTest {
 
     @Test
     void 탈퇴_API는_기존_URL과_응답_계약을_유지한다() throws Exception {
-        when(withdrawCurrentMemberUseCase.execute(any())).thenReturn(new WithdrawCurrentMemberUseCase.Output());
-
         mockMvc.perform(delete("/api/v1/members"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.result").value("SUCCESS"));
+                .andExpect(jsonPath("$.result").value("SUCCESS"))
+                // data는 null이 아니라 빈 객체다. FE가 보는 모양이라 글자 단위로 고정한다.
+                .andExpect(content().string("{\"data\":{},\"error\":null,\"result\":\"SUCCESS\"}"));
 
         verify(withdrawCurrentMemberUseCase).execute(new WithdrawCurrentMemberUseCase.Input(1L));
     }

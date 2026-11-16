@@ -26,12 +26,9 @@ public class WithdrawCurrentMemberUseCase {
         }
     }
 
-    public record Output() {}
-
-    public Output execute(final Input input) {
+    public void execute(final Input input) {
         final List<SocialAccountSnapshot> socialAccounts = memberAccountApi.withdraw(input.memberId());
         unlinkSocialAccountsSafely(input.memberId(), socialAccounts);
-        return new Output();
     }
 
     private void unlinkSocialAccountsSafely(final Long memberId, final List<SocialAccountSnapshot> socialAccounts) {

@@ -27,9 +27,7 @@ public class LogoutUseCase {
         }
     }
 
-    public record Output() {}
-
-    public Output execute(final Input input) {
+    public void execute(final Input input) {
         final boolean revoked = refreshTokenStore.revokeIfOwned(input.refreshToken(), input.memberId());
         if (!revoked) {
             final Long tokenOwnerId = refreshTokenStore
@@ -41,7 +39,5 @@ public class LogoutUseCase {
 
             throw new AuthException(SecurityErrorCode.E1000, "이미 무효화된 토큰이거나 처리할 수 없는 상태입니다.");
         }
-
-        return new Output();
     }
 }

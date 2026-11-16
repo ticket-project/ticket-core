@@ -1,5 +1,7 @@
 package com.ticket.security.auth;
 
+import java.util.Map;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,10 +37,10 @@ public class MemberWithdrawalController {
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "인증되지 않은 사용자")
     })
     @DeleteMapping
-    public ApiResponse<WithdrawCurrentMemberUseCase.Output> withdrawCurrentMember(
+    public ApiResponse<Map<String, Object>> withdrawCurrentMember(
             @Parameter(hidden = true) final AuthenticatedMember member) {
-        final WithdrawCurrentMemberUseCase.Output output =
-                withdrawCurrentMemberUseCase.execute(new WithdrawCurrentMemberUseCase.Input(member.memberId()));
-        return ApiResponse.success(output);
+        withdrawCurrentMemberUseCase.execute(new WithdrawCurrentMemberUseCase.Input(member.memberId()));
+        // data는 null이 아니라 빈 객체 {}다. FE가 보는 모양이라 그대로 둔다.
+        return ApiResponse.success(Map.of());
     }
 }

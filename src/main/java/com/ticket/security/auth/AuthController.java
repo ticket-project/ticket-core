@@ -85,7 +85,7 @@ public class AuthController {
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "인증 필요")
     })
     @PostMapping("/logout")
-    public ApiResponse<LogoutUseCase.Output> logout(
+    public ApiResponse<Map<String, Object>> logout(
             @Parameter(hidden = true) final AuthenticatedMember member,
             @Parameter(hidden = true)
                     @CookieValue(name = RefreshTokenCookieWriter.REFRESH_TOKEN_COOKIE_NAME, required = false)
@@ -93,8 +93,9 @@ public class AuthController {
             @Parameter(hidden = true) final HttpServletResponse response) {
         try {
             final LogoutUseCase.Input input = LogoutUseCase.Input.of(member.memberId(), refreshToken);
-            final LogoutUseCase.Output output = logoutUseCase.execute(input);
-            return ApiResponse.success(output);
+            logoutUseCase.execute(input);
+            // data는 null이 아니라 빈 객체 {}다. FE가 보는 모양이라 그대로 둔다.
+            return ApiResponse.success(Map.of());
         } finally {
             RefreshTokenCookieWriter.deleteRefreshTokenCookie(response);
         }
