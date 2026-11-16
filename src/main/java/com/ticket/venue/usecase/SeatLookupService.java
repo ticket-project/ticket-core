@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ticket.venue.api.VenueSeatLookupApi;
 import com.ticket.venue.api.VenueSeatSnapshot;
 import com.ticket.venue.domain.Seat;
-import com.ticket.venue.domain.SeatRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -25,7 +24,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class SeatLookupService implements VenueSeatLookupApi {
-    private final SeatRepository seatRepository;
     private final VenueSeatReader venueSeatReader;
 
     /** 공연장 좌석 전체를 공연장별로 재사용한 것({@link VenueSeatReader})에서 고른다. 이 공연장에 없는 좌석은 빠진다. */
@@ -38,11 +36,10 @@ public class SeatLookupService implements VenueSeatLookupApi {
         return seatIds.stream().map(seatsById::get).filter(Objects::nonNull).toList();
     }
 
+    /** 좌석 순서는 정하지 않는다. 부르는 쪽(seat-map)은 좌석 ID로 다시 담는다. */
     @Override
     public List<VenueSeatSnapshot> findAllSeatLayouts(final long venueId) {
-        return seatRepository.findAllByVenueId(venueId).stream()
-                .map(SeatLookupService::toLayout)
-                .toList();
+        return List.copyOf(venueSeatReader.read(venueId).values());
     }
 
     static VenueSeatSnapshot toLayout(final Seat seat) {

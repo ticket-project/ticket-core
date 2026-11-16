@@ -14,7 +14,8 @@ import com.ticket.venue.domain.SeatRepository;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 공연장의 좌석 전체(주소·좌표)를 좌석 ID로 찾게 담아 읽는다.
+ * 공연장의 좌석 전체(주소·좌표)를 좌석 ID로 찾게 담아 읽는다. 주문의 좌석 라벨({@link SeatLookupService#findSeats})과 seat-map 배치
+ * ({@link SeatLookupService#findAllSeatLayouts})가 같이 쓴다.
  *
  * <p><b>공연장별로 10분 재사용한다({@link CacheNames#VENUE_SEATS}).</b> 좌석 주소는 주문 표시값이고 좌석은 만든 뒤 바뀌지 않는데, 주문마다 좌석 라벨을 DB에서
  * 읽었다(gatling-test capacity-log 2026-11-03). 그 사이 공연장에 더한 좌석은 최대 10분 동안 찾지 못해, 그 좌석의 주문 생성은 실패한다.
