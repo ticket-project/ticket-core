@@ -18,8 +18,7 @@ import org.junit.jupiter.api.Test;
 class SeedSettingsTest {
     @Test
     void 접속_설정의_원본은_로컬_프로파일_YAML이다() {
-        final String previousUrl = System.getProperty("seed.jdbc-url");
-        System.clearProperty("seed.jdbc-url");
+        final Map<String, String> previous = SeedSystemProperties.set(SeedSystemProperties.cleared("seed.jdbc-url"));
         try {
             final SeedSettings settings = SeedSettings.load();
 
@@ -33,18 +32,17 @@ class SeedSettingsTest {
         } catch (final java.io.IOException exception) {
             throw new AssertionError(exception);
         } finally {
-            if (previousUrl != null) System.setProperty("seed.jdbc-url", previousUrl);
+            SeedSystemProperties.restore(previous);
         }
     }
 
     @Test
     void 기본값은_로컬_프로파일_기준이다() {
-        final Map<String, String> previous =
-                SeedSystemProperties.set(Map.of("seed.jdbc-url", "jdbc:postgresql://localhost:5432/seed_settings"));
+        final Map<String, String> properties = SeedSystemProperties.cleared(
+                "seed.load-test-members.count", "seed.load-test-fixture.performance-count");
+        properties.put("seed.jdbc-url", "jdbc:postgresql://localhost:5432/seed_settings");
+        final Map<String, String> previous = SeedSystemProperties.set(properties);
         try {
-            System.clearProperty("seed.load-test-members.count");
-            System.clearProperty("seed.load-test-fixture.performance-count");
-
             final SeedSettings settings = SeedSettings.load();
 
             assertThat(settings.loadTestMemberCount()).isEqualTo(2000);
@@ -58,12 +56,11 @@ class SeedSettingsTest {
 
     @Test
     void 로컬_YAML의_환경변수_표현식을_해석한다() {
-        final Map<String, String> previous = SeedSystemProperties.set(Map.of(
-                "SPRING_DATASOURCE_URL", "jdbc:postgresql://localhost:15432/override",
-                "SPRING_DATASOURCE_USERNAME", "override_user",
-                "SPRING_DATASOURCE_PASSWORD", "override_password"));
-        final String previousUrl = System.getProperty("seed.jdbc-url");
-        System.clearProperty("seed.jdbc-url");
+        final Map<String, String> properties = SeedSystemProperties.cleared("seed.jdbc-url");
+        properties.put("SPRING_DATASOURCE_URL", "jdbc:postgresql://localhost:15432/override");
+        properties.put("SPRING_DATASOURCE_USERNAME", "override_user");
+        properties.put("SPRING_DATASOURCE_PASSWORD", "override_password");
+        final Map<String, String> previous = SeedSystemProperties.set(properties);
         try {
             final SeedSettings settings = SeedSettings.load();
             assertThat(settings.jdbcUrl()).isEqualTo("jdbc:postgresql://localhost:15432/override");
@@ -71,7 +68,6 @@ class SeedSettingsTest {
             assertThat(settings.jdbcPassword()).isEqualTo("override_password");
         } finally {
             SeedSystemProperties.restore(previous);
-            if (previousUrl != null) System.setProperty("seed.jdbc-url", previousUrl);
         }
     }
 

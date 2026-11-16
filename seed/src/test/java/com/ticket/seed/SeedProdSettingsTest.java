@@ -3,8 +3,6 @@ package com.ticket.seed;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -76,16 +74,12 @@ class SeedProdSettingsTest {
 
     /** {@code seed.*} 프로퍼티는 실행 경로의 일부다. 다른 테스트가 남긴 값이 섞이지 않게 비우고 끝나면 되돌린다. */
     private static void withCleanProperties(final Runnable body) {
-        final Map<String, String> previous = new HashMap<>();
-        for (final String name : List.of(
+        final Map<String, String> previous = SeedSystemProperties.set(SeedSystemProperties.cleared(
                 "seed.jdbc-url",
                 "seed.jdbc-username",
                 "seed.jdbc-password",
                 "seed.load-test-members.count",
-                "seed.load-test-fixture.performance-count")) {
-            previous.put(name, System.getProperty(name));
-            System.clearProperty(name);
-        }
+                "seed.load-test-fixture.performance-count"));
         try {
             body.run();
         } finally {
