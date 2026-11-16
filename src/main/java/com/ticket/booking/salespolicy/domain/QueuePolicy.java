@@ -22,7 +22,7 @@ import lombok.NoArgsConstructor;
 @Embeddable
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class QueuePolicy {
-    // 두 값 모두 선택 항목이다 — none()이 전부 null인 정책을 만들고, 옛 queue policy row가 없던 회차도 그렇다.
+    // 두 값 모두 선택 항목이다 — 옛 queue policy row가 없던 회차는 둘 다 null이다.
     @Enumerated(EnumType.STRING)
     @Column(name = "queue_mode", length = 20)
     private @Nullable QueueMode queueMode;
@@ -33,10 +33,6 @@ public class QueuePolicy {
     public QueuePolicy(final @Nullable QueueMode queueMode, final @Nullable LocalDateTime preopenQueueStartAt) {
         this.queueMode = queueMode;
         this.preopenQueueStartAt = preopenQueueStartAt;
-    }
-
-    public static QueuePolicy none() {
-        return new QueuePolicy(null, null);
     }
 
     /** 대기열을 태워야 하는 시각인지 판정한다. {@code orderClosesAt}은 이 회차의 {@link BookingWindow#closesAt}이다. */

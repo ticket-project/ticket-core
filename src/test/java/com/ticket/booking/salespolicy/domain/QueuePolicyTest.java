@@ -73,11 +73,4 @@ class QueuePolicyTest {
 
         assertThat(policy.isRequiredAt(NOW, NOW)).isTrue();
     }
-
-    @Test
-    void none은_queue_mode가_없는_정책이다() {
-        QueuePolicy policy = QueuePolicy.none();
-
-        assertThat(policy.isRequiredAt(NOW, CLOSE)).isFalse();
-    }
 }

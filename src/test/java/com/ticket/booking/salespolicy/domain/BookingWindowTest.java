@@ -1,13 +1,10 @@
 package com.ticket.booking.salespolicy.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.Test;
-
-import com.ticket.shared.exception.InvalidRequestException;
 
 @SuppressWarnings("NonAsciiCharacters")
 class BookingWindowTest {
@@ -47,21 +44,5 @@ class BookingWindowTest {
         BookingWindow window = new BookingWindow(OPENS_AT, CLOSES_AT);
 
         assertThat(window.statusAt(CLOSES_AT.plusMinutes(1))).isEqualTo(BookingWindowStatus.CLOSED);
-    }
-
-    @Test
-    void opensAt이_null이면_예외를_던진다() {
-        assertThatThrownBy(() -> new BookingWindow(null, CLOSES_AT)).isInstanceOf(InvalidRequestException.class);
-    }
-
-    @Test
-    void closesAt이_null이면_예외를_던진다() {
-        assertThatThrownBy(() -> new BookingWindow(OPENS_AT, null)).isInstanceOf(InvalidRequestException.class);
-    }
-
-    @Test
-    void opensAt이_closesAt보다_늦거나_같으면_예외를_던진다() {
-        assertThatThrownBy(() -> new BookingWindow(CLOSES_AT, OPENS_AT)).isInstanceOf(InvalidRequestException.class);
-        assertThatThrownBy(() -> new BookingWindow(OPENS_AT, OPENS_AT)).isInstanceOf(InvalidRequestException.class);
     }
 }

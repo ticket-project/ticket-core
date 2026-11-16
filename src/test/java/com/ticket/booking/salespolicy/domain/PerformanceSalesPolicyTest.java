@@ -89,6 +89,6 @@ class PerformanceSalesPolicyTest {
                 1L,
                 new BookingWindow(OPENS_AT, CLOSES_AT),
                 new HoldPolicy(maxSeatCount, Duration.ofSeconds(holdSeconds)),
-                queueMode == null ? QueuePolicy.none() : new QueuePolicy(queueMode, null));
+                queueMode == null ? new QueuePolicy(null, null) : new QueuePolicy(queueMode, null));
     }
 }
