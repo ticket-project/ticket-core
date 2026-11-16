@@ -21,6 +21,11 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import com.ticket.security.jwt.JwtAccessTokenCodec;
 import com.ticket.shared.config.CorsProperties;
 
+/**
+ * {@code @EnableConfigurationProperties(CorsProperties.class)}는 {@code @ConfigurationPropertiesScan}과 겹치지만 지우지 않는다.
+ * {@code @WebMvcTest} 슬라이스는 스캔된 {@code @ConfigurationProperties}를 걸러 내서, 이 설정을 {@code @Import}하는 슬라이스 테스트가 CORS 값을 못
+ * 받는다.
+ */
 @Configuration
 @EnableConfigurationProperties(CorsProperties.class)
 public class ApiSecurityConfig {
