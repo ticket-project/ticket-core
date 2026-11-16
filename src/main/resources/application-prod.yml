@@ -13,8 +13,6 @@ spring:
         use_sql_comments: true
   flyway:
     enabled: true
-    locations: classpath:db/migration-vendor/postgresql
-    clean-disabled: true
   modulith:
     runtime:
       # CI의 ModularityTests가 배포 전 gate를 이미 통과시켰다. production 기동에서 같은 검증을
