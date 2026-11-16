@@ -48,7 +48,7 @@ class MemberAccountServiceSocialAccountTest {
         Member result = memberAccountService.getOrCreateMember(userInfo);
         // then
         assertThat(result).isSameAs(member);
-        verify(memberRepository, never()).findActiveByEmail(any());
+        verify(memberRepository, never()).findByEmailAndDeletedAtIsNull(any());
     }
 
     @Test
@@ -58,7 +58,8 @@ class MemberAccountServiceSocialAccountTest {
         socialUserWithEmail("social-1", " user@example.com ");
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
                 .thenReturn(Optional.empty());
-        when(memberRepository.findActiveByEmail("user@example.com")).thenReturn(Optional.of(existingMember));
+        when(memberRepository.findByEmailAndDeletedAtIsNull("user@example.com"))
+                .thenReturn(Optional.of(existingMember));
         when(memberRepository.save(any(Member.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Member result = memberAccountService.getOrCreateMember(userInfo);
@@ -83,7 +84,8 @@ class MemberAccountServiceSocialAccountTest {
         socialUserWithEmail("social-1", "user@example.com");
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
                 .thenReturn(Optional.empty());
-        when(memberRepository.findActiveByEmail("user@example.com")).thenReturn(Optional.of(existingMember));
+        when(memberRepository.findByEmailAndDeletedAtIsNull("user@example.com"))
+                .thenReturn(Optional.of(existingMember));
         // when
         Member result = memberAccountService.getOrCreateMember(userInfo);
         // then
@@ -100,7 +102,8 @@ class MemberAccountServiceSocialAccountTest {
         socialUserWithEmail("social-1", "user@example.com");
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
                 .thenReturn(Optional.empty());
-        when(memberRepository.findActiveByEmail("user@example.com")).thenReturn(Optional.of(existingMember));
+        when(memberRepository.findByEmailAndDeletedAtIsNull("user@example.com"))
+                .thenReturn(Optional.of(existingMember));
         // when
         // then
         assertThatThrownBy(() -> memberAccountService.getOrCreateMember(userInfo))
@@ -118,7 +121,8 @@ class MemberAccountServiceSocialAccountTest {
         socialUserWithEmail("social-1", "user@example.com");
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
                 .thenReturn(Optional.empty());
-        when(memberRepository.findActiveByEmail("user@example.com")).thenReturn(Optional.of(existingMember));
+        when(memberRepository.findByEmailAndDeletedAtIsNull("user@example.com"))
+                .thenReturn(Optional.of(existingMember));
         when(memberRepository.save(any(Member.class))).thenAnswer(invocation -> invocation.getArgument(0));
         // when
         Member result = memberAccountService.getOrCreateMember(userInfo);
@@ -134,7 +138,7 @@ class MemberAccountServiceSocialAccountTest {
         socialUserWithEmailAndName("social-1", " User@Example.com ", " 사용자 ");
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
                 .thenReturn(Optional.empty());
-        when(memberRepository.findActiveByEmail("user@example.com")).thenReturn(Optional.empty());
+        when(memberRepository.findByEmailAndDeletedAtIsNull("user@example.com")).thenReturn(Optional.empty());
         when(memberRepository.save(any(Member.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Member result = memberAccountService.getOrCreateMember(userInfo);
@@ -157,7 +161,8 @@ class MemberAccountServiceSocialAccountTest {
         socialUserWithEmailAndName("social-1", " ", null);
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
                 .thenReturn(Optional.empty());
-        when(memberRepository.findActiveByEmail("kakao_social-1@social.ticket")).thenReturn(Optional.empty());
+        when(memberRepository.findByEmailAndDeletedAtIsNull("kakao_social-1@social.ticket"))
+                .thenReturn(Optional.empty());
         when(memberRepository.save(any(Member.class))).thenAnswer(invocation -> invocation.getArgument(0));
         // when
         Member result = memberAccountService.getOrCreateMember(userInfo);
@@ -172,13 +177,14 @@ class MemberAccountServiceSocialAccountTest {
                 new SocialIdentity(SocialProvider.KAKAO, "social-1", "victim@example.com", false, "사용자");
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
                 .thenReturn(Optional.empty());
-        when(memberRepository.findActiveByEmail("kakao_social-1@social.ticket")).thenReturn(Optional.empty());
+        when(memberRepository.findByEmailAndDeletedAtIsNull("kakao_social-1@social.ticket"))
+                .thenReturn(Optional.empty());
         when(memberRepository.save(any(Member.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         final Member result = memberAccountService.getOrCreateMember(unverified);
 
         assertThat(result.getEmail()).isEqualTo("kakao_social-1@social.ticket");
-        verify(memberRepository, never()).findActiveByEmail("victim@example.com");
+        verify(memberRepository, never()).findByEmailAndDeletedAtIsNull("victim@example.com");
     }
 
     private void socialProviderAndId(final String providerId) {

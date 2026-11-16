@@ -22,15 +22,7 @@ import com.ticket.member.api.SocialProvider;
 public interface MemberRepository extends Repository<Member, Long> {
     <S extends Member> S save(S member);
 
-    default Optional<Member> findActiveByEmail(final String email) {
-        return findByEmailAndDeletedAtIsNull(email);
-    }
-
     Optional<Member> findByEmailAndDeletedAtIsNull(String email);
-
-    default Optional<Member> findActiveById(final Long id) {
-        return findByIdAndDeletedAtIsNull(id);
-    }
 
     Optional<Member> findByIdAndDeletedAtIsNull(Long id);
 

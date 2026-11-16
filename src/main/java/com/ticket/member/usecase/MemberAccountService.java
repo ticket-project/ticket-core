@@ -39,7 +39,7 @@ public class MemberAccountService implements MemberAccountApi {
     @Override
     @Transactional(readOnly = true)
     public AuthenticatedMember getActiveIdentity(final long memberId) {
-        final Member member = memberRepository.findActiveById(memberId).orElseThrow(MemberNotFoundException::new);
+        final Member member = findActive(memberId);
         return identityOf(member);
     }
 
@@ -54,7 +54,7 @@ public class MemberAccountService implements MemberAccountApi {
     @Transactional
     public List<SocialAccountSnapshot> withdraw(final long memberId) {
         final LocalDateTime now = LocalDateTime.now(clock);
-        final Member member = memberRepository.findActiveById(memberId).orElseThrow(MemberNotFoundException::new);
+        final Member member = findActive(memberId);
         final List<SocialAccountSnapshot> socialAccounts = member.activeSocialAccounts().stream()
                 .map(account -> new SocialAccountSnapshot(account.getSocialProvider(), account.getSocialId()))
                 .toList();
@@ -83,7 +83,7 @@ public class MemberAccountService implements MemberAccountApi {
         }
 
         final String email = resolveEmail(identity);
-        final Optional<Member> memberWithSameEmail = memberRepository.findActiveByEmail(email);
+        final Optional<Member> memberWithSameEmail = memberRepository.findByEmailAndDeletedAtIsNull(email);
         if (memberWithSameEmail.isEmpty()) {
             final Member member = Member.createSocialMember(email, resolveName(identity), Role.MEMBER);
             member.addSocialAccount(identity.provider(), identity.providerId());
@@ -118,6 +118,11 @@ public class MemberAccountService implements MemberAccountApi {
             return Objects.requireNonNull(name).trim();
         }
         return identity.provider().name().toLowerCase() + "_" + identity.providerId();
+    }
+
+    /** 인증된 본인 조회라 {@code error.data}에 id를 싣지 않는다({@link MemberNotFoundException} 참고). */
+    private Member findActive(final long memberId) {
+        return memberRepository.findByIdAndDeletedAtIsNull(memberId).orElseThrow(MemberNotFoundException::new);
     }
 
     private AuthenticatedMember identityOf(final Member member) {

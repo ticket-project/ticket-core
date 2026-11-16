@@ -34,7 +34,7 @@ class MemberLookupServiceTest {
     void 활성_회원의_이름과_이메일을_반환한다() {
         Member member = Member.createSocialMember("user@example.com", "홍길동", Role.MEMBER);
         ReflectionTestUtils.setField(member, "id", 1L);
-        when(memberRepository.findActiveById(1L)).thenReturn(Optional.of(member));
+        when(memberRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(member));
 
         MemberSnapshot profile = service.getProfile(1L);
 
@@ -43,7 +43,7 @@ class MemberLookupServiceTest {
 
     @Test
     void 탈퇴하거나_존재하지_않는_회원이면_예외를_던진다() {
-        when(memberRepository.findActiveById(1L)).thenReturn(Optional.empty());
+        when(memberRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getProfile(1L)).isInstanceOf(NotFoundException.class);
     }
@@ -54,7 +54,7 @@ class MemberLookupServiceTest {
 
         service.requireActive(1L);
 
-        verify(memberRepository, never()).findActiveById(1L);
+        verify(memberRepository, never()).findByIdAndDeletedAtIsNull(1L);
     }
 
     @Test

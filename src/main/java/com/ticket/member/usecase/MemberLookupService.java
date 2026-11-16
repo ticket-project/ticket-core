@@ -32,6 +32,8 @@ public class MemberLookupService implements MemberLookupApi {
     }
 
     private Member findActiveOrThrow(final long memberId) {
-        return memberRepository.findActiveById(memberId).orElseThrow(() -> new MemberNotFoundException(memberId));
+        return memberRepository
+                .findByIdAndDeletedAtIsNull(memberId)
+                .orElseThrow(() -> new MemberNotFoundException(memberId));
     }
 }

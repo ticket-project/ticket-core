@@ -35,7 +35,7 @@ class GetCurrentMemberUseCaseTest {
         when(member.getEmail()).thenReturn("user@example.com");
         when(member.getName()).thenReturn("홍길동");
         when(member.getRole()).thenReturn(Role.MEMBER);
-        when(memberRepository.findActiveById(3L)).thenReturn(Optional.of(member));
+        when(memberRepository.findByIdAndDeletedAtIsNull(3L)).thenReturn(Optional.of(member));
         // when
         GetCurrentMemberUseCase.Output output = useCase.execute(new GetCurrentMemberUseCase.Input(3L));
         // then

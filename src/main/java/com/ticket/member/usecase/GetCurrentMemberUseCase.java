@@ -17,7 +17,7 @@ public class GetCurrentMemberUseCase {
 
     public Output execute(final Input input) {
         final Member findMember =
-                memberRepository.findActiveById(input.memberId()).orElseThrow(() -> new MemberNotFoundException());
+                memberRepository.findByIdAndDeletedAtIsNull(input.memberId()).orElseThrow(MemberNotFoundException::new);
         return new Output(
                 findMember.getId(),
                 findMember.getEmail(),
