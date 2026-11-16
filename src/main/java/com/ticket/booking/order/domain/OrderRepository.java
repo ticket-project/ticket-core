@@ -58,21 +58,6 @@ public interface OrderRepository extends Repository<Order, Long> {
 
     boolean existsByMemberIdAndPerformanceIdAndStatus(Long memberId, Long performanceId, OrderState status);
 
-    /** PENDING 주문만 잠근 뒤 반환한다. 만료 처리처럼 PENDING에서만 전이하는 경로가 쓴다. */
-    default Optional<Order> findPendingByHoldKeyForUpdate(final String holdKey) {
-        return findByHoldKeyAndStatusForUpdate(holdKey, OrderState.PENDING);
-    }
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-            select o
-            from Order o
-            where o.holdKey = :holdKey
-              and o.status = :status
-            """)
-    Optional<Order> findByHoldKeyAndStatusForUpdate(
-            @Param("holdKey") String holdKey, @Param("status") OrderState status);
-
     /**
      * 만료 시각이 지난 PENDING 주문 중 {@code afterOrderId}보다 id가 큰 첫 주문을 잠근다. 다른 트랜잭션이 잠근 행은 기다리지 않고 건너뛴다({@code FOR UPDATE SKIP
      * LOCKED}) — 모든 인스턴스가 함께 청소해도 같은 주문을 두 번 처리하지 않고 서로 기다리지도 않는다.

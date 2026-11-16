@@ -77,10 +77,8 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
                 MEMBER_ID, PERFORMANCE_ID, hold, performanceSeats, saleSnapshotFor(performanceSeats));
 
         assertThat(orderKey).isNotBlank();
-        final Boolean savedOrderExists = new TransactionTemplate(transactionManager)
-                .execute(status ->
-                        orderRepository.findPendingByHoldKeyForUpdate(holdKey).isPresent());
-        assertThat(savedOrderExists).isTrue();
+        assertThat(orderRepository.findByOrderKeyAndMemberId(orderKey, MEMBER_ID))
+                .hasValueSatisfying(order -> assertThat(order.getHoldKey()).isEqualTo(holdKey));
         assertThat(countPublicationsFor(holdKey)).isEqualTo(0L);
     }
 
@@ -97,10 +95,7 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
                 }))
                 .isInstanceOf(IllegalStateException.class);
 
-        final Boolean orderExists = new TransactionTemplate(transactionManager)
-                .execute(status ->
-                        orderRepository.findPendingByHoldKeyForUpdate(holdKey).isPresent());
-        assertThat(orderExists).isFalse();
+        assertThat(countOrdersFor(holdKey)).isZero();
         assertThat(countPublicationsFor(holdKey)).isEqualTo(0L);
     }
 
@@ -120,6 +115,13 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
                                 com.ticket.show.api.PerformanceSaleSnapshot.class)
                         .getReturnType())
                 .isEqualTo(String.class);
+    }
+
+    long countOrdersFor(final String holdKey) {
+        return entityManager
+                .createQuery("select count(o) from Order o where o.holdKey = :holdKey", Long.class)
+                .setParameter("holdKey", holdKey)
+                .getSingleResult();
     }
 
     /**
