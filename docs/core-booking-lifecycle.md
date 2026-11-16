@@ -65,7 +65,7 @@ CreateOrderUseCase          (POST /api/v1/orders)
       해제 실패는 원인 예외에 suppressed로 붙이고 다시 던지지 않는다)
   -> DB 커밋 및 connection 반환
   -> 커밋 뒤 CreateOrderUseCase가 바로 후처리한다(이벤트 보관함을 거치지 않음, 실패하면 로그만 남김)
-       -> HeldSeatPublisher → Lua 한 번:
+       -> holdStore.confirmHeld → Lua 한 번:
             -> 모든 좌석이 아직 이 holdKey로 잡혀 있을 때만 아래를 진행(아니면 건너뜀)
             -> 주문 회원 소유 selection만 해제
             -> 좌석마다 HELD를 relay 채널에 PUBLISH → 각 인스턴스가 모아서 WebSocket으로 보낸다
@@ -179,7 +179,7 @@ CancelOrderUseCase / ExpireOrderUseCase
   -> BookingEventListeners.on(OrderTerminated) (@ApplicationModuleListener, 커밋 후, 트랜잭션 없음)
        -> OrderHoldSnapshotReader: orderId로 필요한 값만 짧은 읽기 트랜잭션에서 완성
           (seatId→performanceSeatId 매핑도 담아 Redis 작업에서 DB를 재조회하지 않는다)
-       -> HoldReleaser → Lua 한 번:
+       -> holdStore.release → Lua 한 번:
             -> 좌석별 현재 holdKey가 일치하는 hold만 해제(compare-and-delete), meta 삭제
             -> 현재 hold/selection이 없는 좌석만 RELEASED를 relay 채널에 PUBLISH
 ~~~

@@ -6,10 +6,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -25,17 +26,20 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Propagation;
 
 import com.ticket.booking.OrderTerminated;
+import com.ticket.booking.hold.domain.HoldStore;
 import com.ticket.booking.order.domain.Order;
 import com.ticket.booking.order.domain.OrderSeat;
 import com.ticket.booking.order.usecase.OrderHoldSnapshot;
 import com.ticket.booking.order.usecase.OrderHoldSnapshotReader;
+import com.ticket.booking.seat.port.SeatStatusEvent;
+import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 
 /**
  * listener 멱등성과 stale-event 방어를 고정한다.
  *
  * <p>{@link BookingEventListeners}는 {@code OrderTerminated}의 {@code orderId}로 현재 저장된 order·orderSeat를 다시 읽는다. hold 해제
- * 자체의 멱등 로직은 {@code HoldReleaserTest}가 이미 고정하므로, 여기서는 listener가 그 로직에 올바른 입력을 넘기는지와 존재하지 않는 주문에 대해 아무 부수효과도 일으키지 않는지를
- * 본다.
+ * 자체의 멱등 로직은 저장소 스크립트(RedissonHoldStoreIntegrationTest)가 고정하므로, 여기서는 listener가 해제에 올바른 입력을 넘기는지와 존재하지 않는 주문에 대해 아무
+ * 부수효과도 일으키지 않는지를 본다.
  */
 @ExtendWith(MockitoExtension.class)
 @SuppressWarnings("NonAsciiCharacters")
@@ -44,13 +48,15 @@ class BookingEventListenersTest {
     private OrderHoldSnapshotReader orderHoldSnapshotReader;
 
     @Mock
-    private HoldReleaser holdReleaser;
+    private HoldStore holdStore;
+
+    private final Clock clock = Clock.fixed(Instant.parse("2026-03-15T01:00:00Z"), ZoneId.of("Asia/Seoul"));
 
     private BookingEventListeners listeners;
 
     @BeforeEach
     void setUp() {
-        listeners = new BookingEventListeners(orderHoldSnapshotReader, holdReleaser);
+        listeners = new BookingEventListeners(orderHoldSnapshotReader, holdStore, clock);
     }
 
     /** listener 자체가 DB 트랜잭션을 열면 Redis·WebSocket 작업이 booking connection을 쥔 채로 실행된다. */
@@ -70,11 +76,11 @@ class BookingEventListenersTest {
 
         listeners.on(event);
 
-        verifyNoInteractions(holdReleaser);
+        verifyNoInteractions(holdStore);
     }
 
     @Test
-    void OrderTerminated는_현재_DB_상태로_해제_입력을_만들어_해제_프로세서에_넘긴다() {
+    void OrderTerminated는_현재_DB_상태로_해제_입력을_만들어_hold를_해제한다() {
         final OrderTerminated event = orderTerminated(11L, "hold-key");
         final Order order = order(11L, 200L, "hold-key", LocalDateTime.of(2026, 3, 15, 10, 10));
         addOrderSeat(order, 501L, 42L);
@@ -82,8 +88,13 @@ class BookingEventListenersTest {
 
         listeners.on(event);
 
-        verify(holdReleaser)
-                .releaseAndPublish("hold-key", new OrderHoldSnapshot(200L, List.of(42L), Map.of(42L, 501L)));
+        // 좌석마다 performanceSeatId를 실은 RELEASED를 해제 스크립트에 넘긴다.
+        verify(holdStore)
+                .release(
+                        200L,
+                        "hold-key",
+                        List.of(new SeatStatusEvent(
+                                200L, 501L, 42L, SeatStatusAction.RELEASED, LocalDateTime.now(clock))));
     }
 
     /** listener는 entity가 아니라 짧은 읽기 트랜잭션에서 완성된 값을 받는다. */

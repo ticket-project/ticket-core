@@ -1,12 +1,18 @@
 package com.ticket.booking.event;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
+
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 
 import com.ticket.booking.OrderTerminated;
+import com.ticket.booking.hold.domain.HoldStore;
 import com.ticket.booking.order.usecase.OrderHoldSnapshot;
 import com.ticket.booking.order.usecase.OrderHoldSnapshotReader;
+import com.ticket.booking.seat.port.SeatStatusEvent;
+import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,8 +24,9 @@ import lombok.extern.slf4j.Slf4j;
  * <p>Spring Modulith의 JPA event publication registry가 커밋 뒤 최소 한 번 전달을 보장한다. 여기서 실패를 catch-and-log로 삼키지 않고 그대로 던져
  * registry가 FAILED로 기록하게 하고, {@code com.ticket.shared.config.EventPublicationMaintenance}가 재시도한다.
  *
- * <p>{@link OrderTerminated}는 {@code orderId}로 저장된 order를 다시 읽는다. hold 해제 후처리({@link HoldReleaser})는 기존 멱등 로직을 그대로
- * 재사용한다. 이미 끝난 hold인지는 Redis 확인이 가른다.
+ * <p>{@link OrderTerminated}는 {@code orderId}로 저장된 order를 다시 읽는다. 해제와 "비었는가" 확인·RELEASED 발행은 저장소 스크립트 하나가 한다 — 좌석 락 없이도
+ * 뒤늦은 해제 알림이 다른 사용자의 선택 뒤에 끼어들지 않는다. 이벤트가 재전달되면 해제도 다시 하지만, {@link HoldStore#release}는 좌석에 아직 이 holdKey가 남아 있을 때만 지우므로
+ * 그사이 다른 사용자가 잡은 선점을 건드리지 않는다.
  *
  * <p><b>listener 자체는 DB 트랜잭션을 열지 않는다({@code propagation = NOT_SUPPORTED}).</b> 기본값인 {@code REQUIRES_NEW}에서는 Redis 락
  * 대기·Redis 접근·WebSocket 발행이 모두 하나의 booking 트랜잭션 안에서 실행돼 외부 지연이 그대로 connection 점유가 됐다. 지금은 DB를 읽어야 할 때만
@@ -47,7 +54,8 @@ class BookingEventListeners {
             "com.ticket.booking.application.BookingEventListeners.on(com.ticket.booking.OrderTerminated)";
 
     private final OrderHoldSnapshotReader orderHoldSnapshotReader;
-    private final HoldReleaser holdReleaser;
+    private final HoldStore holdStore;
+    private final Clock clock;
 
     @ApplicationModuleListener(id = ORDER_TERMINATED_LISTENER_ID, propagation = Propagation.NOT_SUPPORTED)
     void on(final OrderTerminated event) {
@@ -57,6 +65,17 @@ class BookingEventListeners {
             log.debug("hold 해제 후처리를 건너뜁니다. 주문을 찾을 수 없습니다. orderId={}", event.orderId());
             return;
         }
-        holdReleaser.releaseAndPublish(event.holdKey(), snapshot);
+        final LocalDateTime now = LocalDateTime.now(clock);
+        holdStore.release(
+                snapshot.performanceId(),
+                event.holdKey(),
+                snapshot.seatIds().stream()
+                        .map(seatId -> new SeatStatusEvent(
+                                snapshot.performanceId(),
+                                snapshot.performanceSeatIdBySeatId().get(seatId),
+                                seatId,
+                                SeatStatusAction.RELEASED,
+                                now))
+                        .toList());
     }
 }
