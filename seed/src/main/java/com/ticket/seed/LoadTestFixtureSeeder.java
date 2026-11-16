@@ -21,8 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <p>공연장·공연·물리 좌석은 처음 한 번만 만든다. 회차는 요청 수까지 <b>모자란 것만</b> 더한다. 회차는 한 번 쓰면 버리고 판매 기간도 적재 후 30일이라, 측정을 이어 가려면 나중에 회차를 늘릴 수
  * 있어야 한다.
  *
- * <p>공용 시드({@link CuratedSeedLoader})가 먼저 실행돼 GRADES에 VIP/R/S/A code를 만들어 두면 이 시더는 그 code를 재사용한다 — 같은 code로 GRADES row를
- * 중복 생성하지 않는다.
+ * <p>GRADES의 VIP/R/S/A code는 먼저 실행된 공용 시드({@link CuratedSeedLoader})가 만든 것을 읽기만 한다. 없으면 실패한다.
  *
  * <p>트랜잭션은 {@link #run()} 전체를 감싼다. 중간에 실패하면 전부 되돌려야 다음 실행에서 반쯤 적재된 회차를 "이미 있다"고 보고 건너뛰는 일이 없다.
  */

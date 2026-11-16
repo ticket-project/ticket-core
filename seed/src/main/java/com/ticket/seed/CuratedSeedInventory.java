@@ -49,7 +49,7 @@ final class CuratedSeedInventory {
         tables.add(
                 count(jdbcTemplate, "BOOKING_PERFORMANCE_SALES_POLICIES", performances, curatedIds("performance_id")));
         tables.add(gradeCodes(jdbcTemplate));
-        // PERFORMANCE_GRADES INSERT는 파일 마지막에 있어 모든 회차에 등급 4개를 붙인다.
+        // PERFORMANCE_GRADES INSERT는 @seed-splice 마커 뒤(모든 리터럴 회차 뒤)에 있어 모든 회차에 등급 4개를 붙인다.
         tables.add(count(
                 jdbcTemplate, "PERFORMANCE_GRADES", performances * GRADE_CODE_COUNT, curatedIds("performance_id")));
         tables.add(performanceSeats(jdbcTemplate));
@@ -67,7 +67,7 @@ final class CuratedSeedInventory {
         return Decision.PARTIAL;
     }
 
-    /** 사람이 읽을 진단표다. 기대값과 실제값이 어긋난 테이블을 앞세운다. */
+    /** 사람이 읽을 진단표다. 테이블마다 기대값·실제값·상태를 적재 순서대로 보인다. */
     String describe() {
         final StringBuilder builder = new StringBuilder();
         for (final TableInventory table : tables) {

@@ -11,7 +11,7 @@ import org.springframework.core.env.StandardEnvironment;
 import org.yaml.snakeyaml.Yaml;
 
 /**
- * 시드 실행 설정이다. 접속 설정의 원본은 {@link SeedTarget}이 정한다.
+ * 시드 실행 설정이다. 접속 설정의 원본은 대상마다 다르다 — 로컬은 {@link #load()}, 운영은 {@link #forProd(Map)}가 읽는다.
  *
  * <p><b>로컬의 원본은 {@code src/main/resources/application-local.yml} 하나다.</b> 앱과 시드가 같은 로컬 PostgreSQL DB를 보게 하려면 URL을 두 곳에
  * 적어 둘 수 없다 — 여기서는 그 파일의 {@code spring.datasource.*}를 직접 읽는다.
