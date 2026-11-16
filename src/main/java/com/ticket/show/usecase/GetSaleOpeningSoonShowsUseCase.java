@@ -41,7 +41,13 @@ public class GetSaleOpeningSoonShowsUseCase {
             @JsonProperty("saleStartDate") @Nullable LocalDateTime displaySaleStartsAt) {}
 
     public Output execute(final Input input) {
-        final List<Show> shows = showQuerydslRepository.findSaleOpeningSoonSummaries(input.category(), input.size());
+        final List<Show> shows = showQuerydslRepository
+                .findSaleOpeningSoonPage(
+                        new SaleOpeningSoonSearchParam(input.category(), null, null, null, null, null, null, null),
+                        null,
+                        input.size(),
+                        ShowSort.SALE_START_APPROACHING)
+                .items();
         final Map<Long, VenueSnapshot> venuesById = venueLookupApi.getSummaries(
                 Set.copyOf(shows.stream().map(Show::getVenueId).toList()));
         return new Output(

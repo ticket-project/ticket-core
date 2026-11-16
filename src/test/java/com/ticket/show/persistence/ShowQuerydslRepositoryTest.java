@@ -319,15 +319,12 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
         setCreatedAt("Closed Show", LocalDateTime.now(clock));
         setCreatedAt("Seoul Popular", LocalDateTime.now(clock).minusDays(1));
 
-        List<Show> rows = showQuerydslRepository.findLatestShows(null, 10);
+        List<Show> rows = latestBanner(null);
 
         assertThat(rows).extracting(Show::getTitle).endsWith("Closed Show");
     }
 
-    /**
-     * 배너 query는 GROUP BY로 장르 조인의 중복을 접는다. 여기서 고정하는 것은 <b>중복 없이 세 정렬 키가 그대로 적용된 결과</b>이고, GROUP BY를 좁히면 최소한 그 결과가 깨지는지는
-     * 보인다.
-     */
+    /** 배너도 목록 query(GROUP BY로 장르 조인 중복을 접는다)를 쓴다. 중복 없이 세 정렬 키가 그대로 적용된 결과를 고정한다. */
     @Test
     void 최신_공연_배너는_장르가_여러_개여도_공연을_한_번만_담는다() {
         attachGenres(findShowByTitle("Seoul Popular"), "뮤지컬", "연극", "콘서트");
@@ -339,7 +336,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
         // 마감 공연이 가장 최신이어도 맨 뒤다 -- 마감 여부가 등록일보다 먼저다.
         setCreatedAt("Closed Show", LocalDateTime.now(clock).plusDays(1));
 
-        List<Show> rows = showQuerydslRepository.findLatestShows(null, 10);
+        List<Show> rows = latestBanner(null);
 
         assertThat(rows)
                 .extracting(Show::getTitle)
@@ -355,7 +352,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
         setCreatedAt("Busan Hit", sameMoment);
         setCreatedAt("Closed Show", sameMoment);
 
-        List<Show> rows = showQuerydslRepository.findLatestShows(null, 10);
+        List<Show> rows = latestBanner(null);
 
         // 판매 중 셋은 나중에 만들어진 것(= 큰 id)이 먼저다. 마감 공연은 등록일이 같아도 맨 뒤다.
         assertThat(rows)
@@ -370,7 +367,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
         entityManager.flush();
         entityManager.clear();
 
-        List<Show> rows = showQuerydslRepository.findLatestShows("CAT-" + seoulNormal.getId(), 10);
+        List<Show> rows = latestBanner("CAT-" + seoulNormal.getId());
 
         assertThat(rows).extracting(Show::getTitle).containsExactly("Seoul Normal");
     }
@@ -796,7 +793,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
         assertThat(result.items()).extracting(Show::getTitle).containsExactly("Soon Near");
     }
 
-    /** 오픈 예정 요약은 {@code distinct}로 장르 조인 중복을 제거한다. GROUP BY와 교체하지 않고 현재 동작을 고정한다({@code docs/coding-guidelines.md}). */
+    /** 오픈 예정 배너도 목록 query(GROUP BY)로 장르 조인 중복을 제거한다. */
     @Test
     void 오픈_예정_요약은_장르가_여러_개여도_한_번만_나온다() {
         final Show soon = persistShow(
@@ -811,9 +808,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
         entityManager.flush();
         entityManager.clear();
 
-        assertThat(showQuerydslRepository.findSaleOpeningSoonSummaries(null, 10))
-                .extracting(Show::getTitle)
-                .containsExactly("Soon Summary");
+        assertThat(saleOpeningSoonBanner()).extracting(Show::getTitle).containsExactly("Soon Summary");
     }
 
     // 오름차순 정렬과 커서 ------------------------------------------------------
@@ -902,6 +897,24 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
 
     private long countSearchShows(final ShowSearchCriteria criteria) {
         return showQuerydslRepository.countSearchShows(criteria, venueIdsOf(criteria.region()));
+    }
+
+    /** GetLatestShowsUseCase와 같은 호출이다 — 배너는 최신순 목록의 첫 장이다. */
+    private List<Show> latestBanner(final @Nullable String category) {
+        return showQuerydslRepository
+                .findAllBySearch(new ShowListParam(category, null, null, null), null, 10, ShowSort.LATEST)
+                .items();
+    }
+
+    /** GetSaleOpeningSoonShowsUseCase와 같은 호출이다 — 배너는 판매 시작 임박순 오픈 예정 목록의 첫 장이다. */
+    private List<Show> saleOpeningSoonBanner() {
+        return showQuerydslRepository
+                .findSaleOpeningSoonPage(
+                        new SaleOpeningSoonSearchParam(null, null, null, null, null, null, null, null),
+                        null,
+                        10,
+                        ShowSort.SALE_START_APPROACHING)
+                .items();
     }
 
     private CursorPage<Show, ShowCursor> findSaleOpeningSoonPage(

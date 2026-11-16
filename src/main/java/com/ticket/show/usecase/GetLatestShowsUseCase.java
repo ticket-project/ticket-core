@@ -39,7 +39,13 @@ public class GetLatestShowsUseCase {
             LocalDateTime createdAt) {}
 
     public Output execute(final Input input) {
-        final List<Show> shows = showQuerydslRepository.findLatestShows(input.category(), LATEST_SHOWS_MAX_COUNT);
+        final List<Show> shows = showQuerydslRepository
+                .findAllBySearch(
+                        new ShowListParam(input.category(), null, null, null),
+                        null,
+                        LATEST_SHOWS_MAX_COUNT,
+                        ShowSort.LATEST)
+                .items();
         final Map<Long, VenueSnapshot> venuesById = venueLookupApi.getSummaries(
                 Set.copyOf(shows.stream().map(Show::getVenueId).toList()));
         return new Output(
