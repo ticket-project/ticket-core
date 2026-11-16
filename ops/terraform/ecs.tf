@@ -1,0 +1,216 @@
+resource "aws_ecs_cluster" "this" {
+  name = "ticket"
+
+  configuration {
+    execute_command_configuration {
+      logging = "DEFAULT"
+    }
+  }
+
+  # 유료. 컨테이너 지표는 Datadog이 모은다(E-12-8).
+  setting {
+    name  = "containerInsights"
+    value = "disabled"
+  }
+}
+
+locals {
+  # ECS 최적화 Amazon Linux 2023(x86_64). 바꾸면 다음에 뜨는 서버부터 새 이미지를 쓴다.
+  ecs_ami = "ami-0a37f9a9359953877"
+
+  # 컨테이너 안의 Datadog 에이전트가 서버 태그(role)를 읽게 한다. 컨테이너를 한 번 더 거치므로 홉 2.
+  ecs_hosts = {
+    measure = { name = "ECSLaunchTemplate_XWU8fW2ff21w", description = "F-2 key, role=measure, IMDS tags, hop 2", type = "c6i.large" }
+    misc    = { name = "ticket-misc-lt", description = "F-3 misc t3.small", type = "t3.small" }
+  }
+}
+
+# measure: Core·queue-api(측정 대상). misc: FE·queue-scheduler(측정 대상이 아니라 크레딧형 t3도 괜찮다).
+# measure 이름은 처음 콘솔(CloudFormation)이 만든 것을 그대로 쓴다.
+resource "aws_launch_template" "this" {
+  for_each = local.ecs_hosts
+
+  name          = each.value.name
+  description   = each.value.description
+  image_id      = local.ecs_ami
+  instance_type = each.value.type
+  key_name      = "ticket-test-key-01"
+  user_data     = base64encode(templatefile("${path.module}/ecs-user-data.sh.tftpl", { role = each.key }))
+
+  iam_instance_profile {
+    arn = aws_iam_instance_profile.ecs_instance.arn
+  }
+
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_put_response_hop_limit = 2
+    instance_metadata_tags      = "enabled"
+  }
+
+  network_interfaces {
+    associate_public_ip_address = false
+    delete_on_termination       = true
+    security_groups             = [aws_security_group.ecs_host.id]
+  }
+
+  tag_specifications {
+    resource_type = "instance"
+    tags          = { role = each.key }
+  }
+}
+
+locals {
+  asgs = {
+    measure = { name = "Infra-ECS-Cluster-ticket-346d34a0-ECSAutoScalingGroup-XUklsp2xX6uQ", max = 3, instance_name = "ECS Instance - ticket" }
+    misc    = { name = "ticket-misc-asg", max = 1, instance_name = "ECS Instance - ticket-misc" }
+  }
+  capacity_providers = {
+    measure = "Infra-ECS-Cluster-ticket-346d34a0-AsgCapacityProvider-nneUrDhKfJdK"
+    misc    = "ticket-misc-cp"
+  }
+}
+
+# 서버 대수는 용량 공급자가 정한다. 태스크가 0이면 서버도 0대로 줄인다.
+resource "aws_autoscaling_group" "this" {
+  for_each = local.asgs
+
+  name                      = each.value.name
+  min_size                  = 0
+  max_size                  = each.value.max
+  vpc_zone_identifier       = [aws_subnet.private_2c.id]
+  protect_from_scale_in     = true
+  health_check_grace_period = 0
+
+  launch_template {
+    id      = aws_launch_template.this[each.key].id
+    version = "$Default"
+  }
+
+  tag {
+    key                 = "AmazonECSManaged"
+    value               = ""
+    propagate_at_launch = true
+  }
+  tag {
+    key                 = "Name"
+    value               = each.value.instance_name
+    propagate_at_launch = true
+  }
+
+  lifecycle {
+    ignore_changes = [desired_capacity]
+  }
+}
+
+resource "aws_ecs_capacity_provider" "this" {
+  for_each = local.capacity_providers
+
+  name = each.value
+
+  auto_scaling_group_provider {
+    auto_scaling_group_arn         = aws_autoscaling_group.this[each.key].arn
+    managed_termination_protection = "ENABLED"
+
+    managed_scaling {
+      status                    = "ENABLED"
+      target_capacity           = 100
+      minimum_scaling_step_size = 1
+      maximum_scaling_step_size = 10000
+      instance_warmup_period    = 300
+    }
+  }
+}
+
+resource "aws_ecs_cluster_capacity_providers" "this" {
+  cluster_name       = aws_ecs_cluster.this.name
+  capacity_providers = ["FARGATE", "FARGATE_SPOT", aws_ecs_capacity_provider.this["measure"].name, aws_ecs_capacity_provider.this["misc"].name]
+
+  default_capacity_provider_strategy {
+    capacity_provider = aws_ecs_capacity_provider.this["measure"].name
+    weight            = 1
+    base              = 0
+  }
+}
+
+# 태스크 정의(이미지·환경 변수)는 앱 저장소가 정한다(E-11-4). Terraform은 자리와 개수만 맡는다.
+locals {
+  services = {
+    queue_scheduler = {
+      name = "ticket-queue-scheduler", count = 1, cp = "misc",
+      sg   = aws_security_group.scheduler_task.id, lb = [], grace = null
+    }
+    queue_api = {
+      name = "ticket-queue-api", count = var.queue_api_count, cp = "measure",
+      sg   = aws_security_group.queue_task.id, lb = [{ tg = aws_lb_target_group.this["queue"].arn, port = 8090 }], grace = 120
+    }
+    core = {
+      name = "ticket-be", count = var.core_count, cp = "measure",
+      sg   = aws_security_group.core_task.id, lb = [{ tg = aws_lb_target_group.this["core"].arn, port = 8080 }], grace = 180
+    }
+    fe = {
+      name = "ticket-fe", count = 1, cp = "misc",
+      sg   = aws_security_group.fe_task.id, lb = [{ tg = aws_lb_target_group.this["fe"].arn, port = 3000 }], grace = 60
+    }
+  }
+}
+
+resource "aws_ecs_service" "app" {
+  for_each = local.services
+
+  name                               = each.value.name
+  cluster                            = aws_ecs_cluster.this.arn
+  task_definition                    = each.value.name
+  desired_count                      = var.on ? each.value.count : 0
+  deployment_minimum_healthy_percent = 100
+  deployment_maximum_percent         = 200
+  health_check_grace_period_seconds  = each.value.grace
+  availability_zone_rebalancing      = "ENABLED"
+
+  capacity_provider_strategy {
+    capacity_provider = aws_ecs_capacity_provider.this[each.value.cp].name
+    weight            = 1
+  }
+
+  network_configuration {
+    subnets          = [aws_subnet.private_2c.id]
+    security_groups  = [each.value.sg]
+    assign_public_ip = false
+  }
+
+  dynamic "load_balancer" {
+    for_each = each.value.lb
+    content {
+      target_group_arn = load_balancer.value.tg
+      container_name   = each.value.name
+      container_port   = load_balancer.value.port
+    }
+  }
+
+  # 새 태스크가 계속 정상이 안 되면 직전 태스크 정의로 되돌린다(E-11-5).
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+
+  # 켤 때 NAT 경로와 리스너가 준비된 뒤 태스크를 올린다.
+  depends_on = [aws_lb_listener.https, aws_route.private_internet]
+
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
+}
+
+# 서버마다 하나. 서버가 0대면 저절로 0개다.
+resource "aws_ecs_service" "datadog_agent" {
+  name                               = "datadog-agent"
+  cluster                            = aws_ecs_cluster.this.arn
+  task_definition                    = "datadog-agent"
+  launch_type                        = "EC2"
+  scheduling_strategy                = "DAEMON"
+  deployment_maximum_percent         = 100
+  deployment_minimum_healthy_percent = 0
+
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
+}

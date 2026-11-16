@@ -1,0 +1,3 @@
+#!/bin/bash 
+echo ECS_CLUSTER=ticket >> /etc/ecs/ecs.config;
+echo 'ECS_INSTANCE_ATTRIBUTES={"role":"${role}"}' >> /etc/ecs/ecs.config

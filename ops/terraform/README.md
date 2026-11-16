@@ -1,0 +1,15 @@
+# ECS 인프라(Terraform)
+
+콘솔에서 손으로 만든 ECS 환경([손 구성 순서](../../docs/plans/ecs-manual-setup.md))을 2026-11-16에 가져왔다. 결정은 [수평 확장 결정](../../docs/plans/scale-out-decisions.md)의 E-3·E-4가 원본이다.
+
+```bash
+terraform init
+terraform apply -var on=true    # 켠다: NAT·ALB·Redis 생성, RDS 시작, 서비스 개수 복원
+terraform apply -var on=false   # 끈다: NAT·ALB·Redis 삭제, 서비스·서버 0, RDS 정지
+```
+
+- 상태 파일은 S3 `ticket-tfstate-850213989711`에 있다(버전 관리, 잠금 파일).
+- RDS·ACM 인증서·ECR·SSM 비밀값·Cloudflare DNS는 Terraform 밖이다. 켜면 DNS를 ALB 주소(`terraform output alb_dns_name`)로 직접 바꾼다.
+- 켤 때 Redis는 새로 만들어져 빈 상태로 시작하고, 주소는 SSM `/ticket/prod/{core,queue}/REDIS_HOST`가 따라간다.
+- 태스크 정의(이미지·환경 변수)는 Terraform이 바꾸지 않는다(`ignore_changes`).
+- `queue_api_count`는 SSM `QUEUE_TOKEN_SECRET`을 넣기 전까지 0이다.
