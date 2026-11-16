@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
 
+/** 값은 createRefreshToken이 String.valueOf(Long)으로만 쓴다. 숫자가 아니면 손상이라 읽을 때 예외로 드러낸다. */
 @Component
 @RequiredArgsConstructor
 public class RedisRefreshTokenStore {
@@ -25,12 +26,11 @@ public class RedisRefreshTokenStore {
     }
 
     public Optional<Long> consume(final AuthRefreshToken refreshToken) {
-        final String memberId = bucketOf(refreshToken).getAndDelete();
-        return parseMemberId(memberId);
+        return Optional.ofNullable(bucketOf(refreshToken).getAndDelete()).map(Long::valueOf);
     }
 
     public Optional<Long> validateWithoutConsume(final AuthRefreshToken refreshToken) {
-        return parseMemberId(bucketOf(refreshToken).get());
+        return Optional.ofNullable(bucketOf(refreshToken).get()).map(Long::valueOf);
     }
 
     public boolean revokeIfOwned(final AuthRefreshToken refreshToken, final Long memberId) {
@@ -39,16 +39,5 @@ public class RedisRefreshTokenStore {
 
     private RBucket<String> bucketOf(final AuthRefreshToken refreshToken) {
         return redissonClient.getBucket(KEY_PREFIX + refreshToken.value(), StringCodec.INSTANCE);
-    }
-
-    private Optional<Long> parseMemberId(final String memberId) {
-        if (memberId == null) {
-            return Optional.empty();
-        }
-        try {
-            return Optional.of(Long.parseLong(memberId));
-        } catch (NumberFormatException e) {
-            return Optional.empty();
-        }
     }
 }

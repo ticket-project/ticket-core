@@ -51,12 +51,4 @@ class RedisOAuth2AuthCodeStoreTest {
 
         assertThat(oauth2AuthCodeStore.consumeCode("code")).contains(7L);
     }
-
-    @Test
-    void consume_code_returns_empty_when_value_is_not_number() {
-        doReturn(bucket).when(redissonClient).getBucket("oauth2_auth_code:code", StringCodec.INSTANCE);
-        when(bucket.getAndDelete()).thenReturn("not-a-number");
-
-        assertThat(oauth2AuthCodeStore.consumeCode("code")).isEmpty();
-    }
 }

@@ -63,15 +63,6 @@ class RedisRefreshTokenStoreTest {
     }
 
     @Test
-    void consume_returns_empty_when_stored_member_id_is_not_number() {
-        doReturn(bucket).when(redissonClient).getBucket("refresh_token:token-value", StringCodec.INSTANCE);
-        when(bucket.getAndDelete()).thenReturn("not-a-number");
-
-        assertThat(refreshTokenStore.consume(AuthRefreshToken.from("token-value")))
-                .isEmpty();
-    }
-
-    @Test
     void revoke_if_owned_deletes_only_matching_owner_token() {
         doReturn(bucket).when(redissonClient).getBucket("refresh_token:token-value", StringCodec.INSTANCE);
         when(bucket.compareAndSet("3", null)).thenReturn(true);
