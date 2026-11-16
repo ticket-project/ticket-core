@@ -2,6 +2,7 @@ package com.ticket.security.auth;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -25,7 +26,6 @@ import com.ticket.security.exception.AuthException;
 import com.ticket.security.exception.SecurityErrorCode;
 import com.ticket.security.exception.handler.SecurityExceptionHandler;
 import com.ticket.security.http.AuthenticatedMemberArgumentResolver;
-import com.ticket.security.oauth.GetSocialLoginUrlsUseCase;
 import com.ticket.security.token.IssuedAuthTokens;
 import com.ticket.shared.exception.handler.GlobalExceptionHandler;
 
@@ -39,11 +39,8 @@ class AuthControllerContractTest {
 
     @BeforeEach
     void setUp() {
-        AuthController controller = new AuthController(
-                refreshAuthTokenUseCase,
-                exchangeOAuth2TokenUseCase,
-                Mockito.mock(GetSocialLoginUrlsUseCase.class),
-                logoutUseCase);
+        AuthController controller =
+                new AuthController(refreshAuthTokenUseCase, exchangeOAuth2TokenUseCase, logoutUseCase);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(new AuthenticatedMemberArgumentResolver())
                 .setControllerAdvice(
@@ -149,5 +146,22 @@ class AuthControllerContractTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.result").value("ERROR"))
                 .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("Max-Age=0")));
+    }
+
+    @Test
+    void 소셜_로그인_URL_API는_현재_요청_주소_기준_진입_URL을_내린다() throws Exception {
+        mockMvc.perform(get("/api/v1/auth/social/urls"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result").value("SUCCESS"))
+                .andExpect(jsonPath("$.data.google").value("http://localhost/api/v1/auth/oauth2/authorize/google"))
+                .andExpect(jsonPath("$.data.kakao").value("http://localhost/api/v1/auth/oauth2/authorize/kakao"))
+                .andExpect(jsonPath("$.data.length()").value(2));
+    }
+
+    @Test
+    void 소셜_로그인_URL은_context_path를_한_번만_이어_붙인다() throws Exception {
+        mockMvc.perform(get("/app/api/v1/auth/social/urls").contextPath("/app"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.google").value("http://localhost/app/api/v1/auth/oauth2/authorize/google"));
     }
 }

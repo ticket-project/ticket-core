@@ -15,7 +15,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.ticket.member.api.AuthenticatedMember;
 import com.ticket.security.http.RefreshTokenCookieWriter;
-import com.ticket.security.oauth.GetSocialLoginUrlsUseCase;
+import com.ticket.security.oauth.OAuth2EndpointConstants;
 import com.ticket.security.token.IssuedAuthTokens;
 import com.ticket.shared.web.ApiResponse;
 
@@ -32,7 +32,6 @@ import lombok.RequiredArgsConstructor;
 public class AuthController {
     private final RefreshAuthTokenUseCase refreshAuthTokenUseCase;
     private final ExchangeOAuth2TokenUseCase exchangeOAuth2TokenUseCase;
-    private final GetSocialLoginUrlsUseCase getSocialLoginUrlsUseCase;
     private final LogoutUseCase logoutUseCase;
 
     @Operation(summary = "토큰 재발급", description = """
@@ -73,10 +72,14 @@ public class AuthController {
     @Operation(summary = "소셜 로그인 URL 조회", description = "Google, Kakao 소셜 로그인 진입 URL을 반환합니다.")
     @GetMapping("/social/urls")
     public ApiResponse<Map<String, String>> getSocialLoginUrls() {
-        final String baseUrl =
-                ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();
-        final GetSocialLoginUrlsUseCase.Input input = new GetSocialLoginUrlsUseCase.Input(baseUrl);
-        return ApiResponse.success(getSocialLoginUrlsUseCase.execute(input).urls());
+        return ApiResponse.success(Map.of("google", socialLoginUrl("google"), "kakao", socialLoginUrl("kakao")));
+    }
+
+    /** 현재 요청의 scheme·host·context path 위에 OAuth2 진입 경로를 붙인다. */
+    private static String socialLoginUrl(final String registrationId) {
+        return ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path(OAuth2EndpointConstants.AUTHORIZATION_BASE_URI + "/" + registrationId)
+                .toUriString();
     }
 
     @Operation(summary = "로그아웃", description = "Refresh Token을 무효화하고 쿠키를 삭제합니다. Access Token은 만료 시간까지 자연스럽게 무효화됩니다.")
