@@ -1157,6 +1157,8 @@
 
 ## 결정 뒤 구현할 것
 
+- ECS 전환(E): 처음 한 번은 콘솔에서 손으로 만들어 동작을 확인하고 그 설정을 Terraform으로 가져온다. 순서는 [ECS 손 구성 순서](ecs-manual-setup.md).
+
 - 만료 처리(D2-2)와 relay·좌석 락 삭제(D2-1): 2026-10-28 구현했다(브랜치 `feat/expiration-and-seat-lock`). keyspace
   만료 알림 구독과 좌석 락 패키지(concurrency)를 지웠고, 경쟁 순서는 실제 Redis 통합 테스트로 고정했다. ADR 0022를 채택으로
   다시 썼다. 남은 것은 [남은 작업](../todo.md)의 "좌석 선택 만료·주문 만료" 절에 있다.
