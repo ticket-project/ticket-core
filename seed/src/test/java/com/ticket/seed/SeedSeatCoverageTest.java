@@ -131,7 +131,7 @@ class SeedSeatCoverageTest {
         properties.put("seed.load-test-members.count", "0");
         final Map<String, String> previous = SeedSystemProperties.set(properties);
         try {
-            return SeedLocalMain.execute();
+            return SeedMain.local();
         } finally {
             SeedSystemProperties.restore(previous);
         }

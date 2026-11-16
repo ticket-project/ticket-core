@@ -93,7 +93,8 @@ tasks.named('check') {
 tasks.register('seedLocal', JavaExec) {
     group = 'application'
     description = '로컬 PostgreSQL DB에 시드 데이터를 적재한다 (서버 기동 후 실행).'
-    mainClass = 'com.ticket.seed.SeedLocalMain'
+    mainClass = 'com.ticket.seed.SeedMain'
+    args 'local'
     classpath = sourceSets.seedMain.runtimeClasspath
     configureSeedExecution(it, project)
 }
@@ -113,7 +114,8 @@ tasks.register('seedLocal', JavaExec) {
 tasks.register('seedProd', JavaExec) {
     group = 'application'
     description = '준비된 운영 PostgreSQL 테이블에 시드 데이터를 적재한다 (환경변수로 접속 설정을 넘긴다).'
-    mainClass = 'com.ticket.seed.SeedProdMain'
+    mainClass = 'com.ticket.seed.SeedMain'
+    args 'prod'
     classpath = sourceSets.seedMain.runtimeClasspath
     configureSeedExecution(it, project)
 }

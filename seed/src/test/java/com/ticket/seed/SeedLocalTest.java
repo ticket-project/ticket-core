@@ -18,8 +18,8 @@ import com.ticket.seed.support.AppSchema;
 import com.ticket.seed.support.SeedTestDatabase;
 
 /**
- * {@code seedLocal}의 <b>실제 실행 경로</b>를 임시 PostgreSQL schema에서 통째로 돌린다. ({@link SeedLocalMain#execute()}가 그 진입점이며, 여기서
- * 호출하는 것이 운영 명령과 같은 코드다.)
+ * {@code seedLocal}의 <b>실제 실행 경로</b>를 임시 PostgreSQL schema에서 통째로 돌린다. ({@link SeedMain#local()}가 그 진입점이며, 여기서 호출하는 것이
+ * 운영 명령과 같은 코드다.)
  *
  * <p>스키마는 손으로 쓴 DDL이 아니라 운영과 같은 Flyway migration으로 만든다({@link AppSchema}) — 그래서 유니크 제약·인덱스를 포함한 진짜 스키마 아래서 적재가 성립하는지를
  * 본다.
@@ -64,7 +64,7 @@ class SeedLocalTest {
     @Test
     @Order(1)
     void 빈_스키마에_공용_데이터와_부하_테스트_데이터를_적재한다() {
-        assertThat(SeedLocalMain.execute()).as("정상 적재는 종료 코드 0").isZero();
+        assertThat(SeedMain.local()).as("정상 적재는 종료 코드 0").isZero();
 
         assertThat(count("CATEGORIES")).isEqualTo(3);
         assertThat(count("GENRES")).isEqualTo(15);
@@ -107,7 +107,7 @@ class SeedLocalTest {
     @Test
     @Order(2)
     void 이미_적재된_상태에서_다시_실행해도_정상_종료한다() {
-        assertThat(SeedLocalMain.execute()).as("이미 적재된 상태에서도 정상 종료").isZero();
+        assertThat(SeedMain.local()).as("이미 적재된 상태에서도 정상 종료").isZero();
     }
 
     @Test

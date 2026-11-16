@@ -305,7 +305,7 @@ class SeedFastRunTest {
     private int runSeed(final Map<String, String> overrides) {
         final Map<String, String> previous = SeedSystemProperties.set(defaults(overrides));
         try {
-            return SeedLocalMain.execute();
+            return SeedMain.local();
         } finally {
             SeedSystemProperties.restore(previous);
         }
