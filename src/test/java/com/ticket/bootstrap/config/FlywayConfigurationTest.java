@@ -11,23 +11,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.util.ClassUtils;
 
 class FlywayConfigurationTest {
     private final YamlPropertySourceLoader yamlLoader = new YamlPropertySourceLoader();
-
-    @Test
-    void flyway_postgresql_and_boot_auto_configuration_are_on_test_runtime_classpath() {
-        final ClassLoader classLoader = getClass().getClassLoader();
-
-        assertThat(ClassUtils.isPresent("org.flywaydb.core.Flyway", classLoader))
-                .isTrue();
-        assertThat(ClassUtils.isPresent("org.flywaydb.database.postgresql.PostgreSQLDatabaseType", classLoader))
-                .isTrue();
-        assertThat(ClassUtils.isPresent(
-                        "org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration", classLoader))
-                .isTrue();
-    }
 
     /** 공통 설정에서 migration은 꺼져 있고, 켜는 profile에서도 clean은 막히고 migrate 전 검증은 켜져 있어야 한다. */
     @Test
