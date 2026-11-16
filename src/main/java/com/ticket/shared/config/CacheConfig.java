@@ -64,62 +64,49 @@ public class CacheConfig {
         // 판매 기간·대기열 변경은 서버마다 최대 1초 늦게 반영된다.
         manager.registerCustomCache(
                 CacheNames.SALES_POLICY,
-                Caffeine.newBuilder()
-                        .expireAfterWrite(SALES_POLICY_TTL)
-                        .maximumSize(MAXIMUM_SIZE)
-                        .recordStats()
-                        .build());
+                caffeine(SALES_POLICY_TTL).maximumSize(MAXIMUM_SIZE).build());
         // 공연명·공연장 이름·회차 시작 시각·등급 표시값이 바뀌면 주문 표시값과 등급별 잔여석 조회에 최대 10분 옛 값이 남는다.
         // 주문 금액은 좌석 단가라 영향이 없다.
         manager.registerCustomCache(
                 CacheNames.PERFORMANCE_DISPLAY,
-                Caffeine.newBuilder()
-                        .expireAfterWrite(PERFORMANCE_DISPLAY_TTL)
-                        .maximumSize(MAXIMUM_SIZE)
-                        .recordStats()
-                        .build());
+                caffeine(PERFORMANCE_DISPLAY_TTL).maximumSize(MAXIMUM_SIZE).build());
         // 공연장 좌석 수가 크게 달라 개수가 아니라 좌석 수로 상한을 둔다. 좌석을 더하면 그 좌석의 주문은 최대 10분 실패한다.
         manager.registerCustomCache(
                 CacheNames.VENUE_SEATS,
-                Caffeine.newBuilder()
-                        .expireAfterWrite(VENUE_SEATS_TTL)
+                caffeine(VENUE_SEATS_TTL)
                         .maximumWeight(VENUE_SEATS_MAXIMUM_SEATS)
                         .weigher((final Object venueId, final Object seats) -> ((Map<?, ?>) seats).size())
-                        .recordStats()
                         .build());
         // 좌석 배치도의 등급 이름·가격·좌표가 바뀌면 화면에 최대 10분 옛 값이 보인다. 주문 금액은 주문 때 좌석 단가로 정해 영향이 없다.
         manager.registerCustomCache(
                 CacheNames.SHOW_SEAT_MAP,
-                Caffeine.newBuilder()
-                        .expireAfterWrite(SHOW_SEAT_MAP_TTL)
+                caffeine(SHOW_SEAT_MAP_TTL)
                         .maximumSize(SHOW_SEAT_MAP_MAXIMUM_SIZE)
-                        .recordStats()
                         .build());
         // 판매 편성에 좌석을 더하면 그 좌석은 좌석 상태 응답에 최대 10분 없다. 상태(판매 확정·점유)는 요청마다 읽는다.
         manager.registerCustomCache(
                 CacheNames.PERFORMANCE_SEAT_IDS,
-                Caffeine.newBuilder()
-                        .expireAfterWrite(PERFORMANCE_SEAT_IDS_TTL)
+                caffeine(PERFORMANCE_SEAT_IDS_TTL)
                         .maximumWeight(PERFORMANCE_SEAT_IDS_MAXIMUM_SEATS)
                         .weigher((final Object performanceId, final Object seats) -> ((List<?>) seats).size())
-                        .recordStats()
                         .build());
         // 좌석 화면의 고를 수 있는 좌석 표시가 최대 1초 늦다. 바뀐 좌석은 WebSocket이 따로 알리고 판정은 이 값을 보지 않는다.
         manager.registerCustomCache(
                 CacheNames.SEAT_AVAILABILITY_BITS,
-                Caffeine.newBuilder()
-                        .expireAfterWrite(SEAT_AVAILABILITY_BITS_TTL)
+                caffeine(SEAT_AVAILABILITY_BITS_TTL)
                         .maximumSize(SEAT_AVAILABILITY_BITS_MAXIMUM_SIZE)
-                        .recordStats()
                         .build());
         // 공연장 이름·좌석 그림 크기가 바뀌면 화면에 최대 10분 옛 값이 보인다. 판정에는 쓰지 않는다.
         manager.registerCustomCache(
                 CacheNames.SHOW_VENUE_LAYOUT,
-                Caffeine.newBuilder()
-                        .expireAfterWrite(SHOW_VENUE_LAYOUT_TTL)
+                caffeine(SHOW_VENUE_LAYOUT_TTL)
                         .maximumSize(SHOW_VENUE_LAYOUT_MAXIMUM_SIZE)
-                        .recordStats()
                         .build());
         return manager;
+    }
+
+    /** 쓴 뒤 {@code ttl}이 지나면 버리고 적중률을 기록하는 캐시다. 상한은 캐시마다 붙인다. */
+    private static Caffeine<Object, Object> caffeine(final Duration ttl) {
+        return Caffeine.newBuilder().expireAfterWrite(ttl).recordStats();
     }
 }
