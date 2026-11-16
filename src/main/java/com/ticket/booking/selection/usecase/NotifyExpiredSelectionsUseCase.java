@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import com.ticket.booking.seat.domain.PerformanceSeat;
@@ -54,7 +55,13 @@ public class NotifyExpiredSelectionsUseCase {
                 .register(meterRegistry);
     }
 
-    /** @return 이번에 꺼낸 만료 수. 꽉 채워 꺼냈으면 기다리지 않고 바로 다시 꺼낸다 */
+    /**
+     * {@code worker.seat-selection-expiration.fixed-delay}(기본 1초)마다 스케줄러가 부른다. {@code worker.enabled=false}면 스케줄러 전체가
+     * 꺼진다.
+     *
+     * @return 이번에 꺼낸 만료 수(스케줄러는 버리고 테스트가 쓴다). 꽉 채워 꺼냈으면 기다리지 않고 바로 다시 꺼낸다
+     */
+    @Scheduled(fixedDelayString = "${worker.seat-selection-expiration.fixed-delay:1000}")
     public int execute() {
         int popped = 0;
         while (true) {

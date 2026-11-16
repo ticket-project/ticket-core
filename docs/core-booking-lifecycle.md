@@ -211,7 +211,7 @@ RELEASED가 다시 나갈 수 있다 — 이 이벤트는 좌석을 특정 상�
 Redis 키 만료 알림(keyspace notification)은 쓰지 않는다(2026-10-28, [스케일 아웃 결정 목록](plans/scale-out-decisions.md)
 D2-2). 각 만료는 자기 정보가 있는 저장소에서 처리한다.
 
-**주문 만료 — DB 청소.** `OrderExpirationTrigger`(기본 5초, `worker.order-expiration.fixed-delay`) →
+**주문 만료 — DB 청소.** 스케줄러가 기본 5초(`worker.order-expiration.fixed-delay`)마다 부르는
 `ExpirePendingOrdersUseCase`가 만료 시각이 지난 PENDING 주문을 `EXPIRED`로 바꾼다. 주문 만료의 유일한 경로다.
 
 - 모든 인스턴스가 함께 돈다. 주문 한 건마다 트랜잭션을 열어 `FOR UPDATE SKIP LOCKED`로 다른 인스턴스가 잠그지
@@ -230,7 +230,7 @@ D2-2). 각 만료는 자기 정보가 있는 저장소에서 처리한다.
 
 - 좌석 선택 스크립트가 선택과 함께 전역 장부 `seat:select:expiry`(값 "회차:좌석", 점수 Redis 시각 기준 만료
   시각)에 적는다. 같은 좌석을 다시 고르면 점수만 바뀐다.
-- `SeatSelectionExpirationTrigger`(기본 1초, `worker.seat-selection-expiration.fixed-delay`) →
+- 스케줄러가 기본 1초(`worker.seat-selection-expiration.fixed-delay`)마다 부르는
   `NotifyExpiredSelectionsUseCase`가 시각이 지난 항목을 스크립트 한 번으로 최대 100개 꺼내며 지우고(꽉 차면
   바로 다시), 좌석마다 "선택도 선점도 없으면 `DESELECTED`" 스크립트를 부른다. 모든 인스턴스가 돌지만 같은 항목은
   한 인스턴스만 꺼낸다.
