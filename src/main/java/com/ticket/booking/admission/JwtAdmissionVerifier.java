@@ -21,7 +21,11 @@ import com.ticket.booking.exception.AdmissionTokenException;
 
 @Component
 @EnableConfigurationProperties(AdmissionTokenProperties.class)
-public class JwtAdmissionVerifier implements AdmissionVerifier {
+/**
+ * 대기열 입장 자격을 검증한다. ticket-queue가 발급한 입장 토큰(HS JWT)을 검증하며, 호출자({@link BookingEntryGuard})는 회차가 대기열 입장을 요구하는지 스스로 판단한 뒤에만
+ * 부른다.
+ */
+public class JwtAdmissionVerifier {
     static final String SCOPE = "ticket-admission";
     private static final String PERFORMANCE_ID_CLAIM = "performanceId";
     private static final String SCOPE_CLAIM = "scope";
@@ -45,10 +49,12 @@ public class JwtAdmissionVerifier implements AdmissionVerifier {
     }
 
     /**
-     * 공개 진입점. 검증 실패는 admission 예외로 그대로 나간다 — 예외가 HTTP 상태와 E-code를 스스로 들고 있으므로 여기서 다시 번역하지 않는다. 대기열이 필요한지는 호출자가 이미
-     * 판단했으므로 여기서 회차 정책을 조회하지 않는다.
+     * 입장 자격을 검증한다. 실패하면 admission 예외를 그대로 던진다 — 토큰이 없으면 E8000, 만료면 E8001, 그 밖의 검증 실패는 E8002이고 셋 다 HTTP 403이다. 예외가 HTTP
+     * 상태와 E-code를 스스로 들고 있으므로 여기서 다시 번역하지 않는다. 검증 강제({@code security.admission.enforcement-enabled}, 기본값 false)가 꺼져 있으면
+     * 토큰을 보지 않고 통과시킨다. 대기열이 필요한지는 호출자가 이미 판단했으므로 여기서 회차 정책을 조회하지 않는다.
+     *
+     * @param admissionToken 요청이 전달한 입장 토큰. null 또는 빈 문자열일 수 있다
      */
-    @Override
     public void verify(final long performanceId, final long memberId, final @Nullable String admissionToken) {
         if (!properties.enforcementEnabled()) {
             return;

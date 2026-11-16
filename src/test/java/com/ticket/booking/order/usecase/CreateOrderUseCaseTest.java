@@ -35,8 +35,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.ticket.booking.admission.AdmissionVerifier;
 import com.ticket.booking.admission.BookingEntryGuard;
+import com.ticket.booking.admission.JwtAdmissionVerifier;
 import com.ticket.booking.exception.AdmissionErrorCode;
 import com.ticket.booking.exception.AdmissionTokenException;
 import com.ticket.booking.exception.BookingErrorCode;
@@ -85,7 +85,7 @@ class CreateOrderUseCaseTest {
     private PerformanceSalesPolicyRepository performanceSalesPolicyRepository;
 
     @Mock
-    private AdmissionVerifier admissionVerifier;
+    private JwtAdmissionVerifier admissionVerifier;
 
     @Mock
     private MemberLookupApi memberLookupApi;
