@@ -8,10 +8,6 @@ import org.springframework.data.repository.query.Param;
 
 /** 장르 메타 코드의 복원을 담당하는 도메인 Repository다. 구현은 Spring Data JPA가 만든다. */
 public interface GenreRepository extends Repository<Genre, Long> {
-    default List<Genre> findAllOrderByCategoryAndName() {
-        return findAllByOrderByCategoryIdAscNameAsc();
-    }
-
     List<Genre> findAllByOrderByCategoryIdAscNameAsc();
 
     /**

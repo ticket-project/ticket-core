@@ -1,6 +1,5 @@
 package com.ticket.venue.domain;
 
-import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.repository.Repository;
@@ -12,7 +11,5 @@ import org.springframework.data.repository.Repository;
  * 그대로 건다. 엔티티를 돌려주고 공개 계약 변환은 use case가 한다.
  */
 public interface SeatRepository extends Repository<Seat, Long> {
-    List<Seat> findAllByVenueIdAndIdIn(Long venueId, Collection<Long> seatIds);
-
     List<Seat> findAllByVenueId(Long venueId);
 }
