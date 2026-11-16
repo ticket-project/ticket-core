@@ -24,7 +24,6 @@ import org.yaml.snakeyaml.Yaml;
  * 덮어쓴다. 두 대상 모두에서 이 프로퍼티가 가장 우선이다 — 명시적으로 준 값이기 때문이다.
  */
 record SeedSettings(
-        SeedTarget target,
         String jdbcUrl,
         String jdbcUsername,
         String jdbcPassword,
@@ -38,10 +37,6 @@ record SeedSettings(
 
     static final int DEFAULT_LOAD_TEST_PERFORMANCE_COUNT = 8;
 
-    /** 운영 기본 적재 대상은 공연 데이터뿐이다. 테스트 회원과 부하 테스트 공연은 옵션을 명시할 때만 만든다. */
-    static final int PROD_DEFAULT_LOAD_TEST_MEMBER_COUNT = 0;
-
-    static final int PROD_DEFAULT_LOAD_TEST_PERFORMANCE_COUNT = 0;
     static final String DATASOURCE_URL_ENV = "SPRING_DATASOURCE_URL";
     static final String DATASOURCE_USERNAME_ENV = "SPRING_DATASOURCE_USERNAME";
     static final String DATASOURCE_PASSWORD_ENV = "SPRING_DATASOURCE_PASSWORD";
@@ -50,29 +45,17 @@ record SeedSettings(
 
     /** 로컬 설정이다. 기존 {@code seedLocal} 동작과 기본값을 그대로 유지한다. */
     static SeedSettings load() {
-        return of(
-                SeedTarget.LOCAL,
-                resolveLocalDatasource(),
-                DEFAULT_LOAD_TEST_MEMBER_COUNT,
-                DEFAULT_LOAD_TEST_PERFORMANCE_COUNT);
+        return of(resolveLocalDatasource(), DEFAULT_LOAD_TEST_MEMBER_COUNT, DEFAULT_LOAD_TEST_PERFORMANCE_COUNT);
     }
 
-    /** 운영 설정이다. 접속 정보는 환경변수에서만 온다. */
+    /** 운영 설정이다. 접속 정보는 환경변수에서만 온다. 기본 적재 대상은 공연 데이터뿐이라 테스트 회원·부하 테스트 회차는 옵션을 명시할 때만 만든다. */
     static SeedSettings forProd(final Map<String, String> environment) {
-        return of(
-                SeedTarget.PROD,
-                resolveProdDatasource(environment),
-                PROD_DEFAULT_LOAD_TEST_MEMBER_COUNT,
-                PROD_DEFAULT_LOAD_TEST_PERFORMANCE_COUNT);
+        return of(resolveProdDatasource(environment), 0, 0);
     }
 
     private static SeedSettings of(
-            final SeedTarget target,
-            final Datasource datasource,
-            final int defaultMemberCount,
-            final int defaultPerformanceCount) {
+            final Datasource datasource, final int defaultMemberCount, final int defaultPerformanceCount) {
         return new SeedSettings(
-                target,
                 datasource.url(),
                 datasource.username(),
                 datasource.password(),
