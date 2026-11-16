@@ -125,14 +125,15 @@ class AuthControllerContractTest {
         AuthenticatedMember principal = new AuthenticatedMember(1L, "MEMBER");
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken(principal, null, java.util.List.of()));
-        when(logoutUseCase.execute(any(LogoutUseCase.Input.class))).thenReturn(new LogoutUseCase.Output());
 
         mockMvc.perform(post("/api/v1/auth/logout").cookie(new MockCookie("refresh_token", "refresh-token")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result").value("SUCCESS"))
                 .andExpect(jsonPath("$.data").isEmpty())
                 .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("Max-Age=0")))
-                .andExpect(jsonPath("$.error").isEmpty());
+                .andExpect(jsonPath("$.error").isEmpty())
+                // data는 null이 아니라 빈 객체다. FE가 보는 모양이라 글자 단위로 고정한다.
+                .andExpect(content().string("{\"data\":{},\"error\":null,\"result\":\"SUCCESS\"}"));
     }
 
     @Test
@@ -140,8 +141,9 @@ class AuthControllerContractTest {
         AuthenticatedMember principal = new AuthenticatedMember(1L, "MEMBER");
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken(principal, null, java.util.List.of()));
-        when(logoutUseCase.execute(any(LogoutUseCase.Input.class)))
-                .thenThrow(new AuthException(SecurityErrorCode.E1000));
+        Mockito.doThrow(new AuthException(SecurityErrorCode.E1000))
+                .when(logoutUseCase)
+                .execute(any(LogoutUseCase.Input.class));
 
         mockMvc.perform(post("/api/v1/auth/logout").cookie(new MockCookie("refresh_token", "refresh-token")))
                 .andExpect(status().isUnauthorized())
