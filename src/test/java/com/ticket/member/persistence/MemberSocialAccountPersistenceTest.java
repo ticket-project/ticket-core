@@ -52,7 +52,7 @@ class MemberSocialAccountPersistenceTest extends JpaSliceTestSupport {
         Long memberId = memberRepository.save(member).getId();
         flushAndClear();
 
-        Member found = memberRepository.findActiveById(memberId).orElseThrow();
+        Member found = memberRepository.findByIdAndDeletedAtIsNull(memberId).orElseThrow();
         LocalDateTime now = LocalDateTime.of(2026, 3, 15, 10, 0);
         found.activeSocialAccounts().forEach(account -> account.withdraw(now));
         found.withdraw(now);
@@ -72,7 +72,7 @@ class MemberSocialAccountPersistenceTest extends JpaSliceTestSupport {
         assertThat(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "kakao-1"))
                 .isPresent();
 
-        Member found = memberRepository.findActiveById(memberId).orElseThrow();
+        Member found = memberRepository.findByIdAndDeletedAtIsNull(memberId).orElseThrow();
         LocalDateTime now = LocalDateTime.of(2026, 3, 15, 10, 0);
         found.activeSocialAccounts().forEach(account -> account.withdraw(now));
         found.withdraw(now);
@@ -90,13 +90,13 @@ class MemberSocialAccountPersistenceTest extends JpaSliceTestSupport {
         Long memberId = memberRepository.save(member).getId();
         flushAndClear();
 
-        Member found = memberRepository.findActiveById(memberId).orElseThrow();
+        Member found = memberRepository.findByIdAndDeletedAtIsNull(memberId).orElseThrow();
         found.findActiveSocialAccount(SocialProvider.KAKAO)
                 .orElseThrow()
                 .withdraw(LocalDateTime.of(2026, 3, 15, 10, 0));
         flushAndClear();
 
-        Member reloaded = memberRepository.findActiveById(memberId).orElseThrow();
+        Member reloaded = memberRepository.findByIdAndDeletedAtIsNull(memberId).orElseThrow();
         assertThat(reloaded.activeSocialAccounts()).hasSize(1);
         assertThat(reloaded.findActiveSocialAccount(SocialProvider.KAKAO)).isEmpty();
         assertThat(reloaded.findActiveSocialAccount(SocialProvider.GOOGLE)).isPresent();

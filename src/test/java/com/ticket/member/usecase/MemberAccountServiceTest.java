@@ -50,7 +50,7 @@ class MemberAccountServiceTest {
 
     @Test
     void 활성_확인은_없는_회원이면_찾을_수_없다는_실패를_낸다() {
-        when(memberRepository.findActiveById(99L)).thenReturn(Optional.empty());
+        when(memberRepository.findByIdAndDeletedAtIsNull(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service().getActiveIdentity(99L)).isInstanceOf(NotFoundException.class);
     }
@@ -59,7 +59,7 @@ class MemberAccountServiceTest {
     void 활성_확인은_회원의_번호와_역할을_돌려준다() {
         final Member member = Member.createSocialMember("user@example.com", "홍길동", Role.MEMBER);
         ReflectionTestUtils.setField(member, "id", 42L);
-        when(memberRepository.findActiveById(42L)).thenReturn(Optional.of(member));
+        when(memberRepository.findByIdAndDeletedAtIsNull(42L)).thenReturn(Optional.of(member));
 
         assertThat(service().getActiveIdentity(42L)).isEqualTo(new AuthenticatedMember(42L, "MEMBER"));
     }
@@ -69,7 +69,7 @@ class MemberAccountServiceTest {
         final Member member = Member.createSocialMember("user@example.com", "홍길동", Role.MEMBER);
         ReflectionTestUtils.setField(member, "id", 5L);
         member.addSocialAccount(SocialProvider.KAKAO, "kakao-1");
-        when(memberRepository.findActiveById(5L)).thenReturn(Optional.of(member));
+        when(memberRepository.findByIdAndDeletedAtIsNull(5L)).thenReturn(Optional.of(member));
 
         final List<SocialAccountSnapshot> connections = service().withdraw(5L);
 
@@ -81,7 +81,7 @@ class MemberAccountServiceTest {
 
     @Test
     void 탈퇴는_없는_회원이면_찾을_수_없다는_실패를_낸다() {
-        when(memberRepository.findActiveById(99L)).thenReturn(Optional.empty());
+        when(memberRepository.findByIdAndDeletedAtIsNull(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service().withdraw(99L)).isInstanceOf(NotFoundException.class);
     }
