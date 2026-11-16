@@ -7,10 +7,10 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
 
 2026-10-17 전체 코드 리뷰에서 남은 항목도 함께 둔다. 수평 확장 논의에서 남은 결정과 구현은
 [스케일 아웃 결정 목록](plans/scale-out-decisions.md)에 모았다. 2026-10-25에 `6fe601ec1` 기준으로 코드에 그대로
-남아 있는지 grep으로 다시 확인했고, 동작을 실행해 확인하지는 않았다. 리뷰 원문은 로컬 브랜치
-`docs/codebase-review-scale-out`의 `docs/reviews/`에 있다. 괄호 안의 번호(P0-1 등)는 그 리뷰 문서의 번호다.
-"2026-11-09 리뷰 S1" 같은 번호는 2026-11-09 버그·보안·성능 리뷰(저장소 밖 작업 폴더의 ticket-core-review-2026-11-09.md,
-2026-11-16 재확인)의 번호다.
+남아 있는지 grep으로 다시 확인했고, 동작을 실행해 확인하지는 않았다. 괄호 안의 번호(P0-1 등)는 그 리뷰 문서의 번호다.
+"2026-11-09 리뷰 S1"·"10-28 B3"·"10-12 M14" 같은 번호는 저장소 밖 작업 폴더에 두었던 리뷰 보고서(2026-10-02·10-12·10-28·11-09)와
+과잉 설계 감사(2026-10-26·11-09)의 번호다. 2026-11-16에 남은 항목을 master `49692720` 코드로 다시 확인해 이 문서로 옮기고
+보고서는 지웠다. 리뷰 원문은 더 이상 없으므로 항목 본문이 원본이다.
 
 ## 2026-10-17 코드 리뷰에서 남은 수정
 
@@ -32,13 +32,23 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   쿠키와 Redis 토큰이 남는다. 후보: 리프레시 쿠키만으로 로그아웃 허용, 쿠키는 항상 삭제, 멱등 200.
 - **로그인 CSRF.** 일회용 로그인 코드가 로그인을 시작한 브라우저에 묶이지 않는다. 후보: authorize 시점의 nonce 쿠키나
   PKCE 방식 challenge를 교환 때 검증.
-- **소셜 계정 자동 연결.** `MemberAccountService.getOrCreateMember`가 같은 이메일의 다른 제공자 계정을 확인 없이 연결한다.
-  `loadUser` 예외가 `OAuth2AuthenticationException`으로 감싸지지 않아 실패 핸들러를 건너뛰는 문제도 있다.
+- **소셜 로그인 실패 처리.** `CustomOAuth2UserService.loadUser`의 예외가 `OAuth2AuthenticationException`으로 감싸지지 않아
+  실패 핸들러를 건너뛴다. 같은 이메일 계정 자동 연결은 제공자가 검증한 이메일만 쓰므로(`OAuth2UserInfoMapper`) 문제가 아니다.
+- **OAuth state 쿠키 누적(2026-11-09 리뷰, 추정).** 로그인을 시작할 때마다 state별 쿠키가 10분 동안 남는다
+  (`EncryptedCookieOAuth2AuthorizationRequestRepository`). 짧은 시간에 여러 번 시작해 Cookie 헤더가 8KB를 넘으면 그
+  브라우저의 모든 API가 400/431이 된다. 후보: 쿠키 하나에 최근 state 몇 개만, 또는 Redis 저장소(D4와 함께).
+- **`/error` 인가(10-28 P2-2, 2026-11-09 리뷰 D5).** `ApiSecurityConfig`가 ERROR dispatcher를 허용하지 않아 필터 단계
+  오류(소셜 로그인 예외 등)가 전부 401 "로그인이 필요합니다"로 바뀐다. 후보: `/error` permitAll 또는 ERROR dispatcher 허용.
+- **OAuth 코드 교환 길이 상한(10-28 P2-3, L2).** 인증 없이 부르는 `ExchangeOAuth2TokenRequest.code`에 `@NotBlank`만 있어
+  긴 문자열이 그대로 Redis 키가 된다. 후보: `@Size(max = …)`.
+- **access token `aud`(10-12 M14).** access token에 audience가 없고 검증도 하지 않는다. Queue와 서명 키를 같이 쓰면 다른
+  용도 토큰이 통과할 수 있다(queue 쪽 키 공유 여부는 확인하지 못함). 후보: `aud` 발급·검증.
 - **운영 노출.** `/actuator/prometheus`와 Swagger가 permitAll이고 management 포트가 앱 포트와 같다. nginx 차단 여부는
   확인하지 못했다.
 - **CI/CD.** `deploy.yml`이 태그로만 고정한 `appleboy/ssh-action`에 `SSH_KEY`를 넘기고 호스트 fingerprint를 검증하지
-  않는다. 서버에는 push 권한이 있는 Docker Hub 자격 증명으로 로그인한다. 후보: 액션 커밋 SHA 고정, fingerprint, 읽기
-  전용 토큰, digest 배포.
+  않는다. 서버에는 push 권한이 있는 Docker Hub 자격 증명으로 로그인한다. 배포 secret에 environment 보호가 없어 아무
+  브랜치에서나 운영 배포를 부를 수 있다(2026-11-09 리뷰 D1). Dependabot, Gradle wrapper 검증, `distributionSha256Sum`도
+  없다(10-28 P2-7). 후보: 액션 커밋 SHA 고정, fingerprint, 읽기 전용 토큰, digest 배포, environment `production`(master만).
 
 ### 바로 고칠 결함
 
@@ -66,9 +76,30 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   좌석이 많으면 `OrderTerminated`가 `serialized_event VARCHAR(4000)`을 넘어 주문 취소·만료가 500으로 롤백된다(만료는
   위 R3처럼 청소 전체를 멈춘다).
 - **찜 개수 인덱스(17).** `LikeRepository.countByLikeTypeAndTargetId`는 `(like_type, target_id)`로 거르지만 인덱스는
-  `member_id`로 시작한다. show 스키마에도 `performances.show_id` 등 보조 인덱스가 없다.
+  `member_id`로 시작한다. show 스키마에도 `performances.show_id`·`show_genres(show_id)` 보조 인덱스가 없어 공연 상세
+  한 번에 인덱스 없는 조회가 4~5번이다(2026-11-09 리뷰 Q3, 엔티티 `@Index`를 지울 때 migration으로 옮기지 않았다).
 - **좌석 선택 멱등성(14).** `RedissonSeatSelectionStore`의 선택 Lua는 키가 있으면 소유자와 무관하게 거절해, 같은 회원의
   재시도가 자기 좌석에 E4001을 받는다. 선택 한도가 hold 좌석을 세지 않는다.
+- **지운 이벤트 클래스의 미완료 기록(2026-11-09 리뷰 R1).** Modulith는 publication에 이벤트 클래스(`Class<?>`)를 저장하고,
+  Hibernate는 그 클래스를 찾지 못하면 조회 전체를 실패시킨다. 지금은 `OrderCreated`를 지웠으므로 운영
+  `event_publication`에 그 미완료 행이 하나라도 있으면 이벤트 재처리 전체가 멈춘다. 후보: 운영 행 수 확인(사용자 승인
+  필요), 있으면 정리 migration. `OrderTerminated` 필드 축소(아래 "정해야 할 것")도 같은 확인을 기다린다.
+- **스케줄 작업이 WebSocket 브로커 스케줄러에서 돈다(10-28 B2).** WebSocket이 `TaskScheduler` 빈을 등록해 Boot 스케줄러
+  풀 설정이 무시되고, 주문 청소·이벤트 재처리·`SeatStatusRelay` 묶음 전송이 그 스케줄러를 같이 쓴다. [스케일 아웃 결정
+  목록](plans/scale-out-decisions.md)의 대응 "`spring.task.scheduling.pool.size`를 2로"는 효과가 없다. 후보: `taskScheduler`
+  이름의 `ThreadPoolTaskScheduler` 빈(풀 2~3).
+- **선택 만료 Worker의 조회 실패(10-28 B3).** `NotifyExpiredSelectionsUseCase.notifyPerformance`가 회차별 DB 조회를 try
+  밖에서 한다. 조회가 실패하면 장부에서 이미 꺼낸 알림 최대 100건이 사라진다. 후보: 조회를 try로 감싸고 빈 Map으로 계속.
+- **장부를 같은 ms에 꺼내면 알림이 빠진다(10-28 B5-2).** `RedissonSeatSelectionStore`의 장부 꺼내기가 점수 "현재 이하"
+  (`'-inf', nowMillis`)로 꺼낸다. Redis는 만료 시각과 같은 ms에는 키를 살아 있다고 보므로, 그 ms에 꺼낸 항목은 "다시
+  선택됨"으로 보고 `DESELECTED`를 영구히 건너뛴다. 후보: 점수 범위를 `'(' .. nowMillis` 미만으로.
+- **커밋 응답 유실 때 보상 해제(10-28 B6).** `CreateOrderUseCase`는 주문 저장에서 예외가 나면 hold를 보상 해제하는데, 커밋은
+  됐고 응답만 유실된 경우에도 지운다. 지금은 좌석 임대([ADR 0023](adr/0023-seat-lease-is-guarded-by-db.md))가 이중 판매를
+  막아 화면만 틀어진다. 후보: 보상 전 `hold_key`로 주문 존재 확인.
+- **Redis 선점 타임아웃(10-28 B5-1).** 선점 스크립트가 타임아웃으로 실패했지만 Redis에서는 실행된 경우, 주인 없는 hold가
+  선점 시간 동안 남고 같은 회원의 재시도는 `E5004`를 받는다.
+- **주문 조회 Swagger 설명(10-28 B5-4).** `OrderController`의 주문 조회 설명은 "만료 시각이 지나도 만료 처리 전에는
+  PENDING"이라 하지만 `GetOrderStatusUseCase`는 만료 시각이 지나면 바로 `EXPIRED`로 응답한다. 문구만 고친다.
 
 ### 다음 대규모 판매 전
 
@@ -87,6 +118,27 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
 - **JVM·컨테이너(27).** `Dockerfile`은 `java -jar app.jar`뿐이다. 힙 비율, `ExitOnOutOfMemoryError`, 비root 사용자,
   에이전트 `ADD`의 checksum이 없다.
 - **배포 중단(25).** 배포가 단일 컨테이너를 재생성하고 nginx를 재시작해 모든 WebSocket이 끊긴다.
+- **배포 롤백과 migration(10-12 M9).** `deploy.yml`은 기동 실패 때 직전 이미지로 되돌리지만 Flyway는 앞으로만 가서, 새
+  migration이 적용된 뒤면 두 이미지 모두 못 뜰 수 있다. `image prune -f`만 해 디스크에 이미지가 쌓인다.
+- **종료 때 비동기 후처리 대기(2026-11-09 리뷰 H4).** `application.yml` 주석은 "주문 종료 후처리를 최대 10초 기다린다"고
+  하지만, 이벤트 리스너는 `SimpleAsyncTaskExecutor`에서 돌아 `spring.task.execution.shutdown` 대기가 적용되지 않는다
+  ([운영](operations.md)의 종료 설명도 같다). 후보: 리스너가 Boot의 `applicationTaskExecutor`를 쓰게 하거나 주석을 고친다.
+- **공연 조회 상한(10-28 Q3-5, 2026-11-09 리뷰 N8).** 공연 상세(`GetShowDetailUseCase`)가 지난 회차까지 개수 상한 없이
+  돌려주고, 공연 검색어(`ShowSearchRequest`)에 길이 상한이 없다.
+- **공연 목록 장르 조인(10-12 M16).** `ShowQuerydslRepository`의 목록 조회가 장르 필터가 없어도 장르 3중 조인 + `GROUP BY`를 한다.
+- **이벤트 archive 정리(10-28 Q3-6).** `EventPublicationMaintenance`의 매일 03시 archive 삭제가 `completion_date` 인덱스 없이
+  모든 인스턴스에서 동시에 돈다.
+- **캐시 상한(2026-11-09 리뷰 Q4, 다시 확인 안 함).** 공연장 좌석 등 새 Caffeine 캐시 상한이 대형 공연장 4개·회차 10개
+  수준이라, 넘으면 캐시 전보다 더 많이 읽는다(주문 트랜잭션 안에서 공연장 좌석 전체). 후보: "동시 판매 회차 수 × 좌석 수"
+  측정값으로 정하고 적중률을 지표로 본다.
+- **좌석 알림 바이트(2026-11-09 리뷰 N2, 추정).** 250ms 묶음은 메시지 수만 줄이고 바이트는 "변경 수 × 구독자 수"다(초당
+  1,000변경·구독 2,500이면 약 160MB/s). 후보: gatling 03에 STOMP 구독자를 붙여 송신량부터 잰다.
+- **ClientAbort·406 로그(10-28 P2-1, L1).** 클라이언트가 연결을 끊은 경우와 406 등이 `GlobalExceptionHandler`에서 스택 포함
+  ERROR 로그와 500으로 처리된다.
+- **낮은 우선순위(2026-11-09 리뷰 Low, 다시 확인 안 함).** relay 묶음 중간 실패 시 남은 회차 유실(N3), 종료 때 알림 순서
+  뒤집힘(N4), 후처리 실패 시 선택 한도 5분 막힘(N6), 찜 목록 빈 페이지에 `hasNext`(Q-N5), 포스터 108MB가 jar에
+  들어감(X1, `src/main/resources/static`), `forward-headers-strategy: framework`가 X-Forwarded를 무조건 믿음(L3, nginx 의존),
+  잘못된 Authorization 헤더마다 WARN 로그(L5).
 
 ### 수평 확장 구현(ADR 0022 채택 뒤)
 
@@ -172,6 +224,48 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
 - 사실: `.github/ISSUE_TEMPLATE/config.yml`이 Discussions 링크를 두지만 저장소는 `has_discussions: false`다.
 - 후보: 링크를 지우거나 Discussions를 켠다.
 
+### 로컬 2대 compose만 바꿔도 운영 배포가 된다
+
+- 사실: `deploy.yml`의 `paths-ignore`에 `docker-compose-local.yml`은 있지만 `docker-compose-local-2nodes.yml`은 없다.
+- 영향: 로컬 측정용 파일만 고친 master push가 운영 배포를 부른다.
+- 후보: `paths-ignore`에 더한다.
+
+### booking·seat Redis 저장소가 서로와 websocket에 기댄다(10-28 A1)
+
+- 사실: `RedissonHoldStore`와 `RedissonSeatSelectionStore`가 서로의 key 클래스와 `websocket.SeatStatusRelay`를 import한다.
+- 영향: 저장소 하나를 고치면 다른 쪽과 relay까지 같이 봐야 한다. 모듈 경계 위반은 아니다(같은 booking 모듈).
+- 후보: 공유 key 규칙과 relay 채널 이름을 한 곳으로 모은다.
+
+### 계층 폴더와 맞지 않는 클래스(10-28 A2·A3·S1)
+
+- 사실: `booking/seat/port`에는 record(`SeatStatusEvent`) 하나만 있다. 조회 조립인 `SeatOccupancy`와 `SeatSelectionService`가
+  `domain` 폴더에 있다. `ShowQuerydslRepository`(약 590줄, persistence)가 `show.usecase` 타입 8개를 import해 의존 방향이
+  거꾸로다.
+- 후보: 폴더를 옮기고 [아키텍처](architecture.md)의 계층 설명과 맞춘다. ArchUnit 규칙이 이 방향을 막지 않는 이유도 확인한다.
+
+### 테스트 컨텍스트에서 Worker가 돈다(10-28 T3)
+
+- 사실: `src/test/resources/config/application.yml`에 `worker.enabled`가 없어 거의 모든 Spring 테스트 컨텍스트에서 청소·장부
+  Worker 스케줄이 돈다.
+- 영향: 테스트가 느려지고, 스케줄이 테스트 데이터를 건드려 가끔 실패할 수 있다.
+- 후보: 테스트 기본값을 `false`로 두고 Worker를 보는 테스트만 켠다.
+
+### 빠진 테스트(10-28 T2·T5)
+
+- relay 통합 테스트(`SeatStatusRelayIntegrationTest`)가 운영 배선이 아니라 테스트용 배선을 쓴다.
+- 주문 상세의 만료 판정, 선택 만료 Worker의 DB 조회 실패, 청소가 두 순회 연속 같은 주문에서 멈추는지를 보는 테스트가 없다.
+
+### main에 없는 패키지에 있는 테스트(10-28 6.3)
+
+- 사실: `booking/order`·`booking/seat`·`like`·`member`의 `persistence` 테스트 패키지 일부가 main에 없는 패키지다
+  (예: `LikeRepositoryPagingTest`).
+- 후보: 대상 클래스가 있는 패키지로 옮긴다.
+
+### ADR이 지운 `AuditorPrincipal` 이름을 쓴다
+
+- 사실: 실제 이름은 `shared/api/AuditorPrincipalApi`인데 ADR 0011·0012·0014·0018이 옛 이름을 쓴다.
+- 후보: 각 ADR에 갱신 메모를 단다(본문은 결정 당시 기록이라 그대로 둔다).
+
 ## 정해야 할 것
 
 ### 측정 사다리 상한과 확정 규칙
@@ -247,8 +341,8 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
 
 남은 것:
 
-- **다중 인스턴스 검증.** 인스턴스 2대를 띄워 relay(다른 인스턴스 사용자가 알림을 받는지), 주문 청소의 SKIP LOCKED
-  분담, 장부 Worker의 한 번만 꺼내기를 확인한다. 지금은 실제 Redis·PostgreSQL 통합 테스트(한 프로세스)까지만 했다.
+- **다중 인스턴스 검증.** relay 전달과 주문 청소의 SKIP LOCKED 분담은 `bootstrap/scaleout/TwoInstanceE2ETest`가 본다.
+  장부 Worker가 같은 항목을 한 번만 꺼내는지만 남았다.
 - **계획 4절 시나리오 중 테스트가 없는 것.** 선택 키 삭제와 hold 생성 사이 장애, WebSocket 재접속, Worker가 꺼낸 뒤
   장애, 장부 적체, 주문 만료 수만 건 적체, 재시작 뒤 복구. 나머지(만료 직후 재선택, 다시 선택된 좌석의 만료 무발행,
   선점 좌석 선택 거절, 잠긴 주문 건너뛰기, 실패 주문 건너뛰기, TTL로 풀린 hold의 RELEASED)는 통합·단위 테스트가 있다.
@@ -261,12 +355,26 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
 - **좌석 장부 클러스터 대응.** Redis Cluster로 가기 전에 전역 장부를 회차별 장부와 회차 목록으로, hold 메타 키에 회차
   hash tag를 붙인다(D1-5).
 
-### 리뷰 문서와 로컬 브랜치 처리
+### 리뷰 항목의 Issue 이전
 
-- 리뷰 원문(로컬 `docs/codebase-review-scale-out` 브랜치)은 보안 결함 상세를 담고 있고, "운영 재개 전에 고치지 못한 보안
-  상세를 지운다"는 조건으로 올렸었다. 지금 원격에는 이 브랜치가 없다. master에 넣을지, 보안 상세를 뺀 판본으로 올릴지,
-  로컬에만 둘지 정한다.
-- 리뷰 항목과 이 문서의 항목을 GitHub Issue로 옮길지 정한다.
+리뷰 항목과 이 문서의 항목을 GitHub Issue로 옮길지 정한다. 2026-10-17 리뷰 원문 브랜치(`docs/codebase-review-scale-out`)는
+2026-11-06 브랜치 정리 때 지웠다.
+
+### 과잉 설계 감사(2026-11-09)에서 남은 결정
+
+- **`ModularityTests`의 승인 DAG.** 모듈 의존을 손으로 적은 목록과 대조하는 테스트를 남길지 정한다. 추천은 유지(의존이
+  새로 생기면 리뷰에서 보이게 하는 장치다).
+- **OAuth 성공·실패 리다이렉트 설정 합치기.** `application-prod.yml`의 두 URL을 base URL 하나로 합칠 수 있는지는 운영
+  `.env` 값을 먼저 봐야 한다.
+- **`OrderTerminated` 필드 축소.** 6개 필드를 `orderId`·`holdKey` 둘로 줄인 커밋이 로컬 브랜치
+  `refactor/order-terminated-fields`에 있다. 직렬화 형식이 바뀌므로 운영 `event_publication`의 미완료 행을 확인한 뒤
+  배포한다(위 R1). 들어가면 R3의 `VARCHAR(4000)` 초과 위험도 사라진다.
+- **seed·KOPIS README 중복.** `seed/README.md`와 KOPIS 도구 README가 같은 절차를 적는다. 추천은 그대로 두기(읽는 사람이 다르다).
+- **하지 않기로 한 단순화.** 감사가 제안했다가 철회한 것은 다시 제안하지 않는다. 15,000석 배치도 응답 클래스 합치기(응답
+  +35%), `JwtAccessTokenCodec`을 Nimbus verifier로(만료 경계·오차가 다름), `SeatStatusRelay`를 `@Scheduled`로(스케줄러
+  1스레드라 알림이 밀림), `SchedulingConfigTest` 삭제(worker 끄기를 보는 유일한 테스트), `*SlicingSchemaTest` 삭제(엔티티
+  validate를 다른 테스트가 안 봄), `check-docs.sh` 실패 분기 삭제(`set -e`가 없어 조용히 통과), `verifySeedNotInBootJar` 삭제,
+  장르 매핑 `hash32` 교체(분포 근거가 주석에 있음), `PerformanceSeatStateRow.state` 캐시(선택 판정이 씀).
 
 ## 다른 저장소
 
