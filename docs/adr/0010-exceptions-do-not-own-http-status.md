@@ -8,6 +8,10 @@
 갱신으로 모든 module에서 뒤집혔고, 현재 예외 구조는 `docs/architecture.md`의 오류 처리가 기준이다. 이 ADR은
 ADR 0002의 "예외가 완성된 HTTP 응답 계약을 스스로 갖는다"는 서술을 수정한다 — 모듈이 자기 오류를 소유한다는 원칙 자체는 유지한다.
 
+> 2026-11-16 갱신: 공통 오류 셋 중 `InternalErrorException`을 지웠다(`032b718d`). 업무 코드에서 던지는 곳이 없었고
+> `GlobalExceptionHandler`의 `Exception` fallback이 만들어 바로 500(E500)으로 옮기기만 했다. 지금은 fallback이 같은
+> 코드·문구로 직접 응답한다. 공통 오류는 `InvalidRequestException`/`NotFoundException` 둘이다. 아래의 셋은 당시 기록이다.
+
 > 2026-10-07 갱신(전체 module): 결정 5를 모든 module에서 뒤집었다. booking에 이어 member·show·like·security도
 > module마다 예외 하나(`MemberException`·`ShowException`·`LikeException`·`AuthException`)가 `<Module>ErrorCode`와
 > 선택적 `data`를 들고, 공개 문구는 오류 코드 enum의 `message`가 갖는다. 각 handler는 오류 코드 enum의 exhaustive
