@@ -21,8 +21,6 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 AGENTS_MAX=80
-# 조건부·미래 참조라 없어도 정상인 경로
-ALLOW_MISSING=""
 # 일부러 "이렇게 하지 말라"고 적은 package 이름과, DB에 박혀 바꿀 수 없는 호환성 식별자.
 ALLOW_DEAD_PKG="booking.common booking.order.persistence.jpa.repository.adapter booking.application"
 
@@ -76,7 +74,6 @@ while IFS= read -r hit; do
   p=${p#](}; p=${p%)}
   p=${p%%#*}
   [ -n "$p" ] || continue
-  case " $ALLOW_MISSING " in *" $p "*) continue ;; esac
   # backtick의 형제 저장소 경로 안내는 단독 checkout에서 확인할 수 없다. 클릭 링크에는 예외를 두지 않는다.
   if [ "$is_link" -eq 0 ]; then
     case "$p" in
