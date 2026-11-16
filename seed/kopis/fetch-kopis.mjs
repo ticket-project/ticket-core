@@ -132,8 +132,7 @@ function compactToMillis(compact) {
 }
 
 function millisToCompact(millis) {
-  const d = new Date(millis);
-  return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
+  return new Date(millis).toISOString().slice(0, 10).replaceAll('-', '');
 }
 
 /**
@@ -167,8 +166,7 @@ function dateRange(startStr, endStr) {
   let t = Date.UTC(ys, ms - 1, ds);
   const end = Date.UTC(ye, me - 1, de);
   while (t <= end) {
-    const d = new Date(t);
-    out.push(`${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`);
+    out.push(new Date(t).toISOString().slice(0, 10));
     t += 86400000;
     if (out.length > 1000) break; // 안전장치
   }
@@ -194,14 +192,14 @@ function isWeekend(dateStr) {
 function shiftDateTime(dateStr, hh, mm, deltaMin) {
   const [y, mo, d] = dateStr.split('-').map(Number);
   const dt = new Date(Date.UTC(y, mo - 1, d, hh, mm) + deltaMin * 60000);
-  return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())} ${pad(dt.getUTCHours())}:${pad(dt.getUTCMinutes())}:00`;
+  return `${dt.toISOString().slice(0, 16).replace('T', ' ')}:00`;
 }
 
 function minusOneMonth(dateStr) {
   const [y, mo, d] = dateStr.split('-').map(Number);
   const t = new Date(Date.UTC(y, mo - 1, d));
   t.setUTCMonth(t.getUTCMonth() - 1);
-  return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+  return t.toISOString().slice(0, 10);
 }
 
 function parseShowHour(dtguidance) {
