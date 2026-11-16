@@ -10,7 +10,7 @@ variable "core_count" {
 }
 
 variable "queue_api_count" {
-  description = "켰을 때 queue-api 태스크 수. SSM /ticket/prod/queue/QUEUE_TOKEN_SECRET을 넣기 전에는 0으로 둔다."
+  description = "켰을 때 queue-api 태스크 수."
   type        = number
-  default     = 0
+  default     = 1
 }
