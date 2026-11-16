@@ -23,7 +23,7 @@ public class LogoutUseCase {
 
         /** API 경계에서 받은 원문을 값 객체로 바꾼다. */
         public static Input of(final Long memberId, final String rawRefreshToken) {
-            return new Input(memberId, AuthRefreshToken.from(rawRefreshToken));
+            return new Input(memberId, new AuthRefreshToken(rawRefreshToken));
         }
     }
 

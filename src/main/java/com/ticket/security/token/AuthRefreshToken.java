@@ -12,10 +12,6 @@ public record AuthRefreshToken(String value) {
         }
     }
 
-    public static AuthRefreshToken from(final String value) {
-        return new AuthRefreshToken(value);
-    }
-
     /** 토큰 값은 비밀이라 로그에 남기지 않는다. */
     @Override
     public String toString() {

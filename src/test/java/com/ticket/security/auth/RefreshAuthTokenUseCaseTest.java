@@ -44,7 +44,7 @@ class RefreshAuthTokenUseCaseTest {
         IssuedAuthTokens response =
                 new IssuedAuthTokens("access-token-value", "new-refresh-token-value", "Bearer", 1800L, 1209600L, 3L);
 
-        AuthRefreshToken refreshToken = AuthRefreshToken.from("refresh-token");
+        AuthRefreshToken refreshToken = new AuthRefreshToken("refresh-token");
         when(refreshTokenStore.consume(refreshToken)).thenReturn(Optional.of(3L));
         when(memberAccountApi.getActiveIdentity(3L)).thenReturn(member);
         when(authTokenIssuer.issueTokens(1L, "MEMBER")).thenReturn(response);
@@ -58,7 +58,7 @@ class RefreshAuthTokenUseCaseTest {
 
     @Test
     void invalid_refresh_token_throws_auth_exception() {
-        AuthRefreshToken refreshToken = AuthRefreshToken.from("refresh-token");
+        AuthRefreshToken refreshToken = new AuthRefreshToken("refresh-token");
         when(refreshTokenStore.consume(refreshToken)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> useCase.execute(new RefreshAuthTokenUseCase.Input(refreshToken)))
@@ -68,7 +68,7 @@ class RefreshAuthTokenUseCaseTest {
 
     @Test
     void withdrawn_member_cannot_refresh_tokens() {
-        AuthRefreshToken refreshToken = AuthRefreshToken.from("refresh-token");
+        AuthRefreshToken refreshToken = new AuthRefreshToken("refresh-token");
         when(refreshTokenStore.consume(refreshToken)).thenReturn(Optional.of(3L));
         when(memberAccountApi.getActiveIdentity(3L)).thenThrow(new MemberNotFoundException());
 

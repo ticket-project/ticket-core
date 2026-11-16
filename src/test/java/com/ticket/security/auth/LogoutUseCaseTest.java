@@ -28,7 +28,7 @@ class LogoutUseCaseTest {
 
     @Test
     void owned_token_is_revoked() {
-        AuthRefreshToken refreshToken = AuthRefreshToken.from("refresh-token");
+        AuthRefreshToken refreshToken = new AuthRefreshToken("refresh-token");
         when(refreshTokenStore.revokeIfOwned(refreshToken, 1L)).thenReturn(true);
 
         useCase.execute(new LogoutUseCase.Input(1L, refreshToken));
@@ -38,7 +38,7 @@ class LogoutUseCaseTest {
 
     @Test
     void foreign_token_throws_authorization_exception() {
-        AuthRefreshToken refreshToken = AuthRefreshToken.from("refresh-token");
+        AuthRefreshToken refreshToken = new AuthRefreshToken("refresh-token");
         when(refreshTokenStore.revokeIfOwned(refreshToken, 1L)).thenReturn(false);
         when(refreshTokenStore.validateWithoutConsume(refreshToken)).thenReturn(Optional.of(2L));
 
@@ -49,7 +49,7 @@ class LogoutUseCaseTest {
 
     @Test
     void missing_owner_check_result_throws_authentication_exception() {
-        AuthRefreshToken refreshToken = AuthRefreshToken.from("refresh-token");
+        AuthRefreshToken refreshToken = new AuthRefreshToken("refresh-token");
         when(refreshTokenStore.revokeIfOwned(refreshToken, 1L)).thenReturn(false);
         when(refreshTokenStore.validateWithoutConsume(refreshToken)).thenReturn(Optional.empty());
 

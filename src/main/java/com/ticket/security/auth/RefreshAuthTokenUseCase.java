@@ -38,7 +38,7 @@ public class RefreshAuthTokenUseCase {
     public record Input(AuthRefreshToken refreshToken) {
         /** API 경계에서 받은 원문을 값 객체로 바꾼다. 컨트롤러가 도메인 타입을 알지 않아도 되고, 형식이 올바르지 않으면 이 지점에서 인증 오류로 걸린다. */
         public static Input from(final String rawRefreshToken) {
-            return new Input(AuthRefreshToken.from(rawRefreshToken));
+            return new Input(new AuthRefreshToken(rawRefreshToken));
         }
     }
 }

@@ -191,7 +191,7 @@ class CoreRedisIntegrationTest {
     void refresh_token_can_be_consumed_only_once_under_concurrency() throws Exception {
         RedisRefreshTokenStore store = new RedisRefreshTokenStore(redissonClient);
         String token = store.createRefreshToken(7L, 60L);
-        AuthRefreshToken refreshToken = AuthRefreshToken.from(token);
+        AuthRefreshToken refreshToken = new AuthRefreshToken(token);
 
         List<Optional<Long>> consumed = runConcurrently(16, ignored -> store.consume(refreshToken));
 
