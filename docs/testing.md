@@ -73,8 +73,8 @@ Testcontainers를 쓰고, 그렇지 않으면 순수 단위 테스트로 둔다.
 | `@SpringBootTest`(+ Testcontainers) | 전체 컨텍스트 기동, Redis/Redisson 실제 연동, 실제 HTTP로 스택을 관통하는 예매 E2E | 개별 클래스 단위 검증 |
 
 - 구조 테스트는 DB·Redis·Docker 없이 도는 것에 `@Tag("architecture")`(ArchUnit `@AnalyzeClasses`
-  클래스는 `@ArchTag("architecture")`)를 붙인다. `./gradlew architectureTest`가 그 태그만 실행하고 CI도
-  전체 `test` 전에 이것을 먼저 돌린다. 새 구조 테스트를 만들면 태그를 붙인다.
+  클래스는 `@ArchTag("architecture")`)를 붙인다. `./gradlew architectureTest`가 그 태그만 실행하고, `test`는
+  그 태그를 빼고 `architectureTest`를 먼저 돌린다. 새 구조 테스트를 만들면 태그를 붙인다.
 - 모듈 테스트에서 구조 assertion을 중복하지 않는다. 모듈 구조 검증은 `ModularityTests` 한 곳의 책임이다.
 - 외부 모듈의 공개 API는 `@MockitoBean`으로 대체하는 것이 기본이다. 실제 의존 모듈을 함께 띄워야 하면
   `@ApplicationModuleTest`의 `DIRECT_DEPENDENCIES`로 범위를 좁히고, `ALL_DEPENDENCIES`는 이유가 있을 때만
