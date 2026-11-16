@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ticket.member.api.AuthenticatedMember;
+import com.ticket.shared.api.CursorPage;
 import com.ticket.shared.exception.InvalidRequestException;
 import com.ticket.shared.web.ApiResponse;
 import com.ticket.shared.web.SliceResponse;
@@ -25,6 +26,7 @@ import com.ticket.show.usecase.GetSaleOpeningSoonShowsUseCase;
 import com.ticket.show.usecase.GetShowDetailUseCase;
 import com.ticket.show.usecase.GetShowsUseCase;
 import com.ticket.show.usecase.SearchShowsUseCase;
+import com.ticket.show.usecase.ShowCursor;
 import com.ticket.show.usecase.ShowSort;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -81,7 +83,7 @@ public class ShowController {
                     final String sort) {
         final GetShowsUseCase.Input input =
                 new GetShowsUseCase.Input(request.toParam(showCursorCodec), size, ShowSort.from(sort));
-        final GetShowsUseCase.Output output = getShowsUseCase.execute(input);
+        final CursorPage<GetShowsUseCase.ShowResponse, ShowCursor> output = getShowsUseCase.execute(input);
         return ApiResponse.success(SliceResponse.of(
                 output.items(), output.hasNext(), size, showCursorCodec.encode(output.nextPosition())));
     }
@@ -132,7 +134,8 @@ public class ShowController {
                     final String sort) {
         final GetSaleOpeningSoonShowsPageUseCase.Input input = new GetSaleOpeningSoonShowsPageUseCase.Input(
                 request.toParam(showCursorCodec), size, ShowSort.from(sort));
-        final GetSaleOpeningSoonShowsPageUseCase.Output output = getSaleOpeningSoonShowsPageUseCase.execute(input);
+        final CursorPage<GetSaleOpeningSoonShowsPageUseCase.ShowResponse, ShowCursor> output =
+                getSaleOpeningSoonShowsPageUseCase.execute(input);
         return ApiResponse.success(SliceResponse.of(
                 output.items(), output.hasNext(), size, showCursorCodec.encode(output.nextPosition())));
     }
@@ -162,7 +165,7 @@ public class ShowController {
                     final String sort) {
         final SearchShowsUseCase.Input input =
                 new SearchShowsUseCase.Input(request.toCriteria(showCursorCodec), size, ShowSort.from(sort));
-        final SearchShowsUseCase.Output output = searchShowsUseCase.execute(input);
+        final CursorPage<SearchShowsUseCase.ShowResponse, ShowCursor> output = searchShowsUseCase.execute(input);
         return ApiResponse.success(SliceResponse.of(
                 output.items(), output.hasNext(), size, showCursorCodec.encode(output.nextPosition())));
     }
@@ -192,7 +195,7 @@ public class ShowController {
             @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") @Positive final int size) {
         final GetMyShowLikesUseCase.Input input =
                 new GetMyShowLikesUseCase.Input(member.memberId(), decodeLikeCursor(cursor), size);
-        final GetMyShowLikesUseCase.Output output = getMyShowLikesUseCase.execute(input);
+        final CursorPage<GetMyShowLikesUseCase.ShowLikeResponse, Long> output = getMyShowLikesUseCase.execute(input);
         return ApiResponse.success(
                 SliceResponse.of(output.items(), output.hasNext(), size, encodeLikeCursor(output.nextPosition())));
     }

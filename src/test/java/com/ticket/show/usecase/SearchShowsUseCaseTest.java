@@ -65,7 +65,7 @@ class SearchShowsUseCaseTest {
                                 null,
                                 new VenueSnapshot.SeatMapLayout(0, 0, 0.0))));
 
-        SearchShowsUseCase.Output output =
+        CursorPage<SearchShowsUseCase.ShowResponse, ShowCursor> output =
                 useCase.execute(new SearchShowsUseCase.Input(request, 20, ShowSort.from("popular")));
 
         assertThat(output.items())

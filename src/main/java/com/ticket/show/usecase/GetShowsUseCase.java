@@ -39,11 +39,6 @@ public class GetShowsUseCase {
         }
     }
 
-    public record Output(
-            List<ShowResponse> items,
-            boolean hasNext,
-            @Nullable ShowCursor nextPosition) {}
-
     /**
      * 컴포넌트 이름은 {@code display} 어휘를 쓰지만(ADR 0007), 공개 API JSON 이름
      * {@code saleType}/{@code saleStartDate}/{@code saleEndDate}는 그대로 고정한다.
@@ -64,7 +59,7 @@ public class GetShowsUseCase {
             @Nullable String region,
             @Nullable String venue) {}
 
-    public Output execute(final Input input) {
+    public CursorPage<ShowResponse, ShowCursor> execute(final Input input) {
         final CursorPage<Show, ShowCursor> page = showQuerydslRepository.findAllBySearch(
                 input.param(),
                 ShowListParam.venueIdsIn(venueLookupApi, input.param().region()),
@@ -74,8 +69,7 @@ public class GetShowsUseCase {
                 page.items().stream().map(Show::getId).toList());
         final Map<Long, VenueSnapshot> venuesById = venueLookupApi.getSummaries(
                 Set.copyOf(page.items().stream().map(Show::getVenueId).toList()));
-        final CursorPage<ShowResponse, ShowCursor> view = page.map(show -> toResponse(show, genreNames, venuesById));
-        return new Output(view.items(), view.hasNext(), view.nextPosition());
+        return page.map(show -> toResponse(show, genreNames, venuesById));
     }
 
     private ShowResponse toResponse(

@@ -47,11 +47,6 @@ public class GetMyShowLikesUseCase {
         }
     }
 
-    public record Output(
-            List<ShowLikeResponse> items,
-            boolean hasNext,
-            @Nullable Long nextPosition) {}
-
     public record ShowLikeResponse(
             Long showId,
             @Nullable String title,
@@ -61,13 +56,13 @@ public class GetMyShowLikesUseCase {
             @Nullable String venue,
             LocalDateTime likedAt) {}
 
-    public Output execute(final Input input) {
+    public CursorPage<ShowLikeResponse, Long> execute(final Input input) {
 
         final CursorPage<LikeSnapshot, Long> page =
                 likeQueryApi.findLiked("show", input.memberId(), input.cursorLikeId(), input.size());
 
         if (page.items().isEmpty()) {
-            return new Output(List.of(), page.hasNext(), page.nextPosition());
+            return new CursorPage<>(List.of(), page.hasNext(), page.nextPosition());
         }
 
         final Set<Long> showIds =
@@ -81,7 +76,7 @@ public class GetMyShowLikesUseCase {
                 .filter(Objects::nonNull)
                 .toList();
 
-        return new Output(items, page.hasNext(), page.nextPosition());
+        return new CursorPage<>(items, page.hasNext(), page.nextPosition());
     }
 
     /** 찜 목록의 이미지는 원본 경로 그대로다 — 목록 카드용 변환({@code ShowCardImagePathConverter})을 쓰지 않는 기존 계약이다. */

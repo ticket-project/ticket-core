@@ -69,7 +69,8 @@ class GetMyShowLikesUseCaseTest {
                                 null,
                                 new VenueSnapshot.SeatMapLayout(0, 0, 0.0))));
 
-        GetMyShowLikesUseCase.Output output = useCase.execute(new GetMyShowLikesUseCase.Input(1L, 10L, 20));
+        CursorPage<GetMyShowLikesUseCase.ShowLikeResponse, Long> output =
+                useCase.execute(new GetMyShowLikesUseCase.Input(1L, 10L, 20));
 
         assertThat(output.items())
                 .containsExactly(new GetMyShowLikesUseCase.ShowLikeResponse(
@@ -85,7 +86,8 @@ class GetMyShowLikesUseCaseTest {
         when(likeQueryApi.findLiked("show", 1L, null, 20)).thenReturn(new CursorPage<>(List.of(entry), false, null));
         when(showRepository.findSummaries(Set.of(2L))).thenReturn(Map.of());
 
-        GetMyShowLikesUseCase.Output output = useCase.execute(new GetMyShowLikesUseCase.Input(1L, null, 20));
+        CursorPage<GetMyShowLikesUseCase.ShowLikeResponse, Long> output =
+                useCase.execute(new GetMyShowLikesUseCase.Input(1L, null, 20));
 
         assertThat(output.items()).isEmpty();
         assertThat(output.hasNext()).isFalse();
@@ -101,7 +103,8 @@ class GetMyShowLikesUseCaseTest {
         when(likeQueryApi.findLiked("show", 1L, null, 20)).thenReturn(new CursorPage<>(List.of(deletedOnly), true, 9L));
         when(showRepository.findSummaries(Set.of(2L))).thenReturn(Map.of());
 
-        GetMyShowLikesUseCase.Output emptyPage = useCase.execute(new GetMyShowLikesUseCase.Input(1L, null, 20));
+        CursorPage<GetMyShowLikesUseCase.ShowLikeResponse, Long> emptyPage =
+                useCase.execute(new GetMyShowLikesUseCase.Input(1L, null, 20));
 
         assertThat(emptyPage.items()).isEmpty();
         assertThat(emptyPage.hasNext()).isTrue();
@@ -125,7 +128,8 @@ class GetMyShowLikesUseCaseTest {
     void 커서_위치가_없으면_첫_페이지를_조회한다() {
         when(likeQueryApi.findLiked("show", 1L, null, 20)).thenReturn(CursorPage.empty());
 
-        GetMyShowLikesUseCase.Output output = useCase.execute(new GetMyShowLikesUseCase.Input(1L, null, 20));
+        CursorPage<GetMyShowLikesUseCase.ShowLikeResponse, Long> output =
+                useCase.execute(new GetMyShowLikesUseCase.Input(1L, null, 20));
 
         assertThat(output.items()).isEmpty();
         assertThat(output.hasNext()).isFalse();

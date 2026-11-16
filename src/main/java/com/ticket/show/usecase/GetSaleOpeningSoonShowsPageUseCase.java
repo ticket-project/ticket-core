@@ -4,7 +4,6 @@ import static com.ticket.shared.api.InputChecks.requireProvided;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -39,11 +38,6 @@ public class GetSaleOpeningSoonShowsPageUseCase {
         }
     }
 
-    public record Output(
-            List<ShowResponse> items,
-            boolean hasNext,
-            @Nullable ShowCursor nextPosition) {}
-
     /**
      * 컴포넌트 이름은 {@code display} 어휘를 쓰지만(ADR 0007), 공개 API JSON 이름 {@code saleStartDate}/{@code saleEndDate}는 그대로 고정한다.
      */
@@ -60,7 +54,7 @@ public class GetSaleOpeningSoonShowsPageUseCase {
             @JsonProperty("saleEndDate") @Nullable LocalDateTime displaySaleEndsAt,
             long viewCount) {}
 
-    public Output execute(final Input input) {
+    public CursorPage<ShowResponse, ShowCursor> execute(final Input input) {
         final CursorPage<Show, ShowCursor> page = showQuerydslRepository.findSaleOpeningSoonPage(
                 input.param(),
                 ShowListParam.venueIdsIn(venueLookupApi, input.param().region()),
@@ -68,8 +62,7 @@ public class GetSaleOpeningSoonShowsPageUseCase {
                 input.sort());
         final Map<Long, VenueSnapshot> venuesById = venueLookupApi.getSummaries(
                 Set.copyOf(page.items().stream().map(Show::getVenueId).toList()));
-        final CursorPage<ShowResponse, ShowCursor> view = page.map(show -> toResponse(show, venuesById));
-        return new Output(view.items(), view.hasNext(), view.nextPosition());
+        return page.map(show -> toResponse(show, venuesById));
     }
 
     private ShowResponse toResponse(final Show show, final Map<Long, VenueSnapshot> venuesById) {

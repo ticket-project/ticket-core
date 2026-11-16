@@ -3,7 +3,6 @@ package com.ticket.show.usecase;
 import static com.ticket.shared.api.InputChecks.requireProvided;
 
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -34,11 +33,6 @@ public class SearchShowsUseCase {
         }
     }
 
-    public record Output(
-            List<ShowResponse> items,
-            boolean hasNext,
-            @Nullable ShowCursor nextPosition) {}
-
     public record ShowResponse(
             Long id,
             @Nullable String title,
@@ -49,7 +43,7 @@ public class SearchShowsUseCase {
             @Nullable String region,
             long viewCount) {}
 
-    public Output execute(final Input input) {
+    public CursorPage<ShowResponse, ShowCursor> execute(final Input input) {
         final CursorPage<Show, ShowCursor> page = showQuerydslRepository.searchShows(
                 input.criteria(),
                 ShowListParam.venueIdsIn(venueLookupApi, input.criteria().region()),
@@ -57,8 +51,7 @@ public class SearchShowsUseCase {
                 input.sort());
         final Map<Long, VenueSnapshot> venuesById = venueLookupApi.getSummaries(
                 Set.copyOf(page.items().stream().map(Show::getVenueId).toList()));
-        final CursorPage<ShowResponse, ShowCursor> view = page.map(show -> toResponse(show, venuesById));
-        return new Output(view.items(), view.hasNext(), view.nextPosition());
+        return page.map(show -> toResponse(show, venuesById));
     }
 
     private ShowResponse toResponse(final Show show, final Map<Long, VenueSnapshot> venuesById) {
