@@ -41,7 +41,7 @@ class AddLikeUseCaseTest {
                 .thenReturn(false);
         when(likeRepository.countByLikeTypeAndTargetId(LikeType.SHOW, 2L)).thenReturn(5L);
 
-        AddLikeUseCase.Output output = useCase.execute(new AddLikeUseCase.Input(1L, LikeType.SHOW, 2L));
+        LikeStatus output = useCase.execute(new LikeInput(1L, LikeType.SHOW, 2L));
 
         assertThat(output.targetId()).isEqualTo(2L);
         assertThat(output.liked()).isTrue();
@@ -55,7 +55,7 @@ class AddLikeUseCaseTest {
                 .thenReturn(true);
         when(likeRepository.countByLikeTypeAndTargetId(LikeType.SHOW, 2L)).thenReturn(5L);
 
-        AddLikeUseCase.Output output = useCase.execute(new AddLikeUseCase.Input(1L, LikeType.SHOW, 2L));
+        LikeStatus output = useCase.execute(new LikeInput(1L, LikeType.SHOW, 2L));
 
         assertThat(output.liked()).isTrue();
         assertThat(output.likeCount()).isEqualTo(5L);
@@ -73,7 +73,7 @@ class AddLikeUseCaseTest {
         when(likeRepository.like(1L, LikeType.SHOW, 2L))
                 .thenThrow(new DataIntegrityViolationException("UK_LIKES_MEMBER_TARGET"));
 
-        assertThatThrownBy(() -> useCase.execute(new AddLikeUseCase.Input(1L, LikeType.SHOW, 2L)))
+        assertThatThrownBy(() -> useCase.execute(new LikeInput(1L, LikeType.SHOW, 2L)))
                 .isInstanceOf(LikeException.class)
                 .hasFieldOrPropertyWithValue("errorCode", LikeErrorCode.E7001)
                 .hasFieldOrPropertyWithValue("data", "이미 찜한 대상입니다. memberId=1, likeType=SHOW, targetId=2");
@@ -85,7 +85,7 @@ class AddLikeUseCaseTest {
                 .thenReturn(false);
         when(likeRepository.countByLikeTypeAndTargetId(LikeType.SHOW, 999L)).thenReturn(1L);
 
-        AddLikeUseCase.Output output = useCase.execute(new AddLikeUseCase.Input(1L, LikeType.SHOW, 999L));
+        LikeStatus output = useCase.execute(new LikeInput(1L, LikeType.SHOW, 999L));
 
         assertThat(output.liked()).isTrue();
         verify(likeRepository).like(1L, LikeType.SHOW, 999L);
@@ -94,13 +94,13 @@ class AddLikeUseCaseTest {
     @ParameterizedTest
     @MethodSource("invalidComponents")
     void memberId나_targetId가_유효하지_않으면_Input_생성에서_예외를_던진다(final Long memberId, final Long targetId) {
-        assertThatThrownBy(() -> new AddLikeUseCase.Input(memberId, LikeType.SHOW, targetId))
+        assertThatThrownBy(() -> new LikeInput(memberId, LikeType.SHOW, targetId))
                 .isInstanceOf(InvalidRequestException.class);
     }
 
     @Test
     void likeType이_없으면_예외를_던진다() {
-        assertThatThrownBy(() -> new AddLikeUseCase.Input(1L, null, 2L)).isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> new LikeInput(1L, null, 2L)).isInstanceOf(InvalidRequestException.class);
     }
 
     /** Input을 아예 넘기지 않은 것은 사용자 입력 오류가 아니라 호출부의 프로그래머 오류다. */

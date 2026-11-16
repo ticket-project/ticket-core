@@ -20,6 +20,8 @@ import com.ticket.like.domain.LikeType;
 import com.ticket.like.exception.handler.LikeExceptionHandler;
 import com.ticket.like.usecase.AddLikeUseCase;
 import com.ticket.like.usecase.GetLikeStatusUseCase;
+import com.ticket.like.usecase.LikeInput;
+import com.ticket.like.usecase.LikeStatus;
 import com.ticket.like.usecase.RemoveLikeUseCase;
 import com.ticket.member.api.AuthenticatedMember;
 import com.ticket.security.exception.handler.SecurityExceptionHandler;
@@ -53,8 +55,7 @@ class LikeControllerContractTest {
 
     @Test
     void 찜_추가는_응답_계약을_지킨다() throws Exception {
-        when(addLikeUseCase.execute(new AddLikeUseCase.Input(100L, LikeType.SHOW, 7L)))
-                .thenReturn(new AddLikeUseCase.Output(7L, true, 3L));
+        when(addLikeUseCase.execute(new LikeInput(100L, LikeType.SHOW, 7L))).thenReturn(new LikeStatus(7L, true, 3L));
 
         mockMvc.perform(post("/api/v1/likes/shows/7"))
                 .andExpect(status().isOk())

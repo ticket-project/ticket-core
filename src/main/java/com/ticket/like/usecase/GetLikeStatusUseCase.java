@@ -3,10 +3,7 @@ package com.ticket.like.usecase;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ticket.like.domain.LikeRepository;
-import com.ticket.like.domain.LikeType;
-import com.ticket.shared.api.InputChecks;
 
 import lombok.RequiredArgsConstructor;
 
@@ -17,22 +14,11 @@ import lombok.RequiredArgsConstructor;
 public class GetLikeStatusUseCase {
     private final LikeRepository likeRepository;
 
-    public record Input(Long memberId, LikeType likeType, Long targetId) {
-        public Input {
-            InputChecks.requirePositiveId(memberId, "memberId");
-            InputChecks.requireProvided(likeType, "likeType");
-            InputChecks.requirePositiveId(targetId, "targetId");
-        }
-    }
-
-    /** 공개 API JSON 이름 {@code showId}는 대상이 공연뿐이던 시절의 계약이라 그대로 고정한다. */
-    public record Output(@JsonProperty("showId") Long targetId, boolean liked, long likeCount) {}
-
-    public Output execute(final Input input) {
+    public LikeStatus execute(final LikeInput input) {
 
         final boolean liked = likeRepository.existsByMemberIdAndLikeTypeAndTargetId(
                 input.memberId(), input.likeType(), input.targetId());
         final long likeCount = likeRepository.countByLikeTypeAndTargetId(input.likeType(), input.targetId());
-        return new Output(input.targetId(), liked, likeCount);
+        return new LikeStatus(input.targetId(), liked, likeCount);
     }
 }
