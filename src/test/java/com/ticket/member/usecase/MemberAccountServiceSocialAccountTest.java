@@ -27,7 +27,7 @@ import com.ticket.member.exception.MemberException;
 
 @SuppressWarnings("NonAsciiCharacters")
 @ExtendWith(MockitoExtension.class)
-class SocialAccountProvisioningServiceTest {
+class MemberAccountServiceSocialAccountTest {
     @Mock
     private MemberRepository memberRepository;
 
@@ -35,7 +35,7 @@ class SocialAccountProvisioningServiceTest {
     private SocialIdentity userInfo;
 
     @InjectMocks
-    private SocialAccountProvisioningService socialAccountProvisioningService;
+    private MemberAccountService memberAccountService;
 
     @Test
     void 활성_소셜계정이_있으면_기존_회원만_반환한다() {
@@ -46,7 +46,7 @@ class SocialAccountProvisioningServiceTest {
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
                 .thenReturn(Optional.of(member));
         // when
-        Member result = socialAccountProvisioningService.getOrCreateMember(userInfo);
+        Member result = memberAccountService.getOrCreateMember(userInfo);
         // then
         assertThat(result).isSameAs(member);
         verify(memberRepository, never()).findActiveByEmail(any());
@@ -62,7 +62,7 @@ class SocialAccountProvisioningServiceTest {
         when(memberRepository.findActiveByEmail("user@example.com")).thenReturn(Optional.of(existingMember));
         when(memberRepository.save(any(Member.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Member result = socialAccountProvisioningService.getOrCreateMember(userInfo);
+        Member result = memberAccountService.getOrCreateMember(userInfo);
         // when
         ArgumentCaptor<Member> memberCaptor = ArgumentCaptor.forClass(Member.class);
         // then
@@ -86,7 +86,7 @@ class SocialAccountProvisioningServiceTest {
                 .thenReturn(Optional.empty());
         when(memberRepository.findActiveByEmail("user@example.com")).thenReturn(Optional.of(existingMember));
         // when
-        Member result = socialAccountProvisioningService.getOrCreateMember(userInfo);
+        Member result = memberAccountService.getOrCreateMember(userInfo);
         // then
         assertThat(result).isSameAs(existingMember);
         assertThat(existingMember.activeSocialAccounts()).hasSize(1);
@@ -104,7 +104,7 @@ class SocialAccountProvisioningServiceTest {
         when(memberRepository.findActiveByEmail("user@example.com")).thenReturn(Optional.of(existingMember));
         // when
         // then
-        assertThatThrownBy(() -> socialAccountProvisioningService.getOrCreateMember(userInfo))
+        assertThatThrownBy(() -> memberAccountService.getOrCreateMember(userInfo))
                 .isInstanceOf(MemberException.class)
                 .hasFieldOrPropertyWithValue("errorCode", MemberErrorCode.E2000);
     }
@@ -122,7 +122,7 @@ class SocialAccountProvisioningServiceTest {
         when(memberRepository.findActiveByEmail("user@example.com")).thenReturn(Optional.of(existingMember));
         when(memberRepository.save(any(Member.class))).thenAnswer(invocation -> invocation.getArgument(0));
         // when
-        Member result = socialAccountProvisioningService.getOrCreateMember(userInfo);
+        Member result = memberAccountService.getOrCreateMember(userInfo);
         // then 중복 예외가 아니라 새 연결이 추가된다
         assertThat(result).isSameAs(existingMember);
         assertThat(existingMember.activeSocialAccounts()).hasSize(1);
@@ -138,7 +138,7 @@ class SocialAccountProvisioningServiceTest {
         when(memberRepository.findActiveByEmail("user@example.com")).thenReturn(Optional.empty());
         when(memberRepository.save(any(Member.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Member result = socialAccountProvisioningService.getOrCreateMember(userInfo);
+        Member result = memberAccountService.getOrCreateMember(userInfo);
         // when
         ArgumentCaptor<Member> memberCaptor = ArgumentCaptor.forClass(Member.class);
         // then
@@ -161,7 +161,7 @@ class SocialAccountProvisioningServiceTest {
         when(memberRepository.findActiveByEmail("kakao_social-1@social.ticket")).thenReturn(Optional.empty());
         when(memberRepository.save(any(Member.class))).thenAnswer(invocation -> invocation.getArgument(0));
         // when
-        Member result = socialAccountProvisioningService.getOrCreateMember(userInfo);
+        Member result = memberAccountService.getOrCreateMember(userInfo);
         // then
         assertThat(result.getEmail()).isEqualTo(Email.create("kakao_social-1@social.ticket"));
         assertThat(result.getName()).isEqualTo("kakao_social-1");
@@ -176,7 +176,7 @@ class SocialAccountProvisioningServiceTest {
         when(memberRepository.findActiveByEmail("kakao_social-1@social.ticket")).thenReturn(Optional.empty());
         when(memberRepository.save(any(Member.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        final Member result = socialAccountProvisioningService.getOrCreateMember(unverified);
+        final Member result = memberAccountService.getOrCreateMember(unverified);
 
         assertThat(result.getEmail()).isEqualTo(Email.create("kakao_social-1@social.ticket"));
         verify(memberRepository, never()).findActiveByEmail("victim@example.com");

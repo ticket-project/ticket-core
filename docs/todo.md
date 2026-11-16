@@ -25,7 +25,7 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   쿠키와 Redis 토큰이 남는다. 후보: 리프레시 쿠키만으로 로그아웃 허용, 쿠키는 항상 삭제, 멱등 200.
 - **로그인 CSRF.** 일회용 로그인 코드가 로그인을 시작한 브라우저에 묶이지 않는다. 후보: authorize 시점의 nonce 쿠키나
   PKCE 방식 challenge를 교환 때 검증.
-- **소셜 계정 자동 연결.** `SocialAccountProvisioningService`가 같은 이메일의 다른 제공자 계정을 확인 없이 연결한다.
+- **소셜 계정 자동 연결.** `MemberAccountService.getOrCreateMember`가 같은 이메일의 다른 제공자 계정을 확인 없이 연결한다.
   `loadUser` 예외가 `OAuth2AuthenticationException`으로 감싸지지 않아 실패 핸들러를 건너뛰는 문제도 있다.
 - **운영 노출.** `/actuator/prometheus`와 Swagger가 permitAll이고 management 포트가 앱 포트와 같다. nginx 차단 여부는
   확인하지 못했다.

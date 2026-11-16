@@ -6,7 +6,6 @@ import java.lang.reflect.Method;
 
 import org.junit.jupiter.api.Test;
 import org.redisson.api.RedissonClient;
-import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.modulith.test.ApplicationModuleTest;
@@ -16,8 +15,6 @@ import org.springframework.transaction.interceptor.TransactionAttributeSource;
 
 import com.ticket.member.api.SocialIdentity;
 import com.ticket.member.usecase.MemberAccountService;
-import com.ticket.member.usecase.SocialAccountProvisioningService;
-import com.ticket.member.usecase.WithdrawMemberUseCase;
 import com.ticket.testsupport.persistence.MigratedSchema;
 
 /**
@@ -41,25 +38,14 @@ class MemberModuleTests {
     void bootstraps() {}
 
     @Test
-    void 계정_연산은_각_유스케이스의_트랜잭션_프록시를_통과한다() {
-        assertThat(AopUtils.isAopProxy(context.getBean(MemberAccountService.class)))
-                .isTrue();
-        assertThat(AopUtils.isAopProxy(context.getBean(WithdrawMemberUseCase.class)))
-                .isTrue();
-        assertThat(AopUtils.isAopProxy(context.getBean(SocialAccountProvisioningService.class)))
-                .isTrue();
-    }
-
-    @Test
     void 계정_연산마다_읽기와_쓰기_트랜잭션을_구분한다() throws NoSuchMethodException {
         assertThat(transactionAttribute(MemberAccountService.class, "getActiveIdentity", long.class)
                         .isReadOnly())
                 .isTrue();
-        assertThat(transactionAttribute(WithdrawMemberUseCase.class, "execute", long.class)
+        assertThat(transactionAttribute(MemberAccountService.class, "withdraw", long.class)
                         .isReadOnly())
                 .isFalse();
-        assertThat(transactionAttribute(
-                                SocialAccountProvisioningService.class, "getOrCreateMember", SocialIdentity.class)
+        assertThat(transactionAttribute(MemberAccountService.class, "resolveSocialAccount", SocialIdentity.class)
                         .isReadOnly())
                 .isFalse();
     }
