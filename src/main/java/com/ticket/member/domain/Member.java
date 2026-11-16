@@ -8,7 +8,6 @@ import java.util.UUID;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
-import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -36,8 +35,7 @@ public class Member extends AuditedEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Embedded
-    private Email email;
+    private String email;
 
     /** 이메일 가입 시절에 저장된 비밀번호 해시다. 가입·로그인이 소셜 전용이 된 뒤로 읽거나 쓰지 않고, 탈퇴 때 남은 해시를 지우려고만 매핑한다. 새 회원은 항상 null이다. */
     @Getter(AccessLevel.NONE)
@@ -68,13 +66,13 @@ public class Member extends AuditedEntity {
             cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     private List<MemberSocialAccount> socialAccounts = new ArrayList<>();
 
-    private Member(final Email email, final String name, final Role role) {
+    private Member(final String email, final String name, final Role role) {
         this.email = email;
         this.name = name;
         this.role = role;
     }
 
-    public static Member createSocialMember(final Email email, final String name, final Role role) {
+    public static Member createSocialMember(final String email, final String name, final Role role) {
         return new Member(email, name, role);
     }
 
@@ -102,7 +100,7 @@ public class Member extends AuditedEntity {
         // 소셜 계정은 aggregate child이므로 회원 탈퇴와 같은 명령에서 함께 상태를 바꾼다.
         activeSocialAccounts().forEach(socialAccount -> socialAccount.withdraw(deletedAt));
         this.deletedAt = deletedAt;
-        this.email = Email.create(buildWithdrawnEmail());
+        this.email = buildWithdrawnEmail();
         this.legacyPasswordHash = null;
     }
 

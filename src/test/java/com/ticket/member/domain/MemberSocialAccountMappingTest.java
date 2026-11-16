@@ -42,7 +42,7 @@ class MemberSocialAccountMappingTest {
 
     @Test
     void 활성_소셜계정만_노출하고_탈퇴한_계정은_감춘다() {
-        Member member = Member.createSocialMember(Email.create("user@example.com"), "사용자", Role.MEMBER);
+        Member member = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
         member.addSocialAccount(SocialProvider.KAKAO, "kakao-1");
         MemberSocialAccount google = member.addSocialAccount(SocialProvider.GOOGLE, "google-1");
 
@@ -56,7 +56,7 @@ class MemberSocialAccountMappingTest {
 
     @Test
     void 활성_소셜계정_목록을_바꿔도_aggregate에_반영되지_않는다() {
-        Member member = Member.createSocialMember(Email.create("user@example.com"), "사용자", Role.MEMBER);
+        Member member = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
         member.addSocialAccount(SocialProvider.KAKAO, "kakao-1");
 
         List<MemberSocialAccount> accounts = member.activeSocialAccounts();

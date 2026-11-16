@@ -16,7 +16,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.ticket.member.api.MemberSnapshot;
-import com.ticket.member.domain.Email;
 import com.ticket.member.domain.Member;
 import com.ticket.member.domain.MemberRepository;
 import com.ticket.member.domain.Role;
@@ -33,7 +32,7 @@ class MemberLookupServiceTest {
 
     @Test
     void 활성_회원의_이름과_이메일을_반환한다() {
-        Member member = Member.createSocialMember(Email.create("user@example.com"), "홍길동", Role.MEMBER);
+        Member member = Member.createSocialMember("user@example.com", "홍길동", Role.MEMBER);
         ReflectionTestUtils.setField(member, "id", 1L);
         when(memberRepository.findActiveById(1L)).thenReturn(Optional.of(member));
 

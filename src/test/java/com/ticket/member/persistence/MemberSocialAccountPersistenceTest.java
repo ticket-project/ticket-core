@@ -12,7 +12,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ticket.member.api.SocialProvider;
-import com.ticket.member.domain.Email;
 import com.ticket.member.domain.Member;
 import com.ticket.member.domain.MemberRepository;
 import com.ticket.member.domain.Role;
@@ -36,7 +35,7 @@ class MemberSocialAccountPersistenceTest extends JpaSliceTestSupport {
 
     @Test
     void 회원을_저장하면_소셜계정이_cascade로_함께_저장된다() {
-        Member member = Member.createSocialMember(Email.create("user@example.com"), "사용자", Role.MEMBER);
+        Member member = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
         member.addSocialAccount(SocialProvider.KAKAO, "kakao-1");
 
         memberRepository.save(member);
@@ -47,7 +46,7 @@ class MemberSocialAccountPersistenceTest extends JpaSliceTestSupport {
 
     @Test
     void 탈퇴해도_소셜계정_row는_남고_deletedAt만_채워진다() {
-        Member member = Member.createSocialMember(Email.create("user@example.com"), "사용자", Role.MEMBER);
+        Member member = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
         member.addSocialAccount(SocialProvider.KAKAO, "kakao-1");
         member.addSocialAccount(SocialProvider.GOOGLE, "google-1");
         Long memberId = memberRepository.save(member).getId();
@@ -65,7 +64,7 @@ class MemberSocialAccountPersistenceTest extends JpaSliceTestSupport {
 
     @Test
     void 탈퇴한_회원의_소셜계정으로는_다시_로그인되지_않는다() {
-        Member member = Member.createSocialMember(Email.create("user@example.com"), "사용자", Role.MEMBER);
+        Member member = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
         member.addSocialAccount(SocialProvider.KAKAO, "kakao-1");
         Long memberId = memberRepository.save(member).getId();
         flushAndClear();
@@ -85,7 +84,7 @@ class MemberSocialAccountPersistenceTest extends JpaSliceTestSupport {
 
     @Test
     void 연결_해제된_소셜계정은_활성_계정에서_빠진다() {
-        Member member = Member.createSocialMember(Email.create("user@example.com"), "사용자", Role.MEMBER);
+        Member member = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
         member.addSocialAccount(SocialProvider.KAKAO, "kakao-1");
         member.addSocialAccount(SocialProvider.GOOGLE, "google-1");
         Long memberId = memberRepository.save(member).getId();
@@ -107,7 +106,7 @@ class MemberSocialAccountPersistenceTest extends JpaSliceTestSupport {
 
     @Test
     void 소셜아이디로_회원을_찾을_때_다른_제공자는_걸리지_않는다() {
-        Member member = Member.createSocialMember(Email.create("user@example.com"), "사용자", Role.MEMBER);
+        Member member = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
         member.addSocialAccount(SocialProvider.KAKAO, "same-id");
         memberRepository.save(member);
         flushAndClear();

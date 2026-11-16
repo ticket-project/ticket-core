@@ -18,7 +18,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.ticket.member.api.SocialIdentity;
 import com.ticket.member.api.SocialProvider;
-import com.ticket.member.domain.Email;
 import com.ticket.member.domain.Member;
 import com.ticket.member.domain.MemberRepository;
 import com.ticket.member.domain.Role;
@@ -40,7 +39,7 @@ class MemberAccountServiceSocialAccountTest {
     @Test
     void 활성_소셜계정이_있으면_기존_회원만_반환한다() {
         // given
-        Member member = Member.createSocialMember(Email.create("user@example.com"), "사용자", Role.MEMBER);
+        Member member = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
         member.addSocialAccount(SocialProvider.KAKAO, "social-1");
         socialProviderAndId("social-1");
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
@@ -55,7 +54,7 @@ class MemberAccountServiceSocialAccountTest {
     @Test
     void 같은_이메일의_기존회원에_같은_제공자_연결이_없으면_소셜계정을_추가한다() {
         // given
-        Member existingMember = Member.createSocialMember(Email.create("user@example.com"), "사용자", Role.MEMBER);
+        Member existingMember = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
         socialUserWithEmail("social-1", " user@example.com ");
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
                 .thenReturn(Optional.empty());
@@ -79,7 +78,7 @@ class MemberAccountServiceSocialAccountTest {
     @Test
     void 같은_이메일의_기존회원에_같은_소셜계정이_이미_연결돼있으면_기존회원을_반환한다() {
         // given
-        Member existingMember = Member.createSocialMember(Email.create("user@example.com"), "사용자", Role.MEMBER);
+        Member existingMember = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
         existingMember.addSocialAccount(SocialProvider.KAKAO, "social-1");
         socialUserWithEmail("social-1", "user@example.com");
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
@@ -96,7 +95,7 @@ class MemberAccountServiceSocialAccountTest {
     @Test
     void 같은_이메일이지만_다른_소셜아이디가_연결돼있으면_중복이메일_예외를_던진다() {
         // given
-        Member existingMember = Member.createSocialMember(Email.create("user@example.com"), "사용자", Role.MEMBER);
+        Member existingMember = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
         existingMember.addSocialAccount(SocialProvider.KAKAO, "other-social");
         socialUserWithEmail("social-1", "user@example.com");
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
@@ -112,7 +111,7 @@ class MemberAccountServiceSocialAccountTest {
     @Test
     void 탈퇴한_소셜계정만_남아있으면_같은_제공자로_다시_연결한다() {
         // given 연결 해제(soft delete)된 계정은 활성 연결로 치지 않는다
-        Member existingMember = Member.createSocialMember(Email.create("user@example.com"), "사용자", Role.MEMBER);
+        Member existingMember = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
         existingMember
                 .addSocialAccount(SocialProvider.KAKAO, "old-social")
                 .withdraw(java.time.LocalDateTime.of(2026, 3, 15, 10, 0));
@@ -144,7 +143,7 @@ class MemberAccountServiceSocialAccountTest {
         // then
         verify(memberRepository).save(memberCaptor.capture());
         assertThat(result).isSameAs(memberCaptor.getValue());
-        assertThat(memberCaptor.getValue().getEmail()).isEqualTo(Email.create("user@example.com"));
+        assertThat(memberCaptor.getValue().getEmail()).isEqualTo("user@example.com");
         assertThat(memberCaptor.getValue().getName()).isEqualTo("사용자");
         // 소셜 계정은 별도 저장이 아니라 회원 저장에 cascade로 함께 실린다
         assertThat(memberCaptor.getValue().activeSocialAccounts()).hasSize(1);
@@ -163,7 +162,7 @@ class MemberAccountServiceSocialAccountTest {
         // when
         Member result = memberAccountService.getOrCreateMember(userInfo);
         // then
-        assertThat(result.getEmail()).isEqualTo(Email.create("kakao_social-1@social.ticket"));
+        assertThat(result.getEmail()).isEqualTo("kakao_social-1@social.ticket");
         assertThat(result.getName()).isEqualTo("kakao_social-1");
     }
 
@@ -178,7 +177,7 @@ class MemberAccountServiceSocialAccountTest {
 
         final Member result = memberAccountService.getOrCreateMember(unverified);
 
-        assertThat(result.getEmail()).isEqualTo(Email.create("kakao_social-1@social.ticket"));
+        assertThat(result.getEmail()).isEqualTo("kakao_social-1@social.ticket");
         verify(memberRepository, never()).findActiveByEmail("victim@example.com");
     }
 

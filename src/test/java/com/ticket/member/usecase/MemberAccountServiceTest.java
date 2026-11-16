@@ -21,7 +21,6 @@ import com.ticket.member.api.AuthenticatedMember;
 import com.ticket.member.api.SocialAccountSnapshot;
 import com.ticket.member.api.SocialIdentity;
 import com.ticket.member.api.SocialProvider;
-import com.ticket.member.domain.Email;
 import com.ticket.member.domain.Member;
 import com.ticket.member.domain.MemberRepository;
 import com.ticket.member.domain.Role;
@@ -39,7 +38,7 @@ class MemberAccountServiceTest {
     void 소셜_연결은_회원_엔티티를_공개하지_않고_상태만_돌려준다() {
         final SocialIdentity identity =
                 new SocialIdentity(SocialProvider.KAKAO, "kakao-1", "user@example.com", true, "홍길동");
-        final Member member = Member.createSocialMember(Email.create("user@example.com"), "홍길동", Role.MEMBER);
+        final Member member = Member.createSocialMember("user@example.com", "홍길동", Role.MEMBER);
         ReflectionTestUtils.setField(member, "id", 7L);
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "kakao-1"))
                 .thenReturn(Optional.of(member));
@@ -58,7 +57,7 @@ class MemberAccountServiceTest {
 
     @Test
     void 활성_확인은_회원의_번호와_역할을_돌려준다() {
-        final Member member = Member.createSocialMember(Email.create("user@example.com"), "홍길동", Role.MEMBER);
+        final Member member = Member.createSocialMember("user@example.com", "홍길동", Role.MEMBER);
         ReflectionTestUtils.setField(member, "id", 42L);
         when(memberRepository.findActiveById(42L)).thenReturn(Optional.of(member));
 
@@ -67,7 +66,7 @@ class MemberAccountServiceTest {
 
     @Test
     void 탈퇴는_식별자가_바뀌기_전의_소셜_연결을_돌려주고_회원을_탈퇴_처리한다() {
-        final Member member = Member.createSocialMember(Email.create("user@example.com"), "홍길동", Role.MEMBER);
+        final Member member = Member.createSocialMember("user@example.com", "홍길동", Role.MEMBER);
         ReflectionTestUtils.setField(member, "id", 5L);
         member.addSocialAccount(SocialProvider.KAKAO, "kakao-1");
         when(memberRepository.findActiveById(5L)).thenReturn(Optional.of(member));

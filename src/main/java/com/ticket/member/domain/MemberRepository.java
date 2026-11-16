@@ -23,10 +23,10 @@ public interface MemberRepository extends Repository<Member, Long> {
     <S extends Member> S save(S member);
 
     default Optional<Member> findActiveByEmail(final String email) {
-        return findByEmail_EmailAndDeletedAtIsNull(email);
+        return findByEmailAndDeletedAtIsNull(email);
     }
 
-    Optional<Member> findByEmail_EmailAndDeletedAtIsNull(String email);
+    Optional<Member> findByEmailAndDeletedAtIsNull(String email);
 
     default Optional<Member> findActiveById(final Long id) {
         return findByIdAndDeletedAtIsNull(id);
