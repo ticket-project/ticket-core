@@ -31,7 +31,7 @@ resource "aws_elasticache_replication_group" "this" {
   description                 = "${each.value} (ECS manual setup)"
   engine                      = "valkey"
   engine_version              = "9.1"
-  node_type                   = var.redis_node_type
+  node_type                   = "cache.m7g.large" # CPU 크레딧이 없어 측정 내내 성능이 같다. 작은 종류로 켜지 않는다(2026-11-17)
   num_cache_clusters          = 1
   port                        = 6379
   parameter_group_name        = aws_elasticache_parameter_group.noeviction.name
