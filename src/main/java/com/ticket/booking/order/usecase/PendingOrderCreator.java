@@ -29,9 +29,9 @@ import lombok.RequiredArgsConstructor;
  * <p>Redis 선점은 이 트랜잭션 밖에서 이미 끝났다. 여기서 실패하면 호출자({@link com.ticket.booking.order.usecase.CreateOrderUseCase})가 그 선점을 보상
  * 해제한다.
  *
- * <p>주문 금액은 show가 준 표시값이 아니라 오직 {@link PerformanceSeat#getUnitPrice()}로 계산한다(ADR 0005) — 클라이언트가 보낸 가격도, show가 다시 계산한
- * 가격도 받지 않는다. 총액은 따로 더하지 않고 {@code Order.addOrderSeat}가 좌석 단가를 누적한다. 좌석은 Order aggregate의 자식이라 별도 Repository 없이 root를
- * 저장할 때 함께 저장된다.
+ * <p>주문 금액은 show가 준 표시값이 아니라 오직 {@link PerformanceSeat}의 {@code unitPrice}로 계산한다(ADR 0005) — 클라이언트가 보낸 가격도, show가 다시
+ * 계산한 가격도 받지 않는다. 총액은 따로 더하지 않고 {@code Order.addOrderSeat}가 좌석 단가를 누적한다. 좌석은 Order aggregate의 자식이라 별도 Repository 없이
+ * root를 저장할 때 함께 저장된다.
  *
  * <p><b>좌석의 최종 판정은 DB다</b>(ADR 0023). 주문을 저장하기 전에 같은 트랜잭션에서 좌석 임대를 적는다. Redis hold를 잃어 다른 활성 주문이 잡은 좌석이 비어 보여도 여기서
  * {@code E6000}으로 거절되고 트랜잭션이 롤백된다.
