@@ -147,3 +147,12 @@ resource "aws_vpc_security_group_ingress_rule" "rds_from_core" {
   from_port                    = 5432
   to_port                      = 5432
 }
+
+# 측정 도구가 misc 서버를 거치는 SSM 포트 포워딩으로 DB를 읽는다(읽기 전용 측정 계정). 접속하는 쪽이 중계 서버라 이 규칙이 필요하다.
+resource "aws_vpc_security_group_ingress_rule" "rds_from_ecs_host" {
+  security_group_id            = local.rds_sg
+  referenced_security_group_id = aws_security_group.ecs_host.id
+  ip_protocol                  = "tcp"
+  from_port                    = 5432
+  to_port                      = 5432
+}

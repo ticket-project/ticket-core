@@ -18,3 +18,4 @@ terraform apply -var on=true -var redis_node_type=cache.t4g.micro   # 짧은 기
 - 끈 뒤 30분이 지나도 ECS 서버가 남으면(2026-11-16에 용량 공급자가 0대로 줄이지 않았다) 직접 끈다:
   `aws autoscaling terminate-instance-in-auto-scaling-group --instance-id <id> --should-decrement-desired-capacity`, 이어서 종료 대기 훅을 `complete-lifecycle-action --lifecycle-hook-name ecs-managed-draining-termination-hook --lifecycle-action-result CONTINUE`로 넘긴다.
 - RDS는 멈춘 지 7일이 지나면 AWS가 다시 켠다. 그 전에 `apply -var on=false`를 다시 실행한다.
+- 수용량 측정 도구(`run-step.ps1 -Ecs`)는 misc 서버를 거치는 SSM 포트 포워딩으로 Core 지표와 DB를 읽는다. 그래서 RDS가 ECS 서버 보안 그룹의 5432를 받는다(`rds_from_ecs_host`). 절차는 [운영 측정](../../.agents/skills/core-capacity/production.md)의 "ECS 운영".
