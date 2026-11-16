@@ -92,7 +92,7 @@ public class CreateOrderUseCase {
     public record Output(String orderKey, OrderState status, LocalDateTime expiresAt, long remainingSeconds) {}
 
     public Output execute(final Input input) {
-        final RequestedSeatIds requestedSeatIds = RequestedSeatIds.from(input.seatIds());
+        final RequestedSeatIds requestedSeatIds = new RequestedSeatIds(input.seatIds());
         final LocalDateTime now = LocalDateTime.now(clock);
 
         // 1. 예매를 시작해도 되는가. 판매 정책·입장권·회원·좌석 판매 상태를 확인하고 주문에 남길 표시값을 읽는다.

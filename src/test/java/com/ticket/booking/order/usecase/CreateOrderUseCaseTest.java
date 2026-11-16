@@ -172,7 +172,7 @@ class CreateOrderUseCaseTest {
     @Test
     void 유효한_요청이면_hold와_주문을_생성한다() {
         final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        final RequestedSeatIds seatIds = RequestedSeatIds.from(input.seatIds());
+        final RequestedSeatIds seatIds = new RequestedSeatIds(input.seatIds());
         final List<PerformanceSeat> seats = availableSeats(2);
         final Hold hold = hold(seatIds.toList());
         final PerformanceSaleSnapshot saleSnapshot = saleSnapshot();
@@ -212,7 +212,7 @@ class CreateOrderUseCaseTest {
     @Test
     void 주문을_저장한_뒤_선택_정리와_HELD_발행을_바로_한다() {
         final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        final RequestedSeatIds seatIds = RequestedSeatIds.from(input.seatIds());
+        final RequestedSeatIds seatIds = new RequestedSeatIds(input.seatIds());
         final List<PerformanceSeat> seats = List.of(seat(101L, 3L), seat(102L, 7L));
         final Hold hold = hold(seatIds.toList());
         final PerformanceSaleSnapshot saleSnapshot = saleSnapshot();
@@ -237,7 +237,7 @@ class CreateOrderUseCaseTest {
     @Test
     void 후처리가_실패해도_주문은_성공으로_응답한다() {
         final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        final RequestedSeatIds seatIds = RequestedSeatIds.from(input.seatIds());
+        final RequestedSeatIds seatIds = new RequestedSeatIds(input.seatIds());
         final List<PerformanceSeat> seats = List.of(seat(101L, 3L), seat(102L, 7L));
         final Hold hold = hold(seatIds.toList());
         final PerformanceSaleSnapshot saleSnapshot = saleSnapshot();
@@ -279,7 +279,7 @@ class CreateOrderUseCaseTest {
     @Test
     void 확인한_정책의_선점_시간과_좌석을_그대로_뒤_단계로_넘긴다() {
         final CreateOrderUseCase.Input input = input(List.of(1L, 2L));
-        final RequestedSeatIds seatIds = RequestedSeatIds.from(input.seatIds());
+        final RequestedSeatIds seatIds = new RequestedSeatIds(input.seatIds());
         final List<PerformanceSeat> seats = availableSeats(2);
         final Hold hold = hold(seatIds.toList());
 
@@ -317,7 +317,7 @@ class CreateOrderUseCaseTest {
     @Test
     void 대기열이_필요없는_회차는_입장_검사를_하지_않는다() {
         final CreateOrderUseCase.Input input = input(List.of(1L, 2L));
-        final RequestedSeatIds seatIds = RequestedSeatIds.from(input.seatIds());
+        final RequestedSeatIds seatIds = new RequestedSeatIds(input.seatIds());
         when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
         stubAvailableSeats(seatIds);
         stubHold(seatIds);
@@ -359,7 +359,7 @@ class CreateOrderUseCaseTest {
     @Test
     void 좌석_수_한도가_없으면_요청_수량을_제한하지_않는다() {
         final CreateOrderUseCase.Input input = input(List.of(1L, 2L, 3L, 4L, 5L));
-        final RequestedSeatIds seatIds = RequestedSeatIds.from(input.seatIds());
+        final RequestedSeatIds seatIds = new RequestedSeatIds(input.seatIds());
         when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(null)));
         stubAvailableSeats(seatIds);
         stubHold(seatIds);
@@ -376,7 +376,7 @@ class CreateOrderUseCaseTest {
     void 본인이_선택하지_않은_좌석이_섞여_있으면_선택_기록으로_오류를_가른다() {
         final List<Long> seatIds = List.of(1L, 2L);
         when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
-        stubAvailableSeats(RequestedSeatIds.from(seatIds));
+        stubAvailableSeats(new RequestedSeatIds(seatIds));
         when(holdStore.saveIfAbsent(hold(seatIds), HOLD_DURATION)).thenReturn(SaveResult.NOT_SELECTED);
         doThrow(new BookingException(BookingErrorCode.E4007))
                 .when(seatSelectionService)
@@ -394,7 +394,7 @@ class CreateOrderUseCaseTest {
         when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
         when(orderRepository.existsPendingByMemberIdAndPerformanceId(MEMBER_ID, PERFORMANCE_ID))
                 .thenReturn(true);
-        stubAvailableSeats(RequestedSeatIds.from(seatIds));
+        stubAvailableSeats(new RequestedSeatIds(seatIds));
         when(holdStore.saveIfAbsent(hold(seatIds), HOLD_DURATION)).thenReturn(SaveResult.NOT_SELECTED);
 
         assertError(seatIds, BookingErrorCode.E5004);
@@ -406,7 +406,7 @@ class CreateOrderUseCaseTest {
     void 다른_회원이_먼저_선점한_좌석이면_좌석_충돌이다() {
         final List<Long> seatIds = List.of(1L, 2L);
         when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
-        stubAvailableSeats(RequestedSeatIds.from(seatIds));
+        stubAvailableSeats(new RequestedSeatIds(seatIds));
         when(holdStore.saveIfAbsent(hold(seatIds), HOLD_DURATION)).thenReturn(SaveResult.HELD_BY_OTHER);
 
         assertError(seatIds, BookingErrorCode.E6000);
@@ -419,7 +419,7 @@ class CreateOrderUseCaseTest {
     void 같은_회원이_먼저_선점한_좌석이면_진행중_주문_오류다() {
         final List<Long> seatIds = List.of(1L, 2L);
         when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
-        stubAvailableSeats(RequestedSeatIds.from(seatIds));
+        stubAvailableSeats(new RequestedSeatIds(seatIds));
         when(holdStore.saveIfAbsent(hold(seatIds), HOLD_DURATION)).thenReturn(SaveResult.HELD_BY_SAME_MEMBER);
 
         assertError(seatIds, BookingErrorCode.E5004);
@@ -431,7 +431,7 @@ class CreateOrderUseCaseTest {
     @Test
     void 주문_저장이_유일_제약에_걸리면_hold를_해제하고_진행중_주문_오류다() {
         final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        final RequestedSeatIds seatIds = RequestedSeatIds.from(input.seatIds());
+        final RequestedSeatIds seatIds = new RequestedSeatIds(input.seatIds());
         final List<PerformanceSeat> seats = availableSeats(2);
         final Hold hold = hold(seatIds.toList());
 
@@ -450,7 +450,7 @@ class CreateOrderUseCaseTest {
     @Test
     void 주문_저장_트랜잭션이_실패하면_hold를_해제한다() {
         final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        final RequestedSeatIds seatIds = RequestedSeatIds.from(input.seatIds());
+        final RequestedSeatIds seatIds = new RequestedSeatIds(input.seatIds());
         final List<PerformanceSeat> seats = availableSeats(2);
         final Hold hold = hold(seatIds.toList());
 
@@ -471,7 +471,7 @@ class CreateOrderUseCaseTest {
     @Test
     void hold_해제에_실패해도_원래_예외를_유지한다() {
         final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        final RequestedSeatIds seatIds = RequestedSeatIds.from(input.seatIds());
+        final RequestedSeatIds seatIds = new RequestedSeatIds(input.seatIds());
         final List<PerformanceSeat> seats = availableSeats(2);
         final Hold hold = hold(seatIds.toList());
         final RuntimeException originalException = new RuntimeException("order failed");
