@@ -1,7 +1,5 @@
 package com.ticket.booking.order.usecase;
 
-import static com.ticket.shared.api.InputChecks.requirePositiveId;
-
 import java.time.Clock;
 import java.time.LocalDateTime;
 
@@ -14,7 +12,6 @@ import com.ticket.booking.order.domain.Order;
 import com.ticket.booking.order.domain.OrderRemainingTime;
 import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.order.domain.OrderState;
-import com.ticket.shared.exception.InvalidRequestException;
 
 import lombok.RequiredArgsConstructor;
 
@@ -25,18 +22,9 @@ public class GetOrderStatusUseCase {
     private final OrderRepository orderRepository;
     private final Clock clock;
 
-    public record Input(String orderKey, Long memberId) {
-        public Input {
-            if (orderKey == null || orderKey.isBlank()) {
-                throw new InvalidRequestException("orderKey는 필수입니다.");
-            }
-            memberId = requirePositiveId(memberId, "memberId");
-        }
-    }
-
     public record Output(String orderKey, OrderState status, LocalDateTime expiresAt, long remainingSeconds) {}
 
-    public Output execute(final Input input) {
+    public Output execute(final OrderKeyInput input) {
         final Order order = orderRepository
                 .findByOrderKeyAndMemberId(input.orderKey(), input.memberId())
                 .orElseThrow(() -> new BookingException(BookingErrorCode.E5003));

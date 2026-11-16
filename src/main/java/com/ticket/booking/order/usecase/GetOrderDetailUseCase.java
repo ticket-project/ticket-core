@@ -1,7 +1,5 @@
 package com.ticket.booking.order.usecase;
 
-import static com.ticket.shared.api.InputChecks.requirePositiveId;
-
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -19,7 +17,6 @@ import com.ticket.booking.order.domain.OrderSeat;
 import com.ticket.booking.order.domain.OrderState;
 import com.ticket.member.api.MemberLookupApi;
 import com.ticket.member.api.MemberSnapshot;
-import com.ticket.shared.exception.InvalidRequestException;
 
 import lombok.RequiredArgsConstructor;
 
@@ -35,7 +32,7 @@ public class GetOrderDetailUseCase {
     private final MemberLookupApi memberLookupApi;
     private final Clock clock;
 
-    public Output execute(final Input input) {
+    public Output execute(final OrderKeyInput input) {
         // 좌석까지 join fetch로 함께 읽는다 — 쿼리는 한 개이고 트랜잭션 안에서 좌석 접근이 끝난다.
         final Order order = orderRepository
                 .findDetailByOrderKeyAndMemberId(input.orderKey(), input.memberId())
@@ -74,15 +71,6 @@ public class GetOrderDetailUseCase {
                 orderSeat.getGradeNameSnapshot(),
                 orderSeat.getSeatLabelSnapshot(),
                 orderSeat.getUnitPrice());
-    }
-
-    public record Input(String orderKey, Long memberId) {
-        public Input {
-            if (orderKey == null || orderKey.isBlank()) {
-                throw new InvalidRequestException("orderKey는 필수입니다.");
-            }
-            memberId = requirePositiveId(memberId, "memberId");
-        }
     }
 
     public record Output(

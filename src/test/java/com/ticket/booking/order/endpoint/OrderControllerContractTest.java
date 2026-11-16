@@ -28,6 +28,7 @@ import com.ticket.booking.order.usecase.CancelOrderUseCase;
 import com.ticket.booking.order.usecase.CreateOrderUseCase;
 import com.ticket.booking.order.usecase.GetOrderDetailUseCase;
 import com.ticket.booking.order.usecase.GetOrderStatusUseCase;
+import com.ticket.booking.order.usecase.OrderKeyInput;
 import com.ticket.member.api.AuthenticatedMember;
 import com.ticket.security.exception.handler.SecurityExceptionHandler;
 import com.ticket.security.http.AuthenticatedMemberArgumentResolver;
@@ -123,7 +124,7 @@ class OrderControllerContractTest {
 
     @Test
     void 주문상태_조회는_경량응답_계약을_지킨다() throws Exception {
-        when(getOrderStatusUseCase.execute(new GetOrderStatusUseCase.Input("order-key", 100L)))
+        when(getOrderStatusUseCase.execute(new OrderKeyInput("order-key", 100L)))
                 .thenReturn(new GetOrderStatusUseCase.Output(
                         "order-key", OrderState.PENDING, LocalDateTime.of(2026, 3, 24, 14, 10), 300L));
 
@@ -135,7 +136,7 @@ class OrderControllerContractTest {
                 .andExpect(jsonPath("$.data.expiresAt").value("2026-03-24T14:10:00"))
                 .andExpect(jsonPath("$.data.remainingSeconds").value(300L));
 
-        verify(getOrderStatusUseCase).execute(new GetOrderStatusUseCase.Input("order-key", 100L));
+        verify(getOrderStatusUseCase).execute(new OrderKeyInput("order-key", 100L));
     }
 
     @Test
