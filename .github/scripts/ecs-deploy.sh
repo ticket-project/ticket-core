@@ -22,10 +22,19 @@ task_definition="$(aws ecs register-task-definition --cli-input-json "file://${r
   --query 'taskDefinition.taskDefinitionArn' --output text)"
 echo "등록: ${task_definition##*/}"
 
+# 꺼져 있으면(개수 0) ALB가 지워져 대상 그룹이 ALB에 붙어 있지 않다. 그 상태의 서비스는 AWS가 갱신을 거절하므로
+# 등록만 하고 끝낸다. 다음에 켤 때 Terraform이 서비스를 최신 태스크 정의로 맞춘다(ops/terraform/ecs.tf).
+desired="$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$service" \
+  --query 'services[0].desiredCount' --output text)"
+if [ "$desired" = "0" ]; then
+  echo "꺼져 있어(원하는 태스크 0) 서비스는 바꾸지 않았다. 다음에 켜면 ${task_definition##*/}로 뜬다"
+  exit 0
+fi
+
 deployment="$(aws ecs update-service --cluster "$ECS_CLUSTER" --service "$service" --task-definition "$task_definition" \
   --query 'service.deployments[?status==`PRIMARY`]|[0].id' --output text)"
 
-# 개수가 0이면 바로 COMPLETED가 된다. 회로 차단기가 되돌리면 이 배포는 FAILED가 되거나 목록에서 빠진다.
+# 회로 차단기가 되돌리면 이 배포는 FAILED가 되거나 목록에서 빠진다.
 deadline=$((SECONDS + timeout_seconds))
 while true; do
   state="$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$service" \

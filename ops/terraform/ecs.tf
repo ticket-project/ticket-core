@@ -132,7 +132,7 @@ resource "aws_ecs_cluster_capacity_providers" "this" {
   }
 }
 
-# 태스크 정의(이미지·환경 변수)는 앱 저장소가 정한다(E-11-4). Terraform은 자리와 개수만 맡는다.
+# 태스크 정의의 내용(이미지·환경 변수)은 앱 저장소가 정한다(E-11-4). Terraform은 자리와 개수, 켤 때 어느 버전을 띄울지만 맡는다.
 locals {
   services = {
     queue_scheduler = {
@@ -154,12 +154,28 @@ locals {
   }
 }
 
+# 배포 workflow는 꺼져 있으면(개수 0) 태스크 정의만 등록한다. ALB가 없는 동안 AWS가 서비스 갱신을 거절해서다.
+# 그래서 켤 때 Terraform이 서비스를 이름별 최신 태스크 정의로 맞추고, 꺼 둘 때는 지금 버전을 그대로 둔다.
+# ponytail: 회로 차단기가 되돌린 뒤 켜거나 개수를 바꾸면 되돌린 실패 버전을 다시 고른다. 그때는 실패 버전을
+# 등록 해제(deregister-task-definition)하고 다시 apply한다.
+data "aws_ecs_task_definition" "latest" {
+  for_each        = local.services
+  task_definition = each.value.name
+}
+
+data "aws_ecs_service" "current" {
+  for_each     = local.services
+  service_name = each.value.name
+  cluster_arn  = aws_ecs_cluster.this.arn
+}
+
 resource "aws_ecs_service" "app" {
   for_each = local.services
 
-  name                               = each.value.name
-  cluster                            = aws_ecs_cluster.this.arn
-  task_definition                    = each.value.name
+  name    = each.value.name
+  cluster = aws_ecs_cluster.this.arn
+  # 상태에는 "이름:버전"으로 남아 있어 같은 표기로 비교한다. 전체 ARN을 넣으면 값이 같아도 매번 갱신하려 든다.
+  task_definition                    = var.on ? "${data.aws_ecs_task_definition.latest[each.key].family}:${data.aws_ecs_task_definition.latest[each.key].revision}" : element(split("/", data.aws_ecs_service.current[each.key].task_definition), 1)
   desired_count                      = var.on ? each.value.count : 0
   deployment_minimum_healthy_percent = 100
   deployment_maximum_percent         = 200
@@ -192,12 +208,10 @@ resource "aws_ecs_service" "app" {
     rollback = true
   }
 
-  # 켤 때 NAT 경로와 리스너가 준비된 뒤 태스크를 올린다.
-  depends_on = [aws_lb_listener.https, aws_route.private_internet]
-
-  lifecycle {
-    ignore_changes = [task_definition]
-  }
+  # 켤 때 NAT 경로와 리스너·규칙이 준비된 뒤 서비스를 바꾼다. 대상 그룹이 ALB에 붙기 전에 바꾸면 AWS가 거절한다.
+  depends_on = [
+    aws_lb_listener.https, aws_lb_listener_rule.core_api, aws_lb_listener_rule.queue_host, aws_route.private_internet,
+  ]
 }
 
 # 서버마다 하나. on=false면 서비스를 지운다. 데몬 태스크가 남으면 용량 공급자가 서버를 0대로 줄이지 않는다(2026-11-16 확인).
