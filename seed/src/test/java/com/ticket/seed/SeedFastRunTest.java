@@ -81,7 +81,7 @@ class SeedFastRunTest {
         final Map<String, Long> afterFirstRun = snapshot();
         assertThat(afterFirstRun.get("CATEGORIES")).isEqualTo(1L);
         assertThat(afterFirstRun.get("SEATS"))
-                .isEqualTo(6L + LoadTestFixtureSeeder.SEAT_COUNT); // 템플릿 3 x 공연장 2 + 부하 픽스처
+                .isEqualTo(6L + LoadTestFixtureSeeder.STANDARD.seatCount()); // 템플릿 3 x 공연장 2 + 부하 픽스처
         assertThat(afterFirstRun.get("GRADES")).isEqualTo(4L);
         assertThat(afterFirstRun.get("MEMBERS")).isEqualTo(3L);
 
@@ -121,7 +121,7 @@ class SeedFastRunTest {
         assertThat(count("PERFORMANCE_SEATS")).as("새 회차 좌석만 늘어난다").isEqualTo(performanceSeatsBefore + 3);
         assertThat(count("SEATS", "venue_id = " + (FIXTURE_ID_BASE + 1)))
                 .as("부하 픽스처 공연장에는 템플릿을 복제하지 않는다")
-                .isEqualTo(LoadTestFixtureSeeder.SEAT_COUNT);
+                .isEqualTo(LoadTestFixtureSeeder.STANDARD.seatCount());
 
         final Map<String, Long> afterAppend = snapshot();
         assertThat(runSeed(appended)).isZero();
@@ -212,12 +212,12 @@ class SeedFastRunTest {
                 .isEqualTo(3L);
         assertThat(count("SEATS", "venue_id = " + (FIXTURE_ID_BASE + 1)))
                 .as("물리 좌석은 처음 한 번만 만든다")
-                .isEqualTo(LoadTestFixtureSeeder.SEAT_COUNT);
+                .isEqualTo(LoadTestFixtureSeeder.STANDARD.seatCount());
         assertThat(count("PERFORMANCE_SEATS", "performance_id = " + (FIXTURE_ID_BASE + 1) + " AND state = 'RESERVED'"))
                 .as("이미 쓴 회차는 건드리지 않는다")
-                .isEqualTo(LoadTestFixtureSeeder.SEAT_COUNT);
+                .isEqualTo(LoadTestFixtureSeeder.STANDARD.seatCount());
         assertThat(count("PERFORMANCE_SEATS", "performance_id = " + (FIXTURE_ID_BASE + 3) + " AND state = 'AVAILABLE'"))
-                .isEqualTo(LoadTestFixtureSeeder.SEAT_COUNT);
+                .isEqualTo(LoadTestFixtureSeeder.STANDARD.seatCount());
     }
 
     @Test
@@ -232,7 +232,7 @@ class SeedFastRunTest {
                 .isEqualTo(15_000L);
         assertThat(count("PERFORMANCE_SEATS", "performance_id = " + (FIXTURE_ID_BASE + 1)))
                 .as("표준 회차는 그대로 2,000석이다")
-                .isEqualTo(LoadTestFixtureSeeder.SEAT_COUNT);
+                .isEqualTo(LoadTestFixtureSeeder.STANDARD.seatCount());
         assertThat(count(
                         "PERFORMANCE_SEATS ps JOIN PERFORMANCE_GRADES pg ON pg.id = ps.performance_grade_id"
                                 + " JOIN GRADES g ON g.id = pg.grade_id",
