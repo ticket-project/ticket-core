@@ -1,0 +1,166 @@
+{
+  "family": "ticket-be",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": [
+    "EC2"
+  ],
+  "cpu": "1792",
+  "memory": "2560",
+  "executionRoleArn": "arn:aws:iam::<ACCOUNT_ID>:role/ticket-core-exec",
+  "volumes": [
+    {
+      "name": "dd-sockets",
+      "host": {
+        "sourcePath": "/var/run/datadog"
+      }
+    }
+  ],
+  "containerDefinitions": [
+    {
+      "name": "ticket-be",
+      "image": "<IMAGE>",
+      "portMappings": [
+        {
+          "containerPort": 8080,
+          "hostPort": 8080,
+          "protocol": "tcp"
+        }
+      ],
+      "essential": true,
+      "environment": [
+        {
+          "name": "APP_CORS_ALLOWED_ORIGINS",
+          "value": "http://localhost:3000,https://oneticket.site"
+        },
+        {
+          "name": "DD_DOGSTATSD_URL",
+          "value": "unix:///var/run/datadog/dsd.socket"
+        },
+        {
+          "name": "DD_ENV",
+          "value": "prod"
+        },
+        {
+          "name": "DD_LOGS_INJECTION",
+          "value": "true"
+        },
+        {
+          "name": "DD_PROFILING_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_SERVICE",
+          "value": "ticket-be"
+        },
+        {
+          "name": "DD_TRACE_AGENT_URL",
+          "value": "unix:///var/run/datadog/apm.socket"
+        },
+        {
+          "name": "DD_VERSION",
+          "value": "<COMMIT>"
+        },
+        {
+          "name": "GOOGLE_CLIENT_ID",
+          "value": "626670406683-gv9nmbev481a86dohr8p334ocokcnhun.apps.googleusercontent.com"
+        },
+        {
+          "name": "JAVA_TOOL_OPTIONS",
+          "value": "-javaagent:/opt/datadog/dd-java-agent.jar"
+        },
+        {
+          "name": "JWT_ACCESS_TOKEN_EXPIRATION_SECONDS",
+          "value": "1800"
+        },
+        {
+          "name": "JWT_REFRESH_TOKEN_EXPIRATION_SECONDS",
+          "value": "1209600"
+        },
+        {
+          "name": "KAKAO_CLIENT_ID",
+          "value": "a09ff4a471d01b23c1755dfa658eda1b"
+        },
+        {
+          "name": "OAUTH2_FAILURE_REDIRECT_URI",
+          "value": "https://oneticket.site/auth/callback"
+        },
+        {
+          "name": "OAUTH2_SUCCESS_REDIRECT_URI",
+          "value": "https://oneticket.site/auth/callback"
+        },
+        {
+          "name": "SPRING_DATASOURCE_USERNAME",
+          "value": "postgres"
+        },
+        {
+          "name": "SPRING_DATA_REDIS_PORT",
+          "value": "6379"
+        },
+        {
+          "name": "SPRING_PROFILES_ACTIVE",
+          "value": "prod"
+        }
+      ],
+      "mountPoints": [
+        {
+          "sourceVolume": "dd-sockets",
+          "containerPath": "/var/run/datadog",
+          "readOnly": true
+        }
+      ],
+      "secrets": [
+        {
+          "name": "ADMISSION_TOKEN_SECRET_KEY",
+          "valueFrom": "/ticket/prod/shared/ADMISSION_TOKEN_SECRET_KEY"
+        },
+        {
+          "name": "GOOGLE_CLIENT_SECRET",
+          "valueFrom": "/ticket/prod/core/GOOGLE_CLIENT_SECRET"
+        },
+        {
+          "name": "JWT_SECRET",
+          "valueFrom": "/ticket/prod/shared/JWT_SECRET"
+        },
+        {
+          "name": "KAKAO_ADMIN_KEY",
+          "valueFrom": "/ticket/prod/core/KAKAO_ADMIN_KEY"
+        },
+        {
+          "name": "KAKAO_CLIENT_SECRET",
+          "valueFrom": "/ticket/prod/core/KAKAO_CLIENT_SECRET"
+        },
+        {
+          "name": "OAUTH2_REQUEST_COOKIE_KEY",
+          "valueFrom": "/ticket/prod/core/OAUTH2_REQUEST_COOKIE_KEY"
+        },
+        {
+          "name": "SPRING_DATASOURCE_PASSWORD",
+          "valueFrom": "/ticket/prod/core/SPRING_DATASOURCE_PASSWORD"
+        },
+        {
+          "name": "SPRING_DATASOURCE_URL",
+          "valueFrom": "/ticket/prod/core/SPRING_DATASOURCE_URL"
+        },
+        {
+          "name": "SPRING_DATA_REDIS_HOST",
+          "valueFrom": "/ticket/prod/core/REDIS_HOST"
+        }
+      ],
+      "stopTimeout": 40,
+      "dockerLabels": {
+        "com.datadoghq.tags.service": "ticket-be",
+        "com.datadoghq.tags.version": "<COMMIT>",
+        "com.datadoghq.ad.checks": "{\"openmetrics\":{\"init_config\":{},\"instances\":[{\"openmetrics_endpoint\":\"http://%%host%%:8080/actuator/prometheus\",\"namespace\":\"ticket\",\"metrics\":[\".*\"],\"collect_histogram_buckets\":false}]}}",
+        "com.datadoghq.ad.logs": "[{\"source\":\"java\",\"service\":\"ticket-be\"}]",
+        "com.datadoghq.tags.env": "prod"
+      },
+      "logConfiguration": {
+        "logDriver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      }
+    }
+  ]
+}
