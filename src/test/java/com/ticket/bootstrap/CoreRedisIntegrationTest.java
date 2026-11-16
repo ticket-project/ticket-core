@@ -10,14 +10,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntFunction;
-import java.util.function.Supplier;
 
 import org.awaitility.core.ConditionFactory;
 import org.junit.jupiter.api.AfterAll;
@@ -191,9 +189,7 @@ class CoreRedisIntegrationTest {
 
     @Test
     void refresh_token_can_be_consumed_only_once_under_concurrency() throws Exception {
-        UUID tokenId = UUID.fromString("00000000-0000-0000-0000-000000000001");
-        Supplier<UUID> uuidSupplier = () -> tokenId;
-        RedisRefreshTokenStore store = new RedisRefreshTokenStore(redissonClient, uuidSupplier);
+        RedisRefreshTokenStore store = new RedisRefreshTokenStore(redissonClient);
         String token = store.createRefreshToken(7L, 60L);
         AuthRefreshToken refreshToken = AuthRefreshToken.from(token);
 
