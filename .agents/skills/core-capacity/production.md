@@ -128,7 +128,7 @@ ECS 환경([ops/terraform](../../../ops/terraform/README.md))의 Core는 비공�
    ```
 
 2. 환경을 켠 날 측정 계정을 만든다. 운영 DB 쓰기라 사용자가 실행한다. misc 서버 ID는 `aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names ticket-misc-asg`,
-   RDS 주소·DB 이름은 Core 태스크 정의의 `SPRING_DATASOURCE_URL`, 앱 계정 비밀번호는 `/ticket/prod/core/SPRING_DATASOURCE_PASSWORD`에 있다.
+   RDS 주소·DB 이름은 SecureString `/ticket/prod/core/SPRING_DATASOURCE_URL`(태스크 정의 2번부터 비밀값, 1번은 일반 환경 변수), 앱 계정 비밀번호는 `/ticket/prod/core/SPRING_DATASOURCE_PASSWORD`에 있다.
 
    ```powershell
    aws ssm start-session --target <misc 인스턴스 ID> --document-name AWS-StartPortForwardingSessionToRemoteHost --parameters host=<RDS 주소>,portNumber=5432,localPortNumber=15432
