@@ -1,4 +1,4 @@
-name: Backend CI/CD (Docker Hub)
+name: Backend CI/CD (ECS)
 
 on:
   push:
@@ -30,6 +30,11 @@ on:
       - '.gitignore'
       - '.gitattributes'
   workflow_dispatch:
+    inputs:
+      legacy_ec2:
+        description: '옛 EC2(docker compose)에도 배포한다. 서버를 켜고 HOST_IP를 맞춘 뒤에만 쓴다.'
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-ticket-be
@@ -39,7 +44,64 @@ jobs:
   verify:
     uses: ./.github/workflows/ci.yml
 
+  # 이미지를 ECR에 커밋 태그로 올리고, ops/ecs/ticket-be.json으로 태스크 정의 새 버전을 등록해 서비스를 바꾼다(E-11).
+  # ECS가 꺼져 있으면(개수 0) 태스크 정의만 바꿔 두고 끝나고, 다음에 켤 때 이 버전이 뜬다.
+  # 켜져 있으면 새 태스크가 정상이 될 때까지 기다린다. 정상이 안 되면 ECS 회로 차단기가 직전 버전으로 되돌리고 job은 실패한다.
+  deploy-ecs:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ap-northeast-2
+      ECR_REPOSITORY: ticket-be
+      ECS_CLUSTER: ticket
+      ECS_SERVICE: ticket-be
+      TASK_DEFINITION: ops/ecs/ticket-be.json
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download verified application jar
+        uses: actions/download-artifact@v8
+        with:
+          name: ticket-core-jar
+          path: build/libs
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # 영구 키 없이 master 실행만 빌릴 수 있는 역할이다(ops/terraform/github.tf).
+      - name: Assume AWS deploy role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/ticket-core-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Deploy to ECS
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: bash .github/scripts/ecs-deploy.sh "$TASK_DEFINITION" "$ECS_SERVICE" "$REGISTRY/$ECR_REPOSITORY:$GITHUB_SHA"
+
   build-and-deploy:
+    if: github.event_name == 'workflow_dispatch' && inputs.legacy_ec2
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 30
