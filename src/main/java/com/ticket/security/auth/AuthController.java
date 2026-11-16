@@ -5,6 +5,7 @@ import java.util.Map;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -89,7 +90,7 @@ public class AuthController {
     })
     @PostMapping("/logout")
     public ApiResponse<Map<String, Object>> logout(
-            @Parameter(hidden = true) final AuthenticatedMember member,
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member,
             @Parameter(hidden = true)
                     @CookieValue(name = RefreshTokenCookieWriter.REFRESH_TOKEN_COOKIE_NAME, required = false)
                     final String refreshToken,

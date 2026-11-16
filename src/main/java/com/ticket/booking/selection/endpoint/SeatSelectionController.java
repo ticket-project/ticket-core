@@ -2,6 +2,7 @@ package com.ticket.booking.selection.endpoint;
 
 import jakarta.validation.constraints.Positive;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -49,7 +50,7 @@ public class SeatSelectionController {
             @Parameter(description = "Queue Server가 발급한 admission token")
                     @RequestHeader(value = "X-Admission-Token", required = false)
                     final String admissionToken,
-            @Parameter(hidden = true) final AuthenticatedMember member) {
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member) {
         selectSeatUseCase.execute(
                 new SelectSeatUseCase.Input(performanceId, seatId, member.memberId(), admissionToken));
         return ApiResponse.success();
@@ -67,7 +68,7 @@ public class SeatSelectionController {
     public ApiResponse<Void> deselectSeat(
             @Parameter(description = "회차 ID", example = "1") @PathVariable @Positive final Long performanceId,
             @Parameter(description = "좌석 ID", example = "42") @PathVariable @Positive final Long seatId,
-            @Parameter(hidden = true) final AuthenticatedMember member) {
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member) {
         deselectSeatUseCase.execute(new DeselectSeatUseCase.Input(performanceId, seatId, member.memberId()));
         return ApiResponse.success();
     }
@@ -83,7 +84,7 @@ public class SeatSelectionController {
     @DeleteMapping("/select")
     public ApiResponse<Void> deselectAllSeats(
             @Parameter(description = "회차 ID", example = "1") @PathVariable @Positive final Long performanceId,
-            @Parameter(hidden = true) final AuthenticatedMember member) {
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member) {
         deselectAllSeatsUseCase.execute(new DeselectAllSeatsUseCase.Input(performanceId, member.memberId()));
         return ApiResponse.success();
     }

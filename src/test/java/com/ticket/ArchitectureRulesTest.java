@@ -4,6 +4,7 @@ import static com.tngtech.archunit.base.DescribedPredicate.describe;
 import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,21 +28,28 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.modulith.core.ApplicationModules;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Controller;
 import org.springframework.stereotype.Repository;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.ticket.member.api.AuthenticatedMember;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaParameter;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.CompositeArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 
 /**
  * 모든 module에 똑같이 적용되는 구조 관례를 한곳에서 강제한다.
@@ -289,6 +297,38 @@ class ArchitectureRulesTest {
                     "io.swagger..", "org.springdoc..", "org.springframework.web..", "org.springframework.http..")
             .because("HTTP 표현과 API 문서화는 endpoint가 소유한다 — 업무 코드가 알면 전송 방식에 묶인다");
 
+    /**
+     * 컨트롤러가 받는 인증 주체는 SecurityContext에서만 온다.
+     *
+     * <p>{@code AuthenticatedMember}는 record다. {@code @AuthenticationPrincipal}이 빠지면 Spring MVC가 그 파라미터를
+     * {@code @ModelAttribute}로 보고 요청 쿼리({@code ?memberId=2&role=ADMIN})로 채운다 — 로그인한 누구나 다른 회원 행세를 할 수 있다. 컴파일도 테스트도 그대로
+     * 통과하므로 규칙으로 막는다.
+     */
+    @ArchTest
+    static final ArchRule 컨트롤러의_AuthenticatedMember에는_AuthenticationPrincipal이_붙는다 = methods()
+            .that()
+            .areDeclaredInClassesThat()
+            .areMetaAnnotatedWith(Controller.class)
+            .should(bindAuthenticatedMemberFromPrincipal())
+            .because("인증 주체를 요청 파라미터로 채우면 다른 회원 행세가 된다");
+
+    private static ArchCondition<JavaMethod> bindAuthenticatedMemberFromPrincipal() {
+        return new ArchCondition<>("AuthenticatedMember 파라미터에 @AuthenticationPrincipal을 붙인다") {
+            @Override
+            public void check(final JavaMethod method, final ConditionEvents events) {
+                for (final JavaParameter parameter : method.getParameters()) {
+                    if (parameter.getRawType().isEquivalentTo(AuthenticatedMember.class)
+                            && !parameter.isAnnotatedWith(AuthenticationPrincipal.class)) {
+                        events.add(SimpleConditionEvent.violated(
+                                method,
+                                method.getFullName() + "의 " + parameter.getIndex()
+                                        + "번째 AuthenticatedMember 파라미터에 @AuthenticationPrincipal이 없다"));
+                    }
+                }
+            }
+        };
+    }
+
     // ---------------------------------------------------------------- module 경계
 
     /**
@@ -518,6 +558,15 @@ class ArchitectureRulesTest {
                 .anyMatch(detail -> detail.contains("QueryCallingFixtureController"))
                 .as("endpoint가 use case가 소유한 응답 record를 쓰는 것은 허용한다")
                 .noneMatch(detail -> detail.contains("ReadModelFixtureController"));
+    }
+
+    @Test
+    void 인증_주체_규칙이_어노테이션_누락을_잡는다() {
+        assertThat(violationsOf(컨트롤러의_AuthenticatedMember에는_AuthenticationPrincipal이_붙는다))
+                .as("@AuthenticationPrincipal 없는 AuthenticatedMember 파라미터를 잡는다")
+                .anyMatch(detail -> detail.contains("MissingPrincipalFixtureController"))
+                .as("@AuthenticationPrincipal이 붙은 파라미터는 허용한다")
+                .noneMatch(detail -> detail.contains("AnnotatedPrincipalFixtureController"));
     }
 
     /** 규칙을 fixture에 대해 평가해 위반 목록만 꺼낸다. 규칙 자체는 운영 코드에 대해 {@code @ArchTest}가 따로 돌린다. */

@@ -2,6 +2,7 @@ package com.ticket.booking.seat.endpoint;
 
 import jakarta.validation.constraints.Positive;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -67,7 +68,7 @@ public class PerformanceSeatQueryController {
             @Parameter(description = "Queue Server가 발급한 admission token")
                     @RequestHeader(value = "X-Admission-Token", required = false)
                     final String admissionToken,
-            @Parameter(hidden = true) final AuthenticatedMember member) {
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member) {
         final GetSeatStatusUseCase.Input input =
                 new GetSeatStatusUseCase.Input(performanceId, member.memberId(), admissionToken);
         return ApiResponse.success(getSeatStatusUseCase.execute(input));
@@ -84,7 +85,7 @@ public class PerformanceSeatQueryController {
             @Parameter(description = "Queue Server가 발급한 admission token")
                     @RequestHeader(value = "X-Admission-Token", required = false)
                     final String admissionToken,
-            @Parameter(hidden = true) final AuthenticatedMember member) {
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member) {
         final GetOccupiedSeatsUseCase.Input input =
                 new GetOccupiedSeatsUseCase.Input(performanceId, member.memberId(), admissionToken);
         return ApiResponse.success(getOccupiedSeatsUseCase.execute(input));
@@ -101,7 +102,7 @@ public class PerformanceSeatQueryController {
             @Parameter(description = "Queue Server가 발급한 admission token")
                     @RequestHeader(value = "X-Admission-Token", required = false)
                     final String admissionToken,
-            @Parameter(hidden = true) final AuthenticatedMember member) {
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member) {
         final GetSeatOccupancyUseCase.Input input =
                 new GetSeatOccupancyUseCase.Input(performanceId, member.memberId(), admissionToken);
         return ApiResponse.success(getSeatOccupancyUseCase.execute(input));

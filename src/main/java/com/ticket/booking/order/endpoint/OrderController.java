@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -67,7 +68,7 @@ public class OrderController {
             @Parameter(description = "Queue Server가 발급한 admission token")
                     @RequestHeader(value = "X-Admission-Token", required = false)
                     final String admissionToken,
-            @Parameter(hidden = true) final AuthenticatedMember member) {
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member) {
         // @Valid가 performanceId·seatIds의 null을 이미 400으로 거른 뒤에야 여기에 닿는다.
         final CreateOrderUseCase.Input input = new CreateOrderUseCase.Input(
                 Objects.requireNonNull(request.performanceId(), "performanceId"),
@@ -92,7 +93,7 @@ public class OrderController {
     public ApiResponse<GetOrderDetailUseCase.Output> getOrder(
             @Parameter(description = "주문 키", example = "ORDER-3f24c6bc355148f6bf941f0b2f2a6c2b") @PathVariable @NotBlank
                     final String orderKey,
-            @Parameter(hidden = true) final AuthenticatedMember member) {
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member) {
         final OrderKeyInput input = new OrderKeyInput(orderKey, member.memberId());
         final GetOrderDetailUseCase.Output output = getOrderDetailUseCase.execute(input);
         return ApiResponse.success(output);
@@ -107,7 +108,7 @@ public class OrderController {
     public ApiResponse<GetOrderStatusUseCase.Output> getOrderStatus(
             @Parameter(description = "주문 키", example = "ORDER-3f24c6bc355148f6bf941f0b2f2a6c2b") @PathVariable @NotBlank
                     final String orderKey,
-            @Parameter(hidden = true) final AuthenticatedMember member) {
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member) {
         final OrderKeyInput input = new OrderKeyInput(orderKey, member.memberId());
         final GetOrderStatusUseCase.Output output = getOrderStatusUseCase.execute(input);
         return ApiResponse.success(output);
@@ -122,7 +123,7 @@ public class OrderController {
     public ApiResponse<Void> cancelOrder(
             @Parameter(description = "주문 키", example = "ORDER-3f24c6bc355148f6bf941f0b2f2a6c2b") @PathVariable @NotBlank
                     final String orderKey,
-            @Parameter(hidden = true) final AuthenticatedMember member) {
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member) {
         cancelOrderUseCase.execute(new OrderKeyInput(orderKey, member.memberId()));
         return ApiResponse.success();
     }
