@@ -9,6 +9,7 @@
 - `미정`: 아직 논의하지 않았다.
 - `추천 있음`: 추천안은 있지만 확정하지 않았다.
 - `정함`: 확정했다. 옮긴 문서를 함께 적는다.
+- `대체`: 뒤의 결정이 바꿨다. 바꾼 결정 ID를 함께 적는다.
 
 ## 한눈에 보기
 
@@ -17,10 +18,10 @@
 | D0-1 | 스케일 아웃의 목적과 목표 입장률 | 아래 전부 | 정함 | 처리량 + 확장 곡선(1·2·3대), 2대가 1대의 1.7배 이상이면 합격(2026-11-04) |
 | D0-2 | 60 u/s 멈춤(P-022) 수정 방식 | 수용량 측정 | 정함 | B(`sync = true` 제거), master 반영(`43fe8873`) |
 | D0-3 | 호스트 배치(서버 한 대를 먼저 정리할지) | D1 전체 | 정함 | 지금 호스트는 앞단(nginx·FE·certbot), Core는 같은 사양 전용 호스트, `-Xmx`는 그대로(2026-11-04) |
-| D1-1 | Redis를 어디에 둘지 | D2 전체 | 정함 | 앞단 호스트(지금 호스트)에 그대로, Core 호스트에만 포트와 비밀번호(2026-11-04) |
+| D1-1 | Redis를 어디에 둘지 | D2 전체 | 대체 | 앞단 호스트(지금 호스트)에 그대로, Core 호스트에만 포트와 비밀번호(2026-11-04). ECS 전환으로 E-6이 대체(2026-11-16) |
 | D1-2 | 요청을 어떻게 나눌지(LB) | 2대 운영 | 정함 | 스케일 아웃 때 ALB 도입, `/api`·`/ws`는 Core 대상 그룹(2026-11-09) |
 | D1-3 | 어떻게 배포할지 | 2대 운영 | 정함 | 롤링(한 대씩 교체), ECS도 롤링으로 시작(2026-11-09) |
-| D1-4 | Core Redis 영속성 | 2대 운영 | 정함 | AOF `everysec`, `noeviction` + `maxmemory` 상한(2026-11-04) |
+| D1-4 | Core Redis 영속성 | 2대 운영 | 대체 | AOF `everysec`, `noeviction` + `maxmemory` 상한(2026-11-04). ElastiCache라 AOF 없음, E-6이 대체(2026-11-16) |
 | D1-5 | Redis 확장 순서 | D1-1 이후 | 미정 | 복제본 → 용도별 분리 → 클러스터 |
 | D2-1 | 좌석 알림을 모든 인스턴스에 나누는 방법 | 2대 운영 | 구현 | Redis pub/sub relay, 상태를 바꾸는 Lua 안에서 발행하고 좌석 락 삭제(2026-10-28) |
 | D2-2 | Redis 만료 알림 중복 처리 | 2대 운영 | 구현 | 알림을 쓰지 않음. 주문은 DB 청소(SKIP LOCKED), 좌석 선택은 Redis 장부 + Worker(2026-10-28) |
@@ -122,6 +123,7 @@
     쓸 수 없다.
 - **함께 볼 것(2026-11-04)**: 추후 ECS로 가면 앞단 EC2가 없어질 수 있다(D0-3). Redis를 컨테이너로 두면 재시작 때 좌석
   hold가 사라진다.
+- **대체(2026-11-16)**: ECS로 바로 가면서 앞단 호스트가 없어져 [E-6](#e-6-redis-위치queue-포함)이 대체한다(ElastiCache, 보안 그룹).
 - **결정(2026-11-04)**: 앞단 호스트(지금 호스트)의 Redis를 그대로 쓰고 Core 호스트들이 네트워크로 붙는다.
   - 해야 할 것: 보안 그룹으로 Core 호스트에서 오는 6379 접속만 허용하고(인터넷에는 열지 않는다) Redis에 비밀번호를
     건다. 지금 운영 Redis에 비밀번호가 있는지는 저장소 밖 compose라 확인하지 못했다.
@@ -193,6 +195,7 @@
 - **함께 볼 것**: ticket-queue는 부하 테스트 격리 때문에 AOF를 껐다. Core는 저장하는 데이터가 달라서 그 설정을 따라가지
   않는다. ElastiCache는 Valkey와 Redis OSS 2.8.22 이후 버전에서 `appendonly`를 지원하지 않는다(AWS ElastiCache API
   문서 `CacheCluster`). ElastiCache로 가면 대책은 복제본과 좌석 단위 DB 방어선이다.
+- **대체(2026-11-16)**: ElastiCache는 AOF를 지원하지 않아 [E-6](#e-6-redis-위치queue-포함)이 대체한다. `noeviction`은 유지한다.
 - **결정(2026-11-04)**: AOF `everysec`를 켜고, 메모리가 차면 `noeviction`으로 새 쓰기를 거절하며 `maxmemory` 상한을 둔다.
   상한 값은 적용할 때 운영 `INFO memory`로 지금 사용량을 보고 정한다. 설정은 저장소 밖 운영 compose에 둔다(`appendonly yes`,
   `appendfsync everysec`, `maxmemory`, `maxmemory-policy noeviction`, `/data` 볼륨).
@@ -633,13 +636,13 @@
 | E-3 | 평소 꺼 두는 방법 | 정함 | Terraform 변수 하나로 켜고 끈다. 끄면 ALB·NAT·ElastiCache 삭제, ECS 서비스·서버 0, RDS 중지. 무료인 것(VPC, ECS 설정 등)은 남긴다(2026-11-15) |
 | E-4 | 인프라 정의 방식 | 정함 | Terraform. ECS 전환으로 새로 만드는 리소스는 Terraform으로 만들고 지운다. 넣을 범위·상태 파일 위치는 구현 때(2026-11-15) |
 | E-5 | 서브넷과 NAT | 정함 | `awsvpc` + 서버·태스크는 비공개 서브넷 + NAT Gateway(켤 때만 만듦). NAT 1대·서브넷 4개는 추천, RDS의 VPC 확인 뒤 확정(2026-11-15) |
-| E-6 | Redis 위치(Core용·queue용) | 미정 | 각각 ElastiCache. Core는 D1-4 AOF를 포기하고 복제본으로 대신할지 함께 정한다 |
-| E-7 | 비밀값 전달 | 미정 | SSM Parameter Store(표준 무료). ECS가 기동 때 환경 변수로 넣는다 |
-| E-8 | 응답 압축 | 미정 | ALB는 압축하지 않는다(미확인). Core 압축을 다시 켤지(CPU 증가) 정한다 |
-| E-9 | nginx 설정 옮기기 | 미정 | 타임아웃·연결 상한·`/health`는 ALB와 Core Tomcat으로. ALB 유휴 시간 60초는 SockJS 25초 신호로 유지(D1-2) |
-| E-10 | DNS 전환 | 미정 | Cloudflare에서 `oneticket.site`·`queue.oneticket.site`를 ALB 주소(CNAME)로. ALB는 만들 때마다 주소가 바뀌어 Terraform Cloudflare provider로 함께 반영할 수 있다. 프록시를 끄면 E-6의 queue `/state` Cloudflare 캐시가 동작하지 않아 함께 정한다 |
-| E-11 | 배포 | 미정 | GitHub Actions가 새 이미지로 ECS 서비스를 갱신(롤링). 이미지 저장소는 Docker Hub 그대로 또는 ECR |
-| E-12 | Datadog·로그 | 미정 | 서버마다 데몬 서비스로 에이전트 하나씩(지금과 같은 방식). 15초 멈춤 재현 여부를 첫 측정 전에 확인 |
+| E-6 | Redis 위치(Core용·queue용) | 정함 | 둘 다 ElastiCache 노드형(Valkey), 각각 따로 노드 1대·복제본 없음. queue 클러스터 모드는 필요할 때, TLS·비밀번호 대신 보안 그룹. D1-1·D1-4 대체(2026-11-16) |
+| E-7 | 비밀값 전달 | 정함 | SSM Parameter Store 표준(`SecureString`). 값은 사용자가 CLI로 한 번 넣고 Terraform은 이름만, 경로별 실행 역할 분리(2026-11-16) |
+| E-8 | 응답 압축 | 정함 | API 응답은 압축하지 않는다(Core CPU 기준선 유지). FE 페이지는 Next.js가 압축한다(2026-11-16) |
+| E-9 | nginx 설정 옮기기 | 정함 | nginx 기능을 ALB 규칙으로 옮기고 certbot은 없앤다. Core Tomcat·FE Next.js의 연결 유지 시간을 ALB 유휴 60초보다 길게(약 75초). queue `no-store` 헤더는 queue-api가 보낸다(2026-11-16) |
+| E-10 | DNS 전환 | 정함 | `oneticket.site`·`queue`는 ALB로 CNAME(프록시 끔, TTL 60초), `queue-state`는 프록시·캐시 유지. 켤 때 Terraform이 레코드를 만들고 끌 때 지운다(2026-11-16) |
+| E-11 | 배포 | 정함 | Core·queue 이미지는 ECR, FE는 Docker Hub 공개 저장소, GitHub → AWS는 OIDC 역할, 태스크 정의는 앱 저장소(Terraform은 자리와 개수), 새 것 먼저 + 자동 되돌리기 + 기동 유예 180초, 배포 예외에 `ops/terraform`·`ops/datadog`(2026-11-16) |
+| E-12 | Datadog·로그 | 정함 | 서버마다 데몬 에이전트, 앱 → 에이전트는 Unix 소켓, 컨테이너 지표·로그는 Docker에서 직접(로그 파일 상한), `docker` 체크 끄기, RDS·Redis 점검은 전용 에이전트 1개, 대시보드·알림은 이름표로, ALB 접속 로그는 S3에 7일, AWS 연동 13개(2026-11-16) |
 
 ### E-0. 규모 가정
 
@@ -781,7 +784,8 @@
   `apply`하면 다시 중지된다.
 - **감수하는 것**: ALB·NAT Gateway·ElastiCache 블록마다 `count = var.on ? 1 : 0` 같은 조건을 붙여 파일이 조금 복잡해진다. 켜는
   시간은 전부 지우는 방식과 거의 같다. 오래 걸리는 ALB·NAT·Redis 생성과 서버 부팅·Core 기동(152초)은 어느 방식이든 매번 한다.
-  ElastiCache는 지울 때 데이터가 사라지고 새로 만들 때마다 주소가 바뀌어, 태스크 정의의 Redis 주소도 Terraform이 함께 바꾼다.
+  ElastiCache는 지울 때 데이터가 사라진다. 새로 만들 때 주소가 바뀔 수 있어(같은 이름이면 같은지 확인 못 함) Terraform이 켤 때
+  주소를 SSM(`/ticket/prod/<core|queue>/REDIS_HOST`)에 쓰고 태스크 정의는 그 이름만 참조한다(E-11-4, 2026-11-16 고침).
 - **구현 때 확인할 것**:
   - 켤 때 ALB 리스너가 대상 그룹과 연결된 뒤에 서비스 개수를 올린다. 로드 밸런서와 연결되지 않은 대상 그룹으로는 태스크 등록이
     실패할 것으로 본다(추정). Core는 RDS·Redis가 준비된 뒤 뜨게 한다.
@@ -862,7 +866,294 @@
 - **나눌 준비**: queue 키는 `{회차:shard}` hash tag로 128 shard에 나뉘어 있고 Redis Cluster를 고려한 형태다(ticket-queue
   `docs/architecture.md`). ElastiCache 클러스터 모드로 코드 변경 없이 나뉠 가능성이 크다. 회차 단위 키(공개 상태 등)는 한
   노드에 몰리지만 scheduler만 주기적으로 쓴다.
-- **Core Redis는 클러스터로 못 간다**(D1-1 CROSSSLOT). 단일 노드 + 복제본이다. Core와 queue Redis는 계속 따로 둔다.
+- **Core Redis는 클러스터로 못 간다**(D1-1 CROSSSLOT). 단일 노드다. Core가 최대 4대(D3-2)라 노드 1대로 충분하다. Core와
+  queue Redis는 계속 따로 둔다(queue는 Core Redis를 건드리지 않는다, ticket-queue `AGENTS.md`).
+- **결정(2026-11-16)**: Core용·queue용 모두 ElastiCache 노드형으로 각각 따로 둔다.
+  1. **엔진**: Valkey. Redis에서 갈라진 오픈소스로 명령이 같고, AWS 발표 기준 노드형 요금이 Redis OSS보다 약 20% 싸다.
+     Redisson과의 호환은 구현 때 확인한다.
+  2. **노드**: 각각 1대, 복제본 없음. t 계열(크레딧형)은 크레딧이 떨어지면 느려져 측정이 흔들리므로 쓰지 않는다(예:
+     cache.m7g.large, 종류·가격은 구현 때). 복제본은 비용이 2배이고 가용성은 범위 밖이다(D0-1). 유지보수 시간대는 측정하지
+     않는 시간으로 둔다.
+  3. **영속성(D1-4 대체)**: ElastiCache는 Valkey·Redis OSS 2.8.22 이후 AOF를 지원하지 않는다. 노드가 측정 시간에만 존재하고(E-3)
+     하드웨어·패치를 AWS가 맡아 켜진 동안 재시작될 확률은 낮다고 보고 감수한다. 재시작되면 선점·선택·로그인 유지 토큰을
+     잃는다. 판매 정확성의 방어선은 [남은 작업](../todo.md)의 "좌석 단위 DB 방어선"이다. 메모리가 차면 쓰기를 거절하는
+     `noeviction`은 파라미터 그룹으로 유지한다.
+  4. **queue 클러스터 모드**: 지금은 끄고, queue-api 측정에서 Redis 1대가 먼저 막히면 켠다. Lua 스크립트 4개(`join_queue`·
+     `enter_queue`·`advance_queue_state`·`admit_queue_session`)가 한 스크립트 안에서 같은 hash tag 키만 써서 클러스터 모드에서도
+     동작한다(2026-11-16 확인). 켤 때마다 새로 만들므로(E-3) 전환은 Terraform 값과 queue의 Redis 연결 설정(단일 → 클러스터)만
+     바꾸면 되고 데이터 이전이 없다.
+  5. **접근 제어(D1-1의 비밀번호 대체)**: 전송 암호화(TLS)·비밀번호(AUTH)는 끄고, 비공개 서브넷(E-5)에서 Core·queue 태스크의
+     보안 그룹만 6379 접속을 허용한다. ElastiCache는 비밀번호를 걸려면 TLS를 함께 켜야 하는데, TLS는 요청마다 Core CPU(지금의
+     병목)를 더 쓴다. TLS를 켰을 때 CPU가 얼마나 느는지는 나중에 따로 잴 수 있다.
+- **고른 이유**: queue는 클러스터 확장이 필요해 ElastiCache로 간다. 그러면 Core를 컨테이너로 둘 때의 장점이 거의 남지 않는다.
+  - 비용 차이는 측정 시간에만 나서 한 달 몇 달러 수준이다(추정).
+  - 켜는 시간은 queue용과 같이 만들어져 늘지 않는다.
+  - 남는 것은 Core 하나만을 위한 추가 작업이다. 일정한 CPU의 전용 자리, 실행 중에도 바뀌는 태스크 IP를 찾는 장치(Service
+    Connect·Cloud Map), 켜는 순서 처리. ElastiCache는 실행 중 주소가 바뀌지 않아(노드가 교체돼도 접속 주소 유지) 우리 구성에
+    주소 찾기 장치가 필요한 곳이 없다.
+  - 컨테이너의 AOF는 같은 서버에서 다시 뜰 때만 살아남고, 컨테이너는 재시작될 경우(배포, 메모리 초과, 상태 확인 실패, 서버
+    교체)가 더 많아 실제로 데이터를 잃을 가능성은 ElastiCache가 낮다고 본다.
+- **고르지 않은 안**:
+  - Core Redis를 ECS 컨테이너로: 가장 싸고 AOF를 쓸 수 있지만 위 추가 작업이 생긴다. 24시간 켜 둘 때나 상태를 가진 컨테이너
+    운영을 배우는 것이 목적일 때 다시 본다.
+  - 복제본 + 자동 전환: 노드 고장에 대비하지만 비용이 2배이고, 비동기 복제라 전환 순간의 마지막 쓰기는 잃을 수 있다.
+  - ElastiCache Serverless: Core는 hash slot 단위라 좌석 Lua가 CROSSSLOT로 실패한다(D1-1). queue에는 맞는 모양이지만 1대의
+    한계를 잴 수 없고 갑자기 몰릴 때 늘어나는 속도를 확인하지 못했다. 나중에 비교 측정 후보로 둔다.
+  - Core·queue가 한 노드를 같이 쓰기: 노드 1대를 아끼지만 queue가 Core Redis를 건드리지 않는다는 규칙과 부딪히고 부하가 섞인다.
+
+### E-7. 비밀값 전달
+
+- **옮길 비밀값**(`application*.yml`, ticket-queue `deploy/env.example` 기준): Core·queue 공유 `JWT_SECRET`·
+  `ADMISSION_TOKEN_SECRET_KEY`(두 쪽이 같아야 한다), Core만 DB 비밀번호·카카오 `CLIENT_SECRET`·`ADMIN_KEY`·구글
+  `CLIENT_SECRET`·`OAUTH2_REQUEST_COOKIE_KEY`(D2-3), queue-api만 `QUEUE_TOKEN_SECRET`, Datadog 에이전트 `DD_API_KEY`. URL·만료
+  시간·기능 켜기처럼 비밀이 아닌 값은 태스크 정의 `environment`에 그대로 적는다.
+- **동작**: 태스크 정의 `secrets`에 이름(`valueFrom`)만 적으면, 태스크가 뜰 때 ECS 에이전트가 **실행 역할**(task execution role)
+  권한으로 값을 읽어 환경 변수로 넣는다. 앱 코드는 바뀌지 않는다. 권한이 없거나 이름이 틀리면 태스크가 뜨지 않고 오류가 남는다.
+- **결정(2026-11-16)**: SSM Parameter Store 표준 등급, `SecureString`(AWS 기본 키로 암호화).
+  1. **값 넣기**: 사용자가 `aws ssm put-parameter --type SecureString`으로 한 번 넣는다. SSM은 무료라 끌 때 지우지 않는다(E-3).
+     Terraform 파일에는 이름 문자열만 적는다. Terraform이 값을 만들거나, 빈 값으로 만들고 사람이 채우거나,
+     `data "aws_ssm_parameter"`로 읽으면 실제 값이 상태 파일에 평문으로 남는다.
+  2. **이름과 권한**: `/ticket/prod/shared/*`(공유), `/ticket/prod/core/*`, `/ticket/prod/queue/*`, `/ticket/prod/datadog/*`로
+     나누고 실행 역할을 서비스마다 따로 둔다. Core는 shared·core, queue-api는 shared·queue, Datadog 에이전트는 datadog만 읽고,
+     queue-scheduler는 아무것도 읽지 못한다(ticket-queue 규칙 "scheduler에 API 비밀값을 주지 않는다"를 권한으로도 지킨다).
+  3. **값 바꾸기**: ECS는 태스크가 뜰 때만 값을 읽으므로 `put-parameter --overwrite` 뒤 서비스를 다시 배포한다. 공유 값은 롤링
+     중 옛·새 태스크가 다른 값을 쓰게 되므로(D4-1) 꺼 둔 상태에서 바꾸거나 옛 값도 받는 기간을 둔다.
+  4. **Datadog 키**: 지금 키를 그대로 SSM에 넣는다. 2026-11-12에 채팅·compose에 노출된 키지만 교체하지 않기로 했다(2026-11-16 사용자).
+- **고른 이유**: 공유 값을 이름 하나로 Core·queue가 함께 참조해 한쪽만 바꾸는 실수가 없다. 경로별 권한으로 서비스마다 받을 값을
+  제한한다. 비용이 없다. Secrets Manager와 보관·암호화 수준은 같고, 그 요금은 자동 교체·교체 중 두 값 유지·리전 복제·계정 공유
+  값인데 지금 쓰지 않는다.
+- **구현 때 확인할 것**: 표준 등급의 초당 읽기 한도. 태스크 수십 개는 문제없다고 보지만 수천 개를 한꺼번에 띄우는 규모(E-0)에서는
+  높은 처리량 설정(유료)이 필요할 수 있다.
+- **고르지 않은 안**:
+  - 태스크 정의에 직접: 콘솔, 태스크 정의 옛 버전, Terraform 파일·상태 파일에 평문으로 퍼진다.
+  - S3 env 파일: 지금 파일을 거의 그대로 옮기지만 공유 값을 파일마다 두 번 적고 권한이 파일 단위다.
+  - Secrets Manager: 비밀 하나당 월 0.4달러를 꺼 둔 동안에도 낸다. 주기적 교체가 필요해지면 `valueFrom`만 바꿔 옮긴다.
+
+### E-8. 응답 압축
+
+- **지금**: 2026-11-09 사용자당 CPU 작업에서 Core Tomcat 압축을 껐고(`e2bbb57c`, [Core 사용자당 CPU](core-cpu-per-user.md)) 운영
+  nginx가 `gzip`(JSON·JS·CSS, 1,000바이트 이상)으로 압축했다. ECS에서는 nginx가 없고 ALB는 압축하지 않는다(미확인, 구현 때 AWS
+  문서로 확인). FE 페이지는 Next.js 서버(`next start`)가 기본으로 압축하고 `next.config.ts`에 끄는 설정이 없어 영향이 없다.
+- **결정(2026-11-16)**: Core API 응답은 압축하지 않는다.
+- **고른 이유**: 압축은 원래 nginx 몫이라 압축 없이도 Core CPU는 지금 기준선과 같은 조건이고, ECS 전환 효과만 잴 수 있다. 지금
+  병목이 Core CPU다.
+- **감수하는 것**: API 응답이 커진다. 동작은 같고 느린 회선에서만 조금 느려진다. 부하 발생기가 받는 바이트도 는다.
+- **고르지 않은 안**:
+  - Core에서 다시 켜기: 15,000석 좌석 목록 요청 2.3ms 중 JSON·gzip이 1.0~1.3ms였다(11/09 프로파일). 줄인 CPU를 되돌린다.
+  - Cloudflare 프록시로 압축: 무료지만 측정 요청이 Cloudflare를 지나 봇 차단·속도 제한·지연이 섞인다(E-10). 실사용자가 생기면 다시 본다.
+  - CloudFront: 서비스와 요금이 하나 늘어난다.
+
+### E-9. nginx 설정 옮기기
+
+- **결정(2026-11-16)**: 운영 `nginx.conf`(2026-11-09 확인)가 하던 일을 아래로 옮기고 nginx·certbot 컨테이너는 없앤다.
+
+  | nginx가 하던 일 | ECS에서 맡는 곳 |
+  | --- | --- |
+  | 80 → 443 리디렉트 | ALB 80 리스너 리디렉트 규칙 |
+  | HTTPS(Let's Encrypt, certbot) | ALB 443 + ACM 인증서(E-1). certbot 없음 |
+  | `/health` → 200 | ALB 고정 응답 규칙. ALB의 대상 상태 확인은 `/actuator/health/readiness`(D1-2) |
+  | `/api/`, `/ws` → Core | ALB 경로 규칙 `/api/*`, `/ws/*` → Core 대상 그룹. WebSocket은 ALB가 기본 지원 |
+  | `/_next/`, `/` → FE | ALB 기본 규칙 → FE 대상 그룹 |
+  | `gzip` | 하지 않음(E-8) |
+  | `X-Forwarded-For/Proto` | ALB가 붙인다. Core `forward-headers-strategy: framework`는 그대로 |
+  | 프록시 시간 초과 60초 | ALB 유휴 시간 기본 60초. SockJS 25초 신호로 WebSocket 유지(D1-2) |
+  | `worker_connections`, 열린 파일 수 한도 | 필요 없음 |
+  | 접속 로그 | ALB 접속 로그(S3, 선택)는 E-12에서 정한다 |
+  | queue nginx의 `Cache-Control: no-store`, 그 밖 경로 404 | 헤더는 queue-api가 직접 보낸다(지금 queue-api가 보내는지 구현 때 확인). 404는 ALB 규칙 |
+
+- **연결 유지 시간**: ALB는 뒤쪽 서버와 연결을 재사용하므로, 서버가 ALB 유휴 시간(60초)보다 먼저 연결을 닫으면 닫힌 연결에 요청을
+  보내 가끔 502가 난다. 서버 쪽을 더 길게 둔다.
+  - Core: `server.tomcat.keep-alive-timeout: 75s`를 추가한다. 지금은 정하지 않아 기본값(60초로 알고 있음, 확인 필요)이다.
+  - FE: Node 기본값은 5초다. FE 코드는 고치지 않고, ECS 태스크 정의의 실행 명령으로 `next start`에 연결 유지 시간 옵션(약 75초)을
+    넘긴다. 옵션 이름은 구현 때 확인한다.
+
+### E-10. DNS 전환
+
+- **결정(2026-11-16)**:
+
+  | 이름 | 지금 | ECS 뒤 |
+  | --- | --- | --- |
+  | `oneticket.site` | A 52.78.178.36, 프록시 끔 | ALB 주소로 CNAME(최상위 이름은 Cloudflare가 평탄화), 프록시 끔, TTL 60초 |
+  | `queue.oneticket.site` | A 13.124.84.53(옛 IP), 프록시 끔 | 같은 ALB로 CNAME, 프록시 끔. ALB가 이름(host)으로 queue-api에 보낸다 |
+  | `queue-state.oneticket.site` | 프록시 켬, `/state` 1~5초 캐시 | 같은 ALB로 CNAME, 프록시·캐시 유지 |
+  | `www` | 프록시 켬 | 그대로 |
+
+  - ACM 인증서(`oneticket.site`, `*.oneticket.site`)가 세 이름을 모두 덮어 `queue-state`의 Cloudflare Full(strict)도 통과한다.
+  - join·enter는 지금처럼 Cloudflare를 거치지 않는다(ticket-queue의 Cloudflare state API cache 문서).
+  - ALB는 만들 때마다 주소가 바뀌므로(E-3) Terraform Cloudflare provider가 켤 때 레코드 3개를 만들고 끌 때 지운다. 꺼진 동안
+    접속하면 DNS 오류가 난다.
+  - Cloudflare API 토큰은 `oneticket.site`의 DNS 편집만 허용해 Terraform을 실행하는 사용자 PC 환경 변수(`CLOUDFLARE_API_TOKEN`)에 둔다.
+  - 지금의 A 레코드 두 개는 Terraform 밖에서 만든 것이라 첫 전환 때 손으로 지우거나 Terraform으로 가져온다.
+- **고른 이유**: 주 주소와 queue의 프록시를 끄면 측정 요청이 부하 발생기 → ALB → 태스크로만 가서 Cloudflare 봇 차단·속도 제한·지연이
+  섞이지 않는다. `queue-state`는 지금 구조(1~5초 캐시) 그대로 둔다. 켤 때마다 바뀌는 주소를 손으로 고칠 일이 없다.
+- **감수하는 것**: 켠 뒤 TTL만큼(1~2분) 옛 주소를 보는 곳이 있을 수 있다. ALB 주소가 공개된다. Cloudflare 무료 요금제의 요청 시간
+  제한(100초)·압축은 `queue-state`에만 적용된다.
+
+### E-11. 배포
+
+- **지금**: Core·queue·FE 세 저장소의 배포 workflow가 이미지를 Docker Hub에 올리고 SSH로 서버에 들어가 `docker compose up`을 한 뒤,
+  상태 확인이 실패하면 직전 이미지로 되돌린다. ECS에는 SSH로 들어갈 고정 서버가 없어 바꿔야 한다. 세부 결정은 하나씩 정한다.
+- **1. Core·queue 이미지 저장소(2026-11-16 정함)**: ECR. CI가 커밋 해시 태그로 올리고, 최근 이미지만 남기는 정리 규칙을 둔다.
+  S3 게이트웨이 엔드포인트(무료)를 만들어 이미지 데이터가 NAT를 거치지 않게 한다.
+  - 고른 이유: 서버가 IAM 권한만으로 받아 Docker Hub 비밀번호를 ECS에 둘 필요가 없다. E-0 규모로 서버 수십 대가 NAT IP 하나로
+    동시에 받을 때 Docker Hub 받기 횟수 제한(숫자는 구현 때 확인)과 NAT 데이터 요금이 문제가 되지 않는다. 같은 리전이라 받는
+    시간이 줄어 새 서버가 요청을 받기까지의 시간(E-2, 약 4~5분)이 준다. 기본 취약점 검사가 무료다.
+  - 감수하는 것: Core·queue 배포 workflow의 로그인·올리기 단계를 바꾼다. 저장 요금(GB당 월 약 0.1달러, 월 1달러 안팎 추정)이
+    꺼 둔 동안에도 나간다.
+  - 고르지 않은 안: Docker Hub 그대로(서버 4~5대에서는 동작하지만 위 문제가 남는다), GHCR(외부에서 NAT로 받고 인증이 필요한
+    점이 Docker Hub와 같다).
+- **2. FE 이미지(2026-11-16 정함)**: ECS FE 서비스가 Docker Hub 공개 저장소의 `ticket-fe:latest`를 인증 없이 받는다. FE 배포
+  workflow는 FE 저장소에 있어 바꾸지 않는다.
+  - 고른 이유: FE 태스크는 1개라 ECR을 고른 이유(동시 받기 제한, NAT 요금)가 해당하지 않는다. 공개 저장소라 인증 설정도 없다.
+  - 감수하는 것: 켤 때마다 그 시점의 최신 FE를 받고, 켜진 동안 FE가 새로 올리면 FE 서비스를 다시 배포해야 반영된다. `latest`는
+    덮어써지는 이름이라 직전 FE로 되돌리기 어렵다(FE는 측정 대상이 아니다). FE workflow의 SSH 단계는 ECS 전환 뒤 실패하므로
+    [FE 변경 요청](fe-change-requests.md) 4에 적었다.
+  - 고르지 않은 안: ECR pull-through cache(Docker Hub 인증 정보를 Secrets Manager에 둬야 한다), FE가 ECR에 올리기(FE 저장소 변경).
+- **3. GitHub → AWS 인증(2026-11-16 정함)**: OIDC 역할. GitHub용 IAM 사용자와 영구 접근 키는 만들지 않는다.
+  - 구성: 계정에 GitHub OIDC 공급자(`token.actions.githubusercontent.com`, 대상 `sts.amazonaws.com`)를 한 번 등록하고, 배포 역할을
+    Core(`ticket-core`)·queue(`ticket-queue`)용으로 하나씩 둔다. 신뢰 조건은 저장소별 `master` 브랜치(`sub`가
+    `repo:ticket-project/<저장소>:ref:refs/heads/master`와 정확히 같을 때)만 허용한다. 권한은 자기 ECR 저장소 올리기와 자기 ECS
+    태스크 정의 등록, 서비스 갱신·조회, 자기 실행·태스크 역할 넘기기(`iam:PassRole`)로 좁힌다(4번 배포 흐름). 공급자·역할은 무료라 Terraform으로 만들고 꺼 둘 때도
+    남긴다. workflow에는 `permissions: id-token: write`와 역할 ARN만 적는다.
+  - 고른 이유: GitHub에 영구 비밀값이 없고, 실행마다 받는 임시 키(1시간)라 새어도 피해가 짧다. 저장소 비밀값은 브랜치 구분 없이
+    읽히지만 OIDC 조건은 다른 브랜치·저장소의 실행을 거절한다. 키 교체 작업이 없다. AWS 권장 방식이다.
+  - 감수하는 것: 처음 설정(공급자, 신뢰 조건, `id-token` 권한)이 조금 복잡하고, 조건이 틀리면 `sts:AssumeRoleWithWebIdentity` 거부만
+    나와 원인을 직접 비교해야 한다. 와일드카드 조건(`repo:ticket-project/*` 등)은 쓰지 않는다.
+  - 고르지 않은 안: IAM 사용자 접근 키(영구 키가 GitHub 비밀값에 남고 교체를 사람이 챙긴다. 사용자 키로 역할을 빌리는 방식도 영구
+    키가 남는 점은 같다).
+  - 옛 서버가 없어지면 Core·queue 저장소의 SSH 키·서버 주소·Docker Hub 비밀번호 비밀값을 지운다. FE 저장소 비밀값은 그대로 둔다.
+- **4. 배포 흐름(2026-11-16 정함)**: 태스크 정의(설명서)는 각 앱 저장소가 갖고, Terraform은 "자리"(네트워크, ALB, 서버 묶음,
+  ElastiCache, 역할, ECS 서비스의 껍데기와 개수)만 갖는다.
+  - 나누기: Core는 `ticket` 저장소, queue-api·scheduler는 `ticket-queue` 저장소에 태스크 정의 JSON을 둔다(파일 이름은 구현 때).
+    Terraform의 ECS 서비스에는 태스크 정의 변경을 무시하는 설정(`lifecycle { ignore_changes = [task_definition] }`)을 두고 개수만
+    맞춘다. 서비스를 처음 만들 때 쓸 첫 태스크 정의를 어떻게 줄지는 구현 때 정한다.
+  - 배포: 병합되면 CI가 이미지를 ECR에 커밋 태그로 올리고, JSON의 이미지 자리를 그 커밋으로 채워 태스크 정의 새 버전을 등록한 뒤
+    서비스를 그 버전으로 바꾸고 안정될 때까지 기다린다. 꺼져 있어도(개수 0) 같은 순서로 서비스의 태스크 정의만 바꿔 두고 끝나며,
+    다음에 켜면 그 버전이 뜬다. `DD_VERSION`은 태스크 정의에 커밋을 그대로 넣는다.
+  - Terraform이 만든 것의 이름: 실행 역할·로그 그룹·SSM 비밀값 이름은 고정 이름으로 만들어 JSON에 그대로 적는다. 켤 때마다 바뀔 수
+    있는 ElastiCache 주소는 Terraform이 SSM `/ticket/prod/<core|queue>/REDIS_HOST`에 쓰고, JSON은 `secrets`의 `valueFrom`으로 그
+    이름만 참조한다. 태스크가 뜰 때 ECS가 그 시점 주소를 읽는다(E-7과 같은 방식). Terraform은 SSM 값만, 앱 저장소는 JSON만 바꿔
+    서로 덮어쓰지 않는다.
+  - 고른 이유: 태스크 정의(이미지, CPU·메모리, 환경 변수, 비밀값 이름)는 앱 실행 설정이라 코드와 같은 PR에서 바뀌어야 한다.
+    Terraform이 가지면 새 환경 변수가 필요한 코드마다 Terraform을 먼저 apply해야 하고, Terraform이 `ticket`에 있어 queue 설정도
+    `ticket` 저장소에서 고쳐야 한다. 태스크 정의 버전마다 정확한 커밋이 적혀 ECS 자동 되돌리기와 손 되돌리기가 그대로 된다. AWS
+    공식 배포 액션(`amazon-ecs-deploy-task-definition`)과 같은 흔한 방식이다.
+  - 감수하는 것: 배포 역할에 태스크 정의 등록과 `iam:PassRole`이 더 필요하다(자기 서비스·역할로 한정). Terraform이 만든 것의 이름이
+    JSON에도 적혀 이름을 바꾸면 두 곳을 고친다.
+  - 고르지 않은 안: Terraform이 태스크 정의를 갖고 배포는 `prod` 같은 고정 이름표를 옮긴 뒤 다시 띄우기(배포와 Terraform이 충돌하지
+    않고 배포 권한이 가장 좁지만, 위 이유와 함께 자동 되돌리기 뒤 이름표를 따로 되돌려야 한다). CI가 Terraform을 실행(CI에 인프라
+    전체 권한과 상태 파일이 필요하다).
+- **5. 롤링 방식(2026-11-16 정함)**: 새 것 먼저(최소 100%, 최대 200%, ECS 기본값) + 배포 회로 차단기(새 태스크가 계속 정상이 안
+  되면 직전 태스크 정의로 자동 되돌림, workflow는 실패) + 기동 유예 180초(`healthCheckGracePeriodSeconds`).
+  - 기동 유예: Core 기동이 약 152초(D1-3)라 유예가 없으면 켜지는 중에 ALB 상태 확인 실패로 태스크가 죽고 다시 뜨기를 반복한다.
+    queue-api 기동 시간은 잰 적이 없어 구현 때 확인한다.
+  - 고른 이유: 배포 중 처리 능력이 줄지 않고 Core가 1대여도 끊기지 않는다. 지금 workflow가 손으로 짠 "실패하면 직전 이미지로"를
+    ECS가 대신한다. 배포는 대부분 꺼져 있을 때(개수 0) 일어나고 측정 중에는 하지 않아, 이 설정은 켜 둔 채 다시 배포할 때만 쓰인다.
+  - 감수하는 것: 배포 중 서버가 태스크 수만큼 잠깐 더 뜬다(서버 부팅 + Core 기동, 약 5분 추정).
+  - 이어지는 값: ALB 대상 해제 대기 약 40초(D1-2), `stopTimeout` 40초·직전 버전 호환 규칙(D4-1).
+  - 고르지 않은 안: 하나씩 새 것 먼저(최대 150%, 서버는 1대만 더 뜨지만 시간이 태스크 수만큼 늘어난다), 옛 것 먼저(최소 50%,
+    서버가 늘지 않지만 처리 능력이 절반이 되고 Core 1대면 잠깐 0대가 된다).
+- **6. 배포 예외 경로(2026-11-16 정함)**: Core 배포 workflow `paths-ignore`에 `ops/terraform/**`·`ops/datadog/**`를 더한다.
+  `ops/**` 전체는 넣지 않는다. 태스크 정의 JSON은 바뀌면 배포가 돌아야 하므로 예외 경로 밖에 둔다(위치는 구현 때). Terraform은 CI가
+  아니라 사용자가 apply하고(E-3·E-4), Datadog 정의는 화면에 직접 넣는다. 지금은 `ops/`가 예외에 없어 Datadog JSON만 바꿔도 Core가
+  배포된다. queue 저장소는 Terraform·Datadog 정의 폴더가 없어 더할 것이 없고, 태스크 정의 JSON은 예외 밖에 둔다.
+
+### E-12. Datadog·로그
+
+- **에이전트 배치**: 서버마다 데몬 서비스로 하나(E-2에서 정함).
+- **2. 앱 → 에이전트 연결(2026-11-16 정함)**: Unix 소켓. 에이전트와 Core·queue 태스크가 서버 폴더 `/var/run/datadog`를 함께 연결하고
+  (앱은 읽기 전용), 앱 태스크 정의에 `DD_TRACE_AGENT_URL=unix:///var/run/datadog/apm.socket`,
+  `DD_DOGSTATSD_URL=unix:///var/run/datadog/dsd.socket`을 넣는다.
+  - 왜 필요한가: `awsvpc`(E-5)에서는 태스크마다 IP가 따로라 앱의 `localhost`가 서버의 에이전트가 아니다.
+  - 고른 이유: [Datadog ECS APM 문서](https://docs.datadoghq.com/containers/amazon_ecs/apm/)가 권장한다. 네트워크를 타지 않아 보안
+    그룹·IP를 신경 쓰지 않고, 서버 IP를 알아내려고 EC2 정보 주소(IMDS)에 접근하거나 Core 시작 명령을 바꾸지 않으며, 설정이 앱
+    저장소의 태스크 정의(E-11-4) 안에서 끝난다.
+  - 고르지 않은 안: 서버 IP로 보내기(시작 때 IMDS나 ECS 메타데이터 파일로 서버 IP를 알아내 `DD_AGENT_HOST`에 넣는다. 문서상 Windows,
+    root가 아닌 에이전트, 서버 폴더 연결 금지 정책일 때 쓴다), 태스크마다 에이전트 붙이기(E-2의 서버당 하나와 어긋나고 Core와
+    자원을 나눠 쓴다).
+  - 반대 방향(에이전트가 Core `/actuator/prometheus`를 읽는 openmetrics 수집)은 네트워크를 타므로 Core 태스크 보안 그룹에 ECS
+    서버에서 오는 8080을 허용한다.
+- **3. 컨테이너 지표·로그(2026-11-16 정함)**: 지금처럼 서버의 에이전트가 Docker에서 직접 읽는다. 지표는 컨테이너별 CPU·메모리·
+  재시작·켜진 시간에 ECS 서비스·태스크 태그가 붙고, 로그는 Docker가 서버에 쓰는 로그 파일을 에이전트가 읽어 보낸다. 태스크 정의의
+  로그 설정에 파일 크기 상한(예: `max-size` 10MB, `max-file` 3)을 둬 측정 중 서버 디스크가 차지 않게 한다.
+  - 고른 이유: 지금 방식 그대로이고 추가 비용이 없으며 몇 초 안에 도착한다.
+  - 고르지 않은 안: CloudWatch Logs + 전달 Lambda(GB당 수집 요금과 Lambda 호출이 붙고 늦다. Datadog 없이 AWS 콘솔에서 볼 수 있는
+    장점은 있다), FireLens(태스크마다 Fluent Bit 컨테이너, 주로 Fargate용), CloudWatch Container Insights(지표마다 요금).
+  - Docker 수집이 11/10의 15초 멈춤 원인이었던 점은 4에서 다룬다.
+- **4. 15초 멈춤 대응(2026-11-16 정함)**: 2026-11-10 운영에서 에이전트 `docker` 체크가 15초마다 `dockerd`·`containerd`를 약 1코어
+  1~2초 깨워(한 번 779ms) 2 vCPU 서버의 측정을 흔들었다. ECS 서버도 c6i.large·Docker라 같은 일이 생길 수 있다(추정).
+  1. `docker` 체크는 처음부터 끈다. 에이전트 태스크 정의의 환경 변수로 자동 활성 목록에서 뺀다(변수 이름은 구현 때 Datadog 문서로
+     확인). CPU·메모리·OOM·I/O·네트워크·스레드·켜진 시간은 `container` 체크(`container.*`)로 남는다. 빠지는 컨테이너 수·이미지·
+     Docker 디스크·Docker 이벤트는 ECS 서비스 지표(8)·서버 디스크 지표·ECS 서비스 이벤트로 대신한다. `container.restarts`는 문서엔
+     있지만 2026-11-12 Core 서버에서 들어오지 않았다고 기록했으므로 ECS에서 다시 확인한다.
+  2. 첫 측정 전에 무부하에서 SSM Session Manager로 서버에 들어가 `top -b -d 1`을 60초 기록하고 15초 간격으로 튀는 프로세스가 없는지
+     본다.
+  3. openmetrics 수집(Core `/actuator/prometheus`를 15초마다 전부 읽음)이 Core java 50~70% 튐(한 번 199ms, 11/10 시각만 겹침)의
+     원인인지 확인한다. 무부하에서 `top -b -d 1`을 켜 둔 채 `curl -s localhost:8080/actuator/prometheus | wc -c`를 7초 간격 5번
+     실행해 그때마다 튀면 확정이고, 확정되면 읽는 지표를 필요한 것(Hikari, HTTP 요청, JVM, Tomcat 스레드 등)으로 줄인다. 설정은
+     Core 태스크 정의 라벨이라 Core 저장소에서 고친다(E-11-4).
+- **5. RDS·Redis 점검(2026-11-16 정함)**: 점검 전용 에이전트를 일반 ECS 서비스(개수 1)로 따로 두고 기타용 서버에 띄운다(배치 조건).
+  이 에이전트만 `postgres`(RDS, 11/12에 만든 읽기 전용 `datadog` 계정)와 `redisdb`(Core·queue ElastiCache 둘)를 돌린다. 서버마다 뜨는
+  데몬 에이전트는 설정 하나로 자기 서버만 본다.
+  - 왜 필요한가: 데몬 에이전트는 모든 서버에 같은 설정으로 떠서, 거기에 점검을 넣으면 서버 수만큼 RDS·Redis에 접속해 지표가 겹치고
+    측정 때 보는 RDS 연결 수가 흐려진다.
+  - 주소·비밀번호: 점검 전용 에이전트의 태스크 정의는 인프라라 Terraform이 갖고, 켤 때 만든 ElastiCache 주소와 RDS 주소를 넣는다.
+    `datadog` DB 비밀번호는 SSM `/ticket/prod/datadog/` 아래에 두고 `secrets`로 넣는다(E-7). 설정 파일을 만드는 구체적 방법은 구현 때
+    Datadog 문서로 정한다. 보안 그룹은 기타용 서버 → RDS 5432, ElastiCache 6379를 허용한다. RDS 연결은 1~2개 는다(최대 79,
+    Core 최대 40).
+  - 고른 이유: ECS에서 흔한 방식이다. Datadog의 RDS Database Monitoring 자동 설치(Quick Install)도 에이전트를 ECS에 따로 띄운다
+    ([문서](https://docs.datadoghq.com/database_monitoring/setup_postgres/rds/)). Kubernetes의 클러스터 체크는 ECS에서 쓸 수 없다.
+    지금 대시보드·알림이 쓰는 `postgresql.*`·`redis.*` 지표가 그대로 들어온다.
+  - 감수하는 것: 기타용 서버에 에이전트가 2개 떠서 그 서버의 기본 지표가 조금 겹친다. 기타용 서버가 죽으면 점검 지표가 빈다.
+  - 고르지 않은 안: 데몬 설정을 서버 묶음별로 둘로 나누기(서버 이름표·배치 조건 두 개가 필요하고 흔한 모양이 아니다), queue-scheduler
+    태스크 라벨에 점검 붙이기(queue 앱 설정에 Core DB 점검이 섞인다), 점검 없이 CloudWatch만(1분 단위이고 락·상태별 연결·Redis 응답
+    지연이 빠져 대시보드 2개·알림 3개를 다시 만든다).
+- **6. 대시보드·알림(2026-11-16 정함)**: ECS에서는 서버를 켤 때마다 새로 만들어 고정 서버 이름(`host:ticket-core-prod` 등)이 없어지므로
+  이름표 네 가지로 찾게 바꾼다. 앱은 `service`(지금 그대로), 컨테이너는 에이전트가 붙이는 ECS 태스크 이름(`task_family`), 서버는 시작
+  템플릿의 EC2 태그를 에이전트가 읽어 붙이는 역할 표시(`role:measure`·`role:misc`), DB·Redis 점검은 점검 설정의 이름표(`redis:core`·
+  `redis:queue`). 서버별로 볼 때는 역할로 거른 뒤 서버별로 나눈다.
+
+  | 지금 알림(`ops/datadog/monitors`) | 바꾼 뒤 |
+  | --- | --- |
+  | Core 서버 CPU·부하·메모리·디스크 4개 | `role:measure` 서버, 서버마다 따로 판정 |
+  | Core 에이전트 체크 실패 | `role:*` 서버의 에이전트 |
+  | Core 컨테이너 OOM | `task_family:ticket-be` |
+  | 컨테이너 6개 중 빠진 것(nginx·certbot 포함) | ECS 서비스별 실행 중 태스크 수 < 원하는 수가 5분 이상(ECS 지표는 8) |
+  | 컨테이너 재시작 반복(켜진 시간 < 10분) | 없앤다. 배포·확장마다 새 컨테이너라 늘 울린다. 계속 죽는 경우는 위 알림과 배포 자동 되돌리기(E-11-5)가 잡는다 |
+  | Core EC2 켜져 있음(끄기 잊음) | `role:*` 서버가 6시간 넘게 1대 이상 |
+  | queue Redis 메모리 높음, 거절된 연결 | `redis:queue` |
+
+  - 대시보드: 부하 테스트 개요의 nginx 지표 3개(연결 수, 초당 요청, 대기 연결)는 Core 쪽 지표(Tomcat 연결·스레드, HTTP 요청 수, 15초
+    단위)와 ALB 지표(요청 수, 활성 연결, 응답 시간, 5xx)로 바꾼다. ALB 지표는 CloudWatch를 거쳐 1분 단위로 몇 분 늦게 도착하므로
+    (지연 미확인) 측정 중 판단은 Core 지표로 하고 ALB 지표는 끝난 뒤 확인용으로 쓴다.
+  - 알림은 지금처럼 받는 곳 없이 상태만 본다. 고치는 시점은 ECS로 처음 켜는 날이다(먼저 고치면 지금 EC2 운영 알림이 깨진다).
+    원본 `ops/datadog` JSON을 고쳐 Datadog에 넣고, 이 경로는 배포 예외다(6).
+- **7. ALB 접속 로그(2026-11-16 정함)**: 켜 둔 동안 S3에만 남기고 7일 뒤 자동 삭제한다. Datadog으로는 보내지 않는다.
+  - 무엇인가: 요청마다 한 줄(시각, IP, 경로, ALB·Core 응답 코드를 따로, ALB 대기·Core 처리·응답 시간을 따로, 보낸 태스크)이 5분마다
+    S3 파일로 쌓인다. 로그 기능은 추가 요금이 없고 S3 저장 요금만 나온다.
+  - 구성: 로그용 S3 버킷(무료에 가까워 끌 때도 남김)과 7일 삭제 규칙, ALB가 쓸 수 있는 버킷 정책(AWS 문서의 정해진 모양). ALB는 켤
+    때마다 새로 만들므로(E-3) Terraform이 매번 같은 설정으로 켠다. 볼 때는 그 시간대 파일을 받거나 Athena로 검색한다.
+  - 고른 이유: E-9의 연결 유지 시간 어긋남 같은 가끔 생기는 502는 "Core 응답 코드가 빈 502"로 이 로그에서만 확인된다. 느린 원인을
+    ALB와 Core로 나눠 볼 수 있다. 나중에 발견되는 문제라 미리 남겨야 하고, 측정 몇 시간분은 몇 센트 수준이다(추정).
+  - 고르지 않은 안: 끔(문제가 생기면 재현을 기다려야 한다), Datadog으로도 보내기(측정 중 시간당 수백만 줄이 가고, 학생 팩의 로그 색인
+    무료 범위를 확인하지 못했다. 2026-11-12 nginx 정상 응답 로그를 색인에서 뺀 것과 같은 이유).
+- **8. Datadog AWS 연동(2026-11-16 정함)**: 지금 켠 8개(EC2, EBS, RDS, Lambda, CloudWatch Logs, ALB, ElastiCache, Billing)에 우리가 쓰는
+  서비스 5개를 더해 13개로 한다.
+
+  | 추가 | 얻는 것 | 조건 |
+  | --- | --- | --- |
+  | ECS | 서비스별 원하는·실행 중·대기 태스크 수(6의 알림) | — |
+  | NAT Gateway | 지나간 데이터 양, 연결 수, 끊긴 연결 | — |
+  | Auto Scaling | 서버 묶음의 원하는·실행 중 서버 수 | 서버 묶음의 그룹 지표 수집을 켠다(무료) |
+  | Certificate Manager | 인증서 만료까지 남은 일수 | — |
+  | S3 | 버킷 크기·파일 수(ALB 로그, Terraform 상태 파일) | 저장량 지표만. 요청 지표는 S3 쪽 유료라 켜지 않는다 |
+
+  - 비용: Datadog 쪽은 학생 팩 안에서 무료다(EC2 서버는 호스트 한도 10에 든다). AWS 쪽은 Datadog이 지표를 읽을 때 CloudWatch 조회
+    요금(지표 1,000개당 약 0.01달러, 기본 10분마다)이 붙지만 리소스가 켜 둔 동안만 있어 측정 한 번에 몇 센트 수준이다(추정).
+  - 넣지 않는 것: 지표가 없거나 쓰지 않는 서비스(ECR, SSM, IAM, VPC, CloudFront, Route 53 등), AWS 쪽 유료인 ECS Container Insights와
+    S3 요청 지표. 서비스 사용량·한도(EC2 vCPU 한도 등, E-0)는 Datadog 지원 여부를 구현 때 확인한다.
+  - Datadog 연동 IAM 역할에 새 서비스 읽기 권한이 있는지 확인한다(2026-11-12 권장 정책으로 만들었다면 대부분 들어 있다). 연동 설정은
+    서버와 무관해 ECS 전환 전에 켜도 된다.
 
 ## 결정 뒤 구현할 것
 
