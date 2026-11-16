@@ -70,9 +70,10 @@ DB 왕복 하나가 Spring Data·Hibernate·드라이버·Datadog 계측을 지�
 ### F-1. 주문 키와 선점 키를 시간순 UUID(v7)로 만든다
 
 - **왜**: 무작위 키는 인덱스의 아무 페이지에나 들어가 RDS가 페이지를 읽고 WAL에 페이지 전체를 쓴다. 시간순 키는 늘 같은 구간에 들어간다(로컬 11-06: 2,000건에 인덱스 디스크 읽기 1,933 → 7번).
-- **바꿀 곳**: booking 모듈의 키 생성 클래스 하나를 `PendingOrderCreator`(주문 키)와 `HoldRegistry`(선점 키)가 쓴다.
+- **바꿀 곳**: booking 모듈의 키 생성 클래스 하나(`TimeOrderedKeys`)를 `PendingOrderCreator`(주문 키)와 `CreateOrderUseCase`(선점 키)가 쓴다.
 - **만드는 법**(RFC 9562): 상위 64비트 = 주입한 `Clock`의 epoch 밀리초 48비트 | 버전 `0111` | 무작위 12비트, 하위 64비트 = variant `10` | 무작위 62비트. 무작위는 `SecureRandom`. 문자열은 지금처럼 접두어 + 하이픈 없는 32글자라 migration이 없다.
 - **효과**: Core CPU는 거의 없다. 주문 INSERT p50 약 0.6 → 0.3ms(추정), RDS 디스크 읽기·WAL 감소.
+- **고르지 않은 것**: `uuid-creator` 같은 라이브러리는 함수 하나 때문에 의존성이 늘고, Hibernate `UuidVersion7Strategy`는 도메인 코드가 Hibernate에 기대게 된다.
 
 ### 하지 않기로 한 것
 
