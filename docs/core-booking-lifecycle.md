@@ -173,7 +173,7 @@ CancelOrderUseCase / ExpireOrderUseCase
   -> OrderTerminationService
        -> CANCELED 또는 EXPIRED 전이
        -> 취소면 좌석 임대 기한을 지금으로 당긴다(만료는 기한이 이미 지났다)
-       -> hold history 저장
+          (hold history는 2026-11-09부터 쓰지 않는다)
        -> 같은 트랜잭션 안에서 OrderTerminated 이벤트 발행
   -> DB 커밋 및 connection 반환
   -> BookingEventListeners.on(OrderTerminated) (@ApplicationModuleListener, 커밋 후, 트랜잭션 없음)
@@ -218,11 +218,13 @@ D2-2). 각 만료는 자기 정보가 있는 저장소에서 처리한다.
   않은 만료 주문 하나를 잡는다(`OrderRepository.findNextExpirableForUpdateSkipLocked`). 같은 주문을 두 번 처리하지
   않고 서로 기다리지 않으며, 인스턴스 하나가 죽으면 DB가 롤백하며 잠금을 풀어 남은 인스턴스가 잡는다.
 - 실패한 주문은 롤백으로 다시 첫 대상이 되므로 id 커서로 지나가 뒤의 주문을 처리하고, 다음 순회에서 다시
-  시도한다. 어느 주문인지 모르는 실패(커밋 실패 등)는 그 순회를 멈춘다. 순회당 상한은 두지 않는다.
+  시도한다. 어느 주문인지 모르는 실패(커밋 실패 등)는 그 순회를 멈춘다. 순회당 상한은 두지 않는다. 커밋 때마다
+  실패하는 주문이 있으면 다음 순회도 같은 주문에서 멈춘다([남은 작업](todo.md)의 "청소가 커밋 실패 주문에서 멈춤").
 - `Order.expire(now)`는 **만료 시각이 지나기 전에는 만료시키지 않는다.**
 - 좌석은 hold 키 TTL로 만료 시각에 풀린다. 청소가 늦어 생기는 것은 `EXPIRED` 반영과 `RELEASED` 알림의 지연뿐이다.
-  주문이 살아 있는지는 만료 시각으로 판단하므로(주문 취소·상태 조회, 그리고 같은 회원의 새 주문이 막혔을 때의
-  즉시 만료) 판매 정합성은 청소 주기와 무관하다. 결제를 붙이면 결제 확정도 만료 시각을 비교한다.
+  주문이 살아 있는지는 만료 시각으로 판단하므로(주문 취소·상태 조회) 판매 정합성은 청소 주기와 무관하다. 결제를
+  붙이면 결제 확정도 만료 시각을 비교한다. 같은 회원·회차의 새 주문은 예외다 — 청소 전의 만료 PENDING이 유일
+  인덱스로 `E5004`를 낸다(2026-11-09부터, 위 "주문 생성").
 - 지표: `booking_order_expiration_delay_seconds`(만료 시각 뒤 청소가 잡기까지), `booking_order_expiration_failures_total`.
 
 **좌석 선택 만료 — Redis 장부.** 선택권은 선택 키 TTL(5분)이 푼다. 다른 사용자 화면에 "좌석 비었음"을 알리는
