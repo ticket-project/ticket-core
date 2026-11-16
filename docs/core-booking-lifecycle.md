@@ -48,7 +48,7 @@ CreateOrderUseCase          (POST /api/v1/orders)
         2026-11-09)
      -> show PerformanceSaleInfoApi: 요청 좌석의 표시 snapshot(등급 코드/이름, 좌석 라벨,
         공연명·회차 시작 시각·공연장 이름) 조회 — 가격 자체는 이 snapshot이 아니라 아래 PerformanceSeat에서 온다
-  -> HoldRegistry로 Redis 좌석 hold 생성. Lua 한 번으로 요청 좌석이 모두 본인 selection인지 확인하고, 좌석 키가
+  -> holdStore.saveIfAbsent로 Redis 좌석 hold 생성. Lua 한 번으로 요청 좌석이 모두 본인 selection인지 확인하고, 좌석 키가
      하나도 없을 때만 좌석 키·점유 인덱스·메타를 쓴다. 본인 selection이 아니면 E4006이고, 선택 시간이 지나 풀린
      것인지(E4007)는 실패했을 때만 선택 기록을 따로 읽어 가른다
   -> PendingOrderCreator

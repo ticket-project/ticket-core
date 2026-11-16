@@ -1,6 +1,5 @@
 package com.ticket.booking.hold.domain;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -10,14 +9,4 @@ import java.util.List;
  * <p>유효 시간은 도메인이 결정하고 {@code expiresAt}으로 표현한다. 이 값을 Redis TTL로 적용하는 일은 {@code booking.hold.persistence}의
  * {@code RedissonHoldStore}가 한다. 같은 업무 TTL을 infra에 다시 정의하지 않는다.
  */
-public record Hold(String holdKey, Long memberId, Long performanceId, List<Long> seatIds, LocalDateTime expiresAt) {
-    public static Hold create(
-            final String holdKey,
-            final Long memberId,
-            final Long performanceId,
-            final List<Long> seatIds,
-            final LocalDateTime now,
-            final Duration ttl) {
-        return new Hold(holdKey, memberId, performanceId, List.copyOf(seatIds), now.plus(ttl));
-    }
-}
+public record Hold(String holdKey, Long memberId, Long performanceId, List<Long> seatIds, LocalDateTime expiresAt) {}
