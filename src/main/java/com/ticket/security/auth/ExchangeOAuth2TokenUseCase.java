@@ -29,37 +29,8 @@ public class ExchangeOAuth2TokenUseCase {
         }
     }
 
-    public record Output(String accessToken, String tokenType, long expiresIn, Long memberId) {
-        @Override
-        public String toString() {
-            return "Output["
-                    + "accessToken="
-                    + redact(accessToken)
-                    + ", tokenType="
-                    + tokenType
-                    + ", expiresIn="
-                    + expiresIn
-                    + ", memberId="
-                    + memberId
-                    + ']';
-        }
-    }
-
-    public record Result(Output output, String refreshToken, long refreshTokenExpiresIn) {
-        @Override
-        public String toString() {
-            return "Result["
-                    + "output="
-                    + output
-                    + ", refreshToken="
-                    + redact(refreshToken)
-                    + ", refreshTokenExpiresIn="
-                    + refreshTokenExpiresIn
-                    + ']';
-        }
-    }
-
-    public Result execute(final Input input) {
+    /** 새 토큰 한 쌍을 돌려준다. refresh token은 쿠키로만 내보내야 하므로 응답 본문 변환은 컨트롤러가 한다. */
+    public IssuedAuthTokens execute(final Input input) {
         final Long memberId = oauth2AuthCodeStore
                 .consumeCode(input.code())
                 .orElseThrow(() -> new AuthException(SecurityErrorCode.E1000, "유효하지 않거나 만료된 인증 코드입니다."));
@@ -69,17 +40,6 @@ public class ExchangeOAuth2TokenUseCase {
         } catch (final NotFoundException exception) {
             throw new AuthException(SecurityErrorCode.E1000, "유효하지 않거나 만료된 인증 코드입니다.");
         }
-        final IssuedAuthTokens result = authTokenIssuer.issueTokens(member.memberId(), member.role());
-        return new Result(
-                new Output(result.accessToken(), result.tokenType(), result.expiresIn(), result.memberId()),
-                result.refreshToken(),
-                result.refreshTokenExpiresIn());
-    }
-
-    private static String redact(final String value) {
-        if (value == null) {
-            return "null";
-        }
-        return "[REDACTED]";
+        return authTokenIssuer.issueTokens(member.memberId(), member.role());
     }
 }

@@ -49,15 +49,8 @@ class RefreshAuthTokenUseCaseTest {
         when(memberAccountApi.getActiveIdentity(3L)).thenReturn(member);
         when(authTokenIssuer.issueTokens(1L, "MEMBER")).thenReturn(response);
 
-        RefreshAuthTokenUseCase.Result result = useCase.execute(new RefreshAuthTokenUseCase.Input(refreshToken));
-        RefreshAuthTokenUseCase.Output output = result.output();
-
-        assertThat(output.accessToken()).isEqualTo(response.accessToken());
-        assertThat(output.tokenType()).isEqualTo(response.tokenType());
-        assertThat(output.expiresIn()).isEqualTo(response.expiresIn());
-        assertThat(output.memberId()).isEqualTo(response.memberId());
-        assertThat(result.refreshToken()).isEqualTo("new-refresh-token-value");
-        assertThat(result.toString()).doesNotContain("access-token-value").doesNotContain("new-refresh-token-value");
+        assertThat(useCase.execute(new RefreshAuthTokenUseCase.Input(refreshToken)))
+                .isSameAs(response);
         verify(refreshTokenStore).consume(refreshToken);
         verify(memberAccountApi).getActiveIdentity(3L);
         verify(authTokenIssuer).issueTokens(1L, "MEMBER");
