@@ -51,7 +51,7 @@ class BookingPreflightReaderTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 3, 15, 19, 0);
     private static final long PERFORMANCE_ID = 1L;
     private static final long MEMBER_ID = 20L;
-    private static final RequestedSeatIds SEAT_IDS = RequestedSeatIds.from(List.of(10L, 20L));
+    private static final RequestedSeatIds SEAT_IDS = new RequestedSeatIds(List.of(10L, 20L));
 
     @Mock
     private PerformanceSalesPolicyRepository performanceSalesPolicyRepository;
