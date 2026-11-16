@@ -89,7 +89,8 @@ Testcontainers를 쓰고, 그렇지 않으면 순수 단위 테스트로 둔다.
 
 ### Modulith 이벤트 테스트
 
-주문 생성/종료 후속 처리는 Spring Modulith의 `PublishedEvents`와 `Scenario`로 검증한다.
+주문 종료(`OrderTerminated`) 후속 처리는 Spring Modulith의 `PublishedEvents`와 `Scenario`로 검증한다. 주문 생성은
+2026-11-06부터 이벤트를 발행하지 않는다(`PendingOrderCreationTransactionTest`).
 
 - `PublishedEvents`와 실제 publication 상태로 booking DB 트랜잭션 성공 시 이벤트/publication이 함께
   저장되고, rollback 시 둘 다 없는지 고정한다.
