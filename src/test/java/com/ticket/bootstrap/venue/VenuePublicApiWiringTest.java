@@ -17,8 +17,7 @@ import com.ticket.venue.api.VenueLookupApi;
 import com.ticket.venue.api.VenueSeatLookupApi;
 
 /**
- * venue 공개 계약의 use case가 선언한 <b>읽기 전용 트랜잭션</b>이 실제 컨텍스트에서 적용되는지 확인한다. 단위 테스트는 클래스를 직접 생성하므로 잡지 못한다 —
- * Spring 자신에게 물어본다.
+ * venue 공개 계약의 use case가 선언한 <b>읽기 전용 트랜잭션</b>이 실제 컨텍스트에서 적용되는지 확인한다. 단위 테스트는 클래스를 직접 생성하므로 잡지 못한다 — Spring 자신에게 물어본다.
  */
 @SuppressWarnings("NonAsciiCharacters")
 class VenuePublicApiWiringTest extends BookingE2ETestSupport {
