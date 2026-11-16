@@ -5,6 +5,7 @@
  * 규칙에 걸린다. 운영 규칙 평가는 {@code ImportOption.DoNotIncludeTests}로 test class를 빼므로 이 fixture가 운영 검사를 오염시키지 않는다 — 회귀 검증만 이
  * package를 직접 import해 평가한다.
  *
- * <p>실행되지 않는 코드다. bean도 아니고 어디서도 호출하지 않는다.
+ * <p>어디서도 호출하지 않는다. {@code @RestController} fixture는 {@code com.ticket} 스캔에 걸려 전체 context 테스트에서 bean으로 올라가지만, 매핑이 없어
+ * 요청을 받지 않는다.
  */
 package com.ticket.archfixture;

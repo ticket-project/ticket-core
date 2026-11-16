@@ -51,7 +51,10 @@ class CoreRedisIntegrationTest {
     private static final GenericContainer<?> REDIS =
             new GenericContainer<>(TestContainerImages.REDIS).withExposedPorts(REDIS_PORT);
 
-    /** 이 테스트는 상태만 본다. 발행은 {@code SeatStateScriptIntegrationTest}가 본다. */
+    /**
+     * 이 테스트는 상태만 본다. 발행은 {@code com.ticket.booking.selection.persistence.RedissonSeatSelectionStoreIntegrationTest}가
+     * 본다.
+     */
     private static final SeatStatusRelay RELAY = new SeatStatusRelay(
             mock(SimpMessagingTemplate.class), JsonMapper.builder().build());
 
