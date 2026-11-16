@@ -6,6 +6,7 @@
 terraform init
 terraform apply -var on=true    # 켠다: NAT·ALB·Redis 생성, RDS 시작, 서비스 개수 복원
 terraform apply -var on=false   # 끈다: NAT·ALB·Redis 삭제, 서비스·서버 0, RDS 정지
+terraform apply -var on=true -var redis_node_type=cache.t4g.micro   # 짧은 기능 확인만 할 때: Redis를 작은 종류로 켠다
 ```
 
 - 상태 파일은 S3 `ticket-tfstate-850213989711`에 있다(버전 관리, 잠금 파일).
