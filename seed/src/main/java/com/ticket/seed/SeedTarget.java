@@ -1,7 +1,7 @@
 package com.ticket.seed;
 
 /**
- * 시드를 어느 DB에 적재하는가다. 접속 설정의 원본과 기본값이 여기서 갈린다.
+ * 시드를 어느 DB에 적재하는가다. 출력 라벨과 실패 안내 문구가 이 값으로 갈린다. 대상별 접속 설정과 기본값은 {@link SeedSettings}가 읽는다.
  *
  * <ul>
  *   <li>{@link #LOCAL} — {@code src/main/resources/application-local.yml}의 {@code spring.datasource.*}를 읽는다. 부하 테스트
