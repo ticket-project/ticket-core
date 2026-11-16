@@ -6,15 +6,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
-import com.ticket.booking.event.HeldSeatPublisher;
 import com.ticket.booking.exception.BookingErrorCode;
 import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.hold.domain.Hold;
@@ -25,6 +22,8 @@ import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.order.domain.OrderState;
 import com.ticket.booking.order.usecase.BookingPreflightReader.Preflight;
 import com.ticket.booking.seat.domain.PerformanceSeat;
+import com.ticket.booking.seat.port.SeatStatusEvent;
+import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 import com.ticket.booking.selection.domain.SeatSelectionService;
 
 import lombok.RequiredArgsConstructor;
@@ -76,7 +75,6 @@ public class CreateOrderUseCase {
     private final SeatSelectionService seatSelectionService;
     private final PendingOrderCreator pendingOrderCreator;
     private final OrderRepository orderRepository;
-    private final HeldSeatPublisher heldSeatPublisher;
     private final Clock clock;
 
     /** seatIds의 null·빈 목록·중복은 도메인 불변식이라 {@link RequestedSeatIds}가 판정한다. 여기서 다시 검사하지 않는다. */
@@ -179,17 +177,20 @@ public class CreateOrderUseCase {
     /**
      * 주문이 커밋된 뒤 선점자의 좌석 선택을 거두고 HELD를 발행한다. 실패하면 로그만 남긴다 — 주문은 이미 커밋됐고, 남은 선택은 5분 뒤 만료되며, 다른 사용자 화면은 이미 그 좌석을 SELECTED로
      * 점유 표시하고 있다.
+     *
+     * <p>"아직 이 hold인가" 확인과 선택 정리·발행은 저장소 스크립트 하나가 한다 — 좌석 락 없이도 이미 풀린 좌석에 HELD가 늦게 나가지 않는다. hold가 이미 끝났으면 아무것도 하지 않는다.
      */
     private void clearSelectionsAndPublishHeld(
             final Long memberId, final Hold hold, final List<PerformanceSeat> performanceSeats) {
         try {
-            final Map<Long, Long> performanceSeatIdBySeatId = performanceSeats.stream()
-                    .collect(Collectors.toUnmodifiableMap(PerformanceSeat::getSeatId, PerformanceSeat::getId));
-            final OrderHoldSnapshot snapshot = new OrderHoldSnapshot(
-                    hold.performanceId(),
-                    performanceSeats.stream().map(PerformanceSeat::getSeatId).toList(),
-                    performanceSeatIdBySeatId);
-            heldSeatPublisher.clearSelectionsAndPublishHeld(hold.holdKey(), memberId, snapshot);
+            final LocalDateTime now = LocalDateTime.now(clock);
+            final List<SeatStatusEvent> held = performanceSeats.stream()
+                    .map(seat -> new SeatStatusEvent(
+                            hold.performanceId(), seat.getId(), seat.getSeatId(), SeatStatusAction.HELD, now))
+                    .toList();
+            if (!holdStore.confirmHeld(hold.performanceId(), hold.holdKey(), memberId, held)) {
+                log.debug("주문 생성 후처리를 건너뜁니다. hold가 이미 종료되었습니다. holdKey={}", hold.holdKey());
+            }
         } catch (final RuntimeException exception) {
             log.warn("주문 생성 후처리(선택 정리·HELD 발행)에 실패했습니다. holdKey={}", hold.holdKey(), exception);
         }

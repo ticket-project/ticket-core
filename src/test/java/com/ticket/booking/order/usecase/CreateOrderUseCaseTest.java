@@ -37,7 +37,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ticket.booking.admission.AdmissionVerifier;
 import com.ticket.booking.admission.BookingEntryGuard;
-import com.ticket.booking.event.HeldSeatPublisher;
 import com.ticket.booking.exception.AdmissionErrorCode;
 import com.ticket.booking.exception.AdmissionTokenException;
 import com.ticket.booking.exception.BookingErrorCode;
@@ -57,6 +56,8 @@ import com.ticket.booking.salespolicy.usecase.PerformanceSaleFinder;
 import com.ticket.booking.seat.domain.PerformanceSeat;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.domain.PerformanceSeatState;
+import com.ticket.booking.seat.port.SeatStatusEvent;
+import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 import com.ticket.booking.selection.domain.SeatSelectionService;
 import com.ticket.member.api.MemberLookupApi;
 import com.ticket.shared.exception.InvalidRequestException;
@@ -109,9 +110,6 @@ class CreateOrderUseCaseTest {
     @Mock
     private PendingOrderCreator pendingOrderCreator;
 
-    @Mock
-    private HeldSeatPublisher heldSeatPublisher;
-
     private final Clock fixedClock = Clock.fixed(Instant.parse("2026-03-15T10:00:00Z"), ZoneId.of("Asia/Seoul"));
     private CreateOrderUseCase createOrderUseCase;
 
@@ -132,7 +130,6 @@ class CreateOrderUseCaseTest {
                         seatSelectionService,
                         pendingOrderCreator,
                         orderRepository,
-                        heldSeatPublisher,
                         fixedClock);
     }
 
@@ -222,13 +219,17 @@ class CreateOrderUseCaseTest {
 
         createOrderUseCase.execute(input);
 
-        final InOrder inOrder = inOrder(pendingOrderCreator, heldSeatPublisher);
+        // 좌석마다 performanceSeatId를 실은 HELD를 확정 스크립트에 넘긴다.
+        final InOrder inOrder = inOrder(pendingOrderCreator, holdStore);
         inOrder.verify(pendingOrderCreator).create(MEMBER_ID, PERFORMANCE_ID, hold, seats, saleSnapshot);
-        inOrder.verify(heldSeatPublisher)
-                .clearSelectionsAndPublishHeld(
+        inOrder.verify(holdStore)
+                .confirmHeld(
+                        PERFORMANCE_ID,
                         "hold-key",
                         MEMBER_ID,
-                        new OrderHoldSnapshot(PERFORMANCE_ID, List.of(3L, 7L), Map.of(3L, 101L, 7L, 102L)));
+                        List.of(
+                                new SeatStatusEvent(PERFORMANCE_ID, 101L, 3L, SeatStatusAction.HELD, FIXED_NOW),
+                                new SeatStatusEvent(PERFORMANCE_ID, 102L, 7L, SeatStatusAction.HELD, FIXED_NOW)));
     }
 
     /** 후처리 실패는 이미 커밋된 주문을 실패시키지 않는다. 남은 선택은 5분 뒤 만료된다. */
@@ -241,8 +242,8 @@ class CreateOrderUseCaseTest {
         final PerformanceSaleSnapshot saleSnapshot = saleSnapshot();
         stubSuccessfulOrder(seatIds, seats, hold, saleSnapshot);
         doThrow(new IllegalStateException("redis down"))
-                .when(heldSeatPublisher)
-                .clearSelectionsAndPublishHeld(eq("hold-key"), eq(MEMBER_ID), any());
+                .when(holdStore)
+                .confirmHeld(eq(PERFORMANCE_ID), eq("hold-key"), eq(MEMBER_ID), any());
 
         final CreateOrderUseCase.Output output = createOrderUseCase.execute(input);
 
