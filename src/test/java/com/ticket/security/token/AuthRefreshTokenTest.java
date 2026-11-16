@@ -12,20 +12,20 @@ import com.ticket.security.exception.SecurityErrorCode;
 class AuthRefreshTokenTest {
     @Test
     void 앞뒤_공백을_제거한다() {
-        AuthRefreshToken token = AuthRefreshToken.from("  refresh-token  ");
+        AuthRefreshToken token = new AuthRefreshToken("  refresh-token  ");
 
         assertThat(token.value()).isEqualTo("refresh-token");
     }
 
     @Test
     void 빈값이면_인증_예외를_던진다() {
-        assertThatThrownBy(() -> AuthRefreshToken.from("   "))
+        assertThatThrownBy(() -> new AuthRefreshToken("   "))
                 .isInstanceOf(AuthException.class)
                 .hasFieldOrPropertyWithValue("errorCode", SecurityErrorCode.E1000);
     }
 
     @Test
     void 문자열로_바꿔도_토큰_값을_드러내지_않는다() {
-        assertThat(AuthRefreshToken.from("refresh-token").toString()).doesNotContain("refresh-token");
+        assertThat(new AuthRefreshToken("refresh-token").toString()).doesNotContain("refresh-token");
     }
 }

@@ -49,7 +49,7 @@ class RedisRefreshTokenStoreTest {
         doReturn(bucket).when(redissonClient).getBucket("refresh_token:token-value", StringCodec.INSTANCE);
         when(bucket.getAndDelete()).thenReturn("3");
 
-        assertThat(refreshTokenStore.consume(AuthRefreshToken.from("token-value")))
+        assertThat(refreshTokenStore.consume(new AuthRefreshToken("token-value")))
                 .contains(3L);
     }
 
@@ -58,7 +58,7 @@ class RedisRefreshTokenStoreTest {
         doReturn(bucket).when(redissonClient).getBucket("refresh_token:token-value", StringCodec.INSTANCE);
         when(bucket.get()).thenReturn("3");
 
-        assertThat(refreshTokenStore.validateWithoutConsume(AuthRefreshToken.from("token-value")))
+        assertThat(refreshTokenStore.validateWithoutConsume(new AuthRefreshToken("token-value")))
                 .contains(3L);
     }
 
@@ -67,7 +67,7 @@ class RedisRefreshTokenStoreTest {
         doReturn(bucket).when(redissonClient).getBucket("refresh_token:token-value", StringCodec.INSTANCE);
         when(bucket.compareAndSet("3", null)).thenReturn(true);
 
-        boolean revoked = refreshTokenStore.revokeIfOwned(AuthRefreshToken.from("token-value"), 3L);
+        boolean revoked = refreshTokenStore.revokeIfOwned(new AuthRefreshToken("token-value"), 3L);
 
         assertThat(revoked).isTrue();
         verify(bucket).compareAndSet("3", null);
