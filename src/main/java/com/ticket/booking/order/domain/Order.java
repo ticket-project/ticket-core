@@ -137,8 +137,15 @@ public class Order extends AuditedEntity {
         return Collections.unmodifiableList(orderSeats);
     }
 
+    /**
+     * 결제로 확정한다. 만료 시각이 지난 주문은 확정할 수 없다 — 그 좌석의 임대와 hold는 이미 풀려 다른 주문이 잡았을 수 있다. 결제를 붙일 때 같은 트랜잭션에서 좌석 임대를
+     * {@code RESERVED}로 바꿔 좌석 쪽도 확인한다(ADR 0023).
+     */
     public void confirm(final LocalDateTime now) {
         validatePending("confirm");
+        if (isExpiredAt(now)) {
+            throw new IllegalStateException("만료된 주문은 확정할 수 없습니다. expiresAt=" + expiresAt + ", now=" + now);
+        }
         this.status = OrderState.CONFIRMED;
         this.confirmedAt = now;
     }

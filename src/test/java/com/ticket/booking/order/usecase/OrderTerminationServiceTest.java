@@ -1,6 +1,8 @@
 package com.ticket.booking.order.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import java.math.BigDecimal;
@@ -22,6 +24,7 @@ import com.ticket.booking.OrderTerminated;
 import com.ticket.booking.order.domain.Order;
 import com.ticket.booking.order.domain.OrderSeat;
 import com.ticket.booking.order.domain.OrderState;
+import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 
 @ExtendWith(MockitoExtension.class)
 class OrderTerminationServiceTest {
@@ -31,6 +34,9 @@ class OrderTerminationServiceTest {
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
+
+    @Mock
+    private PerformanceSeatRepository performanceSeatRepository;
 
     @Test
     void cancel_changes_state_and_publishes_order_terminated() {
@@ -47,6 +53,8 @@ class OrderTerminationServiceTest {
         assertThat(event.holdKey()).isEqualTo("hold-key");
         assertThat(event.performanceSeatIds()).isEqualTo(Set.of(501L));
         assertThat(event.reason()).isEqualTo("CANCELED");
+        // 취소는 좌석 임대를 같은 트랜잭션에서 바로 푼다(ADR 0023).
+        verify(performanceSeatRepository).endLease(Set.of(501L), "hold-key", FIXED_NOW);
         assertThat(event.occurredAt())
                 .isEqualTo(FIXED_NOW.atZone(ZoneId.of("Asia/Seoul")).toInstant());
     }
@@ -63,6 +71,8 @@ class OrderTerminationServiceTest {
         assertThat(order.getOrderSeats()).containsExactly(orderSeat);
         final OrderTerminated event = capturedEvent();
         assertThat(event.reason()).isEqualTo("EXPIRED");
+        // 만료된 주문의 임대는 기한이 이미 지났다. 풀 것이 없다.
+        verify(performanceSeatRepository, never()).endLease(any(), any(), any());
     }
 
     @Test
@@ -84,7 +94,7 @@ class OrderTerminationServiceTest {
     }
 
     private OrderTerminationService service() {
-        return new OrderTerminationService(eventPublisher, FIXED_CLOCK);
+        return new OrderTerminationService(eventPublisher, performanceSeatRepository, FIXED_CLOCK);
     }
 
     /** 이미 만료 시각이 지난 PENDING 주문이다. */

@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import com.ticket.booking.event.HeldSeatPublisher;
@@ -124,6 +125,10 @@ public class CreateOrderUseCase {
             // 요청마다 새 시간순 UUID라 여기 걸리지 않는다.
             releaseHold(hold, exception);
             throw new BookingException(BookingErrorCode.E5004);
+        } catch (final PessimisticLockingFailureException exception) {
+            // 좌석 집합이 엇갈린 두 주문의 좌석 임대가 교착돼 PostgreSQL이 이쪽을 끊었다(ADR 0023). Redis hold가 막지 못한 경합이라 좌석 충돌로 답한다.
+            releaseHold(hold, exception);
+            throw new BookingException(BookingErrorCode.E6000);
         } catch (final RuntimeException exception) {
             releaseHold(hold, exception);
             throw exception;

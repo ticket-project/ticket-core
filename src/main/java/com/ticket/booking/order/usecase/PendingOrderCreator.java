@@ -1,16 +1,21 @@
 package com.ticket.booking.order.usecase;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ticket.booking.exception.BookingErrorCode;
+import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.hold.domain.Hold;
 import com.ticket.booking.hold.domain.TimeOrderedKeys;
 import com.ticket.booking.order.domain.Order;
 import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.seat.domain.PerformanceSeat;
+import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.show.api.PerformanceSaleSnapshot;
 
 import lombok.RequiredArgsConstructor;
@@ -27,12 +32,17 @@ import lombok.RequiredArgsConstructor;
  * <p>주문 금액은 show가 준 표시값이 아니라 오직 {@link PerformanceSeat#getUnitPrice()}로 계산한다(ADR 0005) — 클라이언트가 보낸 가격도, show가 다시 계산한
  * 가격도 받지 않는다. 총액은 따로 더하지 않고 {@code Order.addOrderSeat}가 좌석 단가를 누적한다. 좌석은 Order aggregate의 자식이라 별도 Repository 없이 root를
  * 저장할 때 함께 저장된다.
+ *
+ * <p><b>좌석의 최종 판정은 DB다</b>(ADR 0023). 주문을 저장하기 전에 같은 트랜잭션에서 좌석 임대를 적는다. Redis hold를 잃어 다른 활성 주문이 잡은 좌석이 비어 보여도 여기서
+ * {@code E6000}으로 거절되고 트랜잭션이 롤백된다.
  */
 @Service
 @RequiredArgsConstructor
 public class PendingOrderCreator {
     private final OrderRepository orderRepository;
+    private final PerformanceSeatRepository performanceSeatRepository;
     private final TimeOrderedKeys timeOrderedKeys;
+    private final Clock clock;
 
     /** @return 만들어진 주문의 orderKey. 트랜잭션 밖에서 entity를 다시 만지지 않도록 필요한 값만 돌려준다 — lazy 연관을 트랜잭션 밖에서 읽는 경로를 애초에 만들지 않는다. */
     @Transactional
@@ -42,6 +52,8 @@ public class PendingOrderCreator {
             final Hold hold,
             final List<PerformanceSeat> performanceSeats,
             final PerformanceSaleSnapshot saleSnapshot) {
+        leaseSeats(hold, performanceSeats);
+
         final Order order = new Order(
                 memberId,
                 performanceId,
@@ -58,6 +70,17 @@ public class PendingOrderCreator {
 
         // 선점 이력(hold_history)은 쓰지 않는다(2026-11-09). 읽는 곳이 없고 같은 내용이 orders·order_seats에 있다.
         return orderRepository.save(order).getOrderKey();
+    }
+
+    /** hold 만료 시각까지 좌석을 임대한다. 하나라도 못 적으면 다른 활성 주문의 좌석이다. Redis hold는 이 만료 시각보다 조금 늦게 풀리므로 정상 흐름에서는 실패하지 않는다. */
+    private void leaseSeats(final Hold hold, final List<PerformanceSeat> performanceSeats) {
+        final List<Long> ids =
+                performanceSeats.stream().map(PerformanceSeat::getId).toList();
+        final int leased =
+                performanceSeatRepository.lease(ids, hold.holdKey(), hold.expiresAt(), LocalDateTime.now(clock));
+        if (leased != ids.size()) {
+            throw new BookingException(BookingErrorCode.E6000);
+        }
     }
 
     private String generateOrderKey() {
