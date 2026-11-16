@@ -79,7 +79,8 @@ public class Order extends AuditedEntity {
      * 이 주문이 포함한 좌석이다({@code 1:1..N}, 빈 주문은 없다). Order aggregate 안의 자식이라 {@code cascade = ALL}로 root 저장에 함께 실리고, 별도
      * Repository를 두지 않는다.
      *
-     * <p>{@code @OrderBy}는 옛 {@code findAllByOrderIdOrderByIdAsc}의 정렬을 그대로 유지한다 — hold 생성 후처리가 이 순서의 seatId 목록을 그대로 쓴다.
+     * <p>{@code @OrderBy}는 옛 {@code findAllByOrderIdOrderByIdAsc}의 정렬을 그대로 유지한다 — 주문 종료 후처리({@code OrderHoldSnapshot})가
+     * 이 순서의 seatId 목록을 그대로 쓴다.
      */
     @Getter(AccessLevel.NONE)
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)

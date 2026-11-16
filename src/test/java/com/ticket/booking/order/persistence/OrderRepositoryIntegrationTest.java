@@ -52,7 +52,7 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
 
     /**
      * OrderSeat는 Order aggregate의 자식이라 자기 Repository 없이 root 저장에 cascade로 함께 실린다. 정렬은 {@code @OrderBy("id ASC")}가 옛
-     * {@code findAllByOrderIdOrderByIdAsc}의 순서를 그대로 유지한다 — hold 생성 후처리가 이 순서의 seatId 목록을 쓴다.
+     * {@code findAllByOrderIdOrderByIdAsc}의 순서를 그대로 유지한다 — 주문 종료 후처리(OrderHoldSnapshot)가 이 순서의 seatId 목록을 쓴다.
      */
     @Test
     void 주문_좌석은_root_저장에_cascade되고_id_오름차순으로_복원된다() {
