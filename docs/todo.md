@@ -9,15 +9,22 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
 [스케일 아웃 결정 목록](plans/scale-out-decisions.md)에 모았다. 2026-10-25에 `6fe601ec1` 기준으로 코드에 그대로
 남아 있는지 grep으로 다시 확인했고, 동작을 실행해 확인하지는 않았다. 리뷰 원문은 로컬 브랜치
 `docs/codebase-review-scale-out`의 `docs/reviews/`에 있다. 괄호 안의 번호(P0-1 등)는 그 리뷰 문서의 번호다.
+"2026-11-09 리뷰 S1" 같은 번호는 2026-11-09 버그·보안·성능 리뷰(저장소 밖 작업 폴더의 ticket-core-review-2026-11-09.md,
+2026-11-16 재확인)의 번호다.
 
 ## 2026-10-17 코드 리뷰에서 남은 수정
 
 ### 운영 재개 전 필수(보안)
 
-- **WebSocket 프레임 인가(P0-1).** `WebSocketAuthInterceptor`는 CONNECT만 검사하고, `WebSocketConfig`는
-  `enableSimpleBroker("/topic")`만 둔다. 클라이언트 SEND가 `/topic/**`로 가면 Simple Broker가 구독자 전원에게 방송한다.
-  후보: `/topic/**` SEND 거부, SUBSCRIBE 목적지를 좌석 토픽으로 제한, CONNECT 없는 세션의 프레임 거부.
-  `WebSocketAuthInterceptorTest`의 "CONNECT가 아닌 프레임은 그대로 통과한다"도 바꾼다.
+- **WebSocket 연결 인증 우회(2026-11-09 리뷰 S1).** `WebSocketAuthInterceptor`는 `StompCommand.CONNECT`일 때만 JWT를
+  검사한다. STOMP에는 연결 명령이 `CONNECT`와 `STOMP` 둘이 있고 Spring은 둘 다 연결로 처리하므로, `STOMP` 프레임으로
+  연결하면 로그인 없이 `CONNECTED`를 받고 옛 좌석 주소를 구독할 수 있다. 후보: 조건을
+  `SimpMessageType.CONNECT.equals(accessor.getMessageType())`로 바꾸고 `STOMP` 프레임 거부 테스트를 더한다.
+- **WebSocket 프레임 인가(P0-1, 2026-11-09 리뷰 S2).** 인터셉터는 묶음 주소(`.../seats/batch`) SUBSCRIBE만 입장권으로
+  검사한다. 클라이언트 SEND는 막지 않고, `WebSocketConfig`는 `enableSimpleBroker("/topic")`만 두어 SEND가 `/topic/**`로
+  가면 Simple Broker가 그 인스턴스의 구독자 전원에게 그대로 보낸다(가짜 좌석 알림). 패턴 구독(`/topic/**`)과 옛 주소
+  구독도 막지 않는다. 후보: 클라이언트 SEND 전부 거부, SUBSCRIBE 목적지를 좌석 토픽 두 형식으로 제한, CONNECT 없는
+  세션의 프레임 거부. `WebSocketAuthInterceptorTest`의 "CONNECT가 아닌 프레임은 그대로 통과한다"도 바꾼다.
 - **입장 토큰 fail-open(P0-3).** `application.yml`의 `security.admission.enforcement-enabled` 기본값이 `false`이고,
   `secret-key`에 공개된 32바이트 기본값이 있다. 후보: base 설정에서 기본 비밀값 제거(누락 시 기동 실패), 강제 여부를
   기동 로그에 남김, 장기적으로 비대칭 서명.
@@ -39,13 +46,25 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   쓴다. Modulith 2.1.1은 최대 4건을 `publicationDate asc`로 읽은 뒤 필터를 메모리에서 적용하므로, 재시도 상한을 넘긴
   오래된 FAILED 4건이 생기면 이후 실패 publication은 재처리되지 않는다(바이트코드로 확인). 후보: 상한 초과 건을 FAILED
   집합에서 빼기, `maxInFlight` 조정, "poison 5건 + 정상 1건" 테스트.
-- **멀티락 해제(6).** `RedissonDistributedLock`은 멀티락에 `lock.unlock()`을 한 번 부른다. Redisson 4.7.0
-  `RedissonMultiLock.unlock()`은 `locks.forEach(Lock::unlock)`이라 첫 예외에서 나머지가 남고 watchdog이 계속 갱신한다.
-  `tryLock` 실패 때도 `finally`에서 해제를 부르고, 소유권 상실을 DEBUG로만 남긴다.
+- **청소가 커밋 실패 주문에서 멈춤(2026-11-09 리뷰 R3).** `ExpirePendingOrdersUseCase`는 어느 주문인지 모르는 실패를
+  만나면 순회를 `break`하고, 다음 순회도 커서 0부터 같은 주문에서 멈춘다. 커밋 flush에서 실패하는 주문(예: 좌석 수가
+  많아 `OrderTerminated`가 `serialized_event VARCHAR(4000)`을 넘음, 아래 "주문 좌석 수 상한")이 하나 있으면 그보다 id가
+  큰 만료 주문 전부가 `EXPIRED`·`RELEASED` 알림을 못 받는다. 2026-11-09 `6c0bcec9`가 주문 생성 전 만료 즉시 정리를
+  빼서, 청소 안 된 만료 PENDING이 유일 인덱스로 `E5004`를 내므로 그 주문들의 회원은 그 회차를 다시 주문하지 못한다.
+  후보: `ExpireOrderUseCase.expireNext`의 try 안에서 `flush()`해 주문 id가 붙은 예외로 건너뛰기,
+  `serialized_event`를 TEXT로.
+- **주문 청소 쿼리용 인덱스 없음(2026-11-09 리뷰 R2).** 청소는 서버마다 5초마다
+  `status=PENDING AND expires_at<=now AND id>? ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED`로 찾는데, `orders`에는
+  pk와 `(member_id, performance_id) WHERE status='PENDING'` 유일 인덱스뿐이다(전용 인덱스는 10/26 revert로 사라졌다).
+  확정 주문도 `expires_at`이 과거라 pk를 따라 끝까지 걸을 수 있다(실행 계획은 추정). 후보: booking V6로
+  `orders (expires_at, id) WHERE status='PENDING'` 부분 인덱스를 더하고(V5는 좌석 임대가 씀), 쿼리는 `@Query`로 상태를
+  상수로 둬 부분 인덱스를 쓰게 한 뒤 운영에서 `EXPLAIN (ANALYZE, BUFFERS)`로 확인한다. 아래 "좌석 선택 만료·주문 만료"의
+  "청소 조회 인덱스(지금 만들지 않는다)" 결정을 이것으로 바꿀지 함께 정한다.
 - **판매 표시 기간 NULL(18).** `Show`의 `@Embedded DisplaySaleWindow`는 두 컬럼이 모두 NULL이면 `null`로 읽히고,
   `saleDisplayStatusAt` 등 getter가 NPE를 내 공연 상세와 목록 페이지가 500이 된다.
 - **주문 좌석 수 상한(13).** `CreateOrderRequest.seatIds`에 `@Size`가 없고 `max_hold_seat_count`는 NULL을 허용한다.
-  좌석이 많으면 `OrderTerminated`가 `serialized_event VARCHAR(4000)`을 넘어 주문 취소·만료가 500으로 롤백된다.
+  좌석이 많으면 `OrderTerminated`가 `serialized_event VARCHAR(4000)`을 넘어 주문 취소·만료가 500으로 롤백된다(만료는
+  위 R3처럼 청소 전체를 멈춘다).
 - **찜 개수 인덱스(17).** `LikeRepository.countByLikeTypeAndTargetId`는 `(like_type, target_id)`로 거르지만 인덱스는
   `member_id`로 시작한다. show 스키마에도 `performances.show_id` 등 보조 인덱스가 없다.
 - **좌석 선택 멱등성(14).** `RedissonSeatSelectionStore`의 선택 Lua는 키가 있으면 소유자와 무관하게 거절해, 같은 회원의
@@ -54,14 +73,11 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
 ### 다음 대규모 판매 전
 
 - **fail-fast 타임아웃(8).** `application*.yml`에 Hikari 크기·대기 시간, `statement_timeout`·`lock_timeout`, Redisson
-  타임아웃 설정이 없다. 락 기본 대기는 `LockOptions`의 5초다. 후보: 커넥션 대기 2~3초, DB 문장·락 타임아웃, Redisson
-  0.5~1초, 풀 고갈은 503과 `Retry-After`.
-- **좌석 클릭 락(9).** `SeatSelectionWriter`의 `SELECT_LOCK`은 500ms를 기다린다. 인기 좌석에서는 E4001이 아니라 E6003이
-  난다. 후보: 락 전에 선택 키를 확인해 즉시 실패.
-- **좌석 이벤트 팬아웃(P0-4).** 좌석 락 안에서 구독자 전원에게 동기로 보내고, outbound 큐·transport 한도가 없다. 후보:
-  회차별 변경분 병합(200~500ms), 시퀀스 번호, outbound·transport 한도, 부하 시나리오에 STOMP 구독자 추가.
-- **keyspace 알림 설정(7).** `RedisExpirationListenerConfig`가 기동 시 `CONFIG SET`을 쓰고 실패는 WARN뿐이며, 만료
-  worker 큐는 `Integer.MAX_VALUE`다. 후보: Redis 서버 설정으로 옮기고 지표로 노출, 큐 상한.
+  타임아웃 설정이 없다. 후보: 커넥션 대기 2~3초, DB 문장·락 타임아웃, Redisson 0.5~1초, 풀 고갈은 503과
+  `Retry-After`.
+- **좌석 이벤트 팬아웃(P0-4).** `SeatStatusRelay`는 옛 주소(`.../seats`)로 알림을 받는 대로 하나씩 그 회차 구독자 전원에게
+  보낸다(보내는 수가 "알림 수 × 구독자 수"). 회차별 250ms 병합은 묶음 주소(`.../seats/batch`)에만 있고, outbound 큐·transport
+  한도가 없다. 후보: FE가 묶음 주소로 옮기면 옛 주소 제거, 시퀀스 번호, outbound·transport 한도.
 - **좌석맵·가용성 캐시(15).** 공연 좌석 배치도(`/shows/{showId}/seats`)는 2026-11-05 공연별 10분 동안 JSON·gzip 바이트를 담아
   그대로 보낸다. 좌석 상태(`/seats/status`)는 판매 편성 좌석 ID 목록만 회차별 10분 담고 판매 확정 좌석·Redis 점유는 요청마다 읽는다.
   남은 것: 회차 배치도(`/performances/{performanceId}/seat-map`)·가용성은 요청마다 좌석 전체를 읽고, 좌석 상태는 요청마다 15,000석
@@ -146,12 +162,10 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   붙으면 실패한다고 주석에 적었지만, 탈퇴는 soft delete라 두 설정이 붙어도 통과한다. 실제 방어는
   `MemberSocialAccountMappingTest`다. 주석을 고치거나 실제로 잡는 사례를 만든다.
 
-### 쓰이지 않는 테스트 대역과 메서드
+### 쓰이지 않는 테스트 대역
 
 - `LikeModuleTests`·`ShowModuleTests`의 `MemberLookupApi` mock은 쓰는 bean이 없다. booking·like·venue 모듈 테스트의
   `JPAQueryFactory` mock도 해당 모듈 production 코드가 쓰지 않는다.
-- `RecordingDistributedLock`의 `failWith()`·`acquisitions()`, `PerformanceRepository.findPerformanceGrades`는 production·테스트
-  호출처가 없거나 테스트만 쓴다.
 
 ### 이슈 템플릿이 꺼진 Discussions로 안내한다
 
@@ -169,7 +183,7 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
 
 ### 주석의 `ponytail:` 표식
 
-`GetOccupiedSeatsUseCase`, `GetSaleOpeningSoonShowsPageUseCase`, `RedissonHoldStore`에 미뤄 둔 작업 표식이 있지만 표기
+`GetSaleOpeningSoonShowsPageUseCase`, `RedissonHoldStore`, `SeatSelectionRedisKey`, `ShowSeatMapController`에 미뤄 둔 작업 표식이 있지만 표기
 규칙이 문서에 없다. Issue로 옮길지, 규칙을 문서화할지 정한다.
 
 ### 수평 확장
@@ -190,12 +204,13 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
   되돌렸다(`96036b8e` → `0ef9b371`). 되돌린 relay 테스트가 메시지를 못 받은 원인은 task executor 스레드 1개에 구독
   executor를 따로 주지 않은 테스트 설정으로 추정한다.
 - **만료 처리(D2-2, 2026-10-28).** Redis 만료 알림을 쓰지 않는다.
-  - 주문 선점 만료: `HoldKeyExpirationHandler`를 지우고, 짧은 주기 DB 청소(`OrderExpirationTrigger`)로 처리한다. 같은
+  - 주문 선점 만료: `HoldKeyExpirationHandler`를 지우고, 짧은 주기 DB 청소(지금 `ExpirePendingOrdersUseCase`의
+    `@Scheduled`)로 처리한다. 같은
     주문은 한 인스턴스만 처리한다(아래 중복 방지). 정보가 DB에 있으므로 DB만 보고 정한다.
   - 좌석 선택 만료: 선택 Lua가 선택 키와 함께 Redis 장부(Sorted Set, 값 "회차:좌석", 점수 만료 시각)에 쓰고, Worker가
     시각이 지난 항목을 Lua 한 번으로 꺼내 한 인스턴스만 처리한다. 좌석이 비어 있으면 같은 Lua 안에서 relay로
     `DESELECTED`를 보낸다. 정보가 Redis에만 있어 장부와 선택 키가 어긋나지 않는다.
-  - 둘 다 구현하면 `RedisExpirationListenerConfig`(keyspace 구독과 기동 시 `CONFIG SET`)를 지운다.
+  - 둘 다 구현하고 `RedisExpirationListenerConfig`(keyspace 구독과 기동 시 `CONFIG SET`)를 지웠다.
   - 계획 2.1·2.2(좌석 선택 만료 스케줄러를 두지 않고 keyspace `expired`를 쓴다)와 다르다. 2026-10-26의 좌석 선택
     claim 결정은 이것으로 대체됐다.
 - **주문 청소의 중복 방지(2026-10-28).** 모든 인스턴스가 청소하고, 주문 한 건마다 트랜잭션을 열어
@@ -210,12 +225,14 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
   한 건씩 처리해 메모리·연결이 서버당 하나라 계획 3.7의 상한이 막을 문제가 없다. 계획 3.7과 다르다.
 - **만료된 주문이 새 주문을 막을 때(2026-10-28).** 같은 회원·회차의 새 주문이 기존 PENDING 때문에 E5004로 막힐 때
   (주문 전 확인 또는 유일 인덱스 위반), 그 주문의 만료 시각이 지났으면 그 자리에서 `EXPIRED`로 바꾸고 다시 진행한다.
-  평소 주문 경로에는 비용이 없다. 계획 3.1("DB 상태 변경은 백그라운드만")의 예외다.
+  평소 주문 경로에는 비용이 없다. 계획 3.1("DB 상태 변경은 백그라운드만")의 예외다. 2026-11-09 `6c0bcec9`가 주문 생성
+  전 진행 중 주문 조회와 함께 이 즉시 정리를 뺐다. 지금은 청소 전 만료 PENDING이 몇 초 동안 `E5004`를 내고, 청소가
+  멈추면 계속 낸다(위 "청소가 커밋 실패 주문에서 멈춤").
 - **좌석 선택 장부·Worker(2026-10-28).** 전역 Sorted Set `seat:select:expiry`(값 "회차:좌석", 점수 Redis `TIME` 기준 선택
   만료 시각). 모든 인스턴스가 1초마다 Lua로 최대 100개 꺼내며 지우고(꽉 차면 바로 다시), 비어 있는 좌석만 relay로
   `DESELECTED`. 꺼낸 뒤 죽으면 그 알림은 버린다. 좌석 해제·주문 생성 때 장부 항목은 지우지 않는다.
 - **좌석 락과 relay 발행 위치(2026-10-28).** 좌석 락을 걷어내고, 상태 변경·만료 장부 등록·relay `PUBLISH`를 스크립트
-  하나에서 한다([좌석 분산 락 다시 설계하기](plans/seat-lock-redesign.md) C안). 작업량 2~3일(추정). gatling-test의 `E6003`
+  하나에서 한다([좌석 분산 락 다시 설계하기](plans/seat-lock-redesign.md) C안). 구현했고 락 패키지는 `004b66b1`에서 지웠다. gatling-test의 `E6003`
   판정 규칙을 함께 고친다. 선점 인덱스도 `RSetCache`에서 선택 인덱스와 같은 일반 Sorted Set(Redis `TIME` 기준)으로 바꾼다.
 - **관측 지표(2026-10-28, 계획 6절).** 청소 지연, 좌석 장부 적체, relay 전달 큐(`executor_queued_tasks`), 늦은 승인 자동
   취소 건수를 본다. 임계값은 구현·부하 측정 뒤에 정한다. 좌석 전체 재동기화 주기는 D2-5에서 보류, Redis 클러스터 대응은
@@ -235,8 +252,7 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
 - **계획 4절 시나리오 중 테스트가 없는 것.** 선택 키 삭제와 hold 생성 사이 장애, WebSocket 재접속, Worker가 꺼낸 뒤
   장애, 장부 적체, 주문 만료 수만 건 적체, 재시작 뒤 복구. 나머지(만료 직후 재선택, 다시 선택된 좌석의 만료 무발행,
   선점 좌석 선택 거절, 잠긴 주문 건너뛰기, 실패 주문 건너뛰기, TTL로 풀린 hold의 RELEASED)는 통합·단위 테스트가 있다.
-- **청소 조회 인덱스 측정.** 주문 500만 건 seed로 `findNextExpirableForUpdateSkipLocked`의 실행 계획을 보고 느리면
-  부분 인덱스를 더한다.
+- **청소 조회 인덱스.** 위 "주문 청소 쿼리용 인덱스 없음(R2)"으로 옮겼다.
 - **수용량 판정의 과부하 신호.** 좌석 락을 걷어내 Core가 `E6003`을 내지 않는다. gatling-test 판정의 "과부하(`E6003`)
   1명 이상이면 FAIL"은 이제 걸리지 않으므로, 대신 볼 신호를 정하고 [Core 수용량](core-capacity.md)과 gatling-test를
   고친다.
