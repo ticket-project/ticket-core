@@ -16,6 +16,9 @@ on:
       - 'scripts/**'
       - 'blog-drafts/**'
       - 'docker-compose-local.yml'
+      # Terraform은 사용자가 직접 apply하고, Datadog 정의는 화면에 넣는다(scale-out-decisions E-11-6).
+      - 'ops/terraform/**'
+      - 'ops/datadog/**'
       - '.agents/**'
       - 'skills-lock.json'
       - '.claude/**'
