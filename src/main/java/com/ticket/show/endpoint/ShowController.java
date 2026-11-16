@@ -1,5 +1,6 @@
 package com.ticket.show.endpoint;
 
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 
 import org.jspecify.annotations.Nullable;
@@ -39,6 +40,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Tag(name = "공연(Show)", description = "공연 정보·공연장 레이아웃 조회 API")
 public class ShowController {
+    /** 한 번에 조회할 개수 상한이다. 상한이 없으면 {@code size=1000000} 같은 요청 하나가 그대로 {@code LIMIT}이 되어 DB와 메모리를 붙잡는다. */
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final GetShowsUseCase getShowsUseCase;
     private final GetLatestShowsUseCase getLatestShowsUseCase;
     private final GetSaleOpeningSoonShowsUseCase getSaleOpeningSoonShowsUseCase;
@@ -76,7 +80,10 @@ public class ShowController {
     @GetMapping("/api/v1/shows")
     public ApiResponse<SliceResponse<GetShowsUseCase.ShowResponse>> getShowsPage(
             @ParameterObject final ShowListRequest request,
-            @Parameter(description = "한 번에 조회할 개수 (기본값: 5, 최대: 100)") @RequestParam(defaultValue = "5") @Positive
+            @Parameter(description = "한 번에 조회할 개수 (기본값: 5, 최대: 100)")
+                    @RequestParam(defaultValue = "5")
+                    @Positive
+                    @Max(MAX_PAGE_SIZE)
                     final int size,
             @Parameter(description = "정렬 기준 [popular(인기순), latest(최신순), showStartApproaching(공연임박순)]")
                     @RequestParam(defaultValue = "popular")
@@ -102,7 +109,8 @@ public class ShowController {
     public ApiResponse<GetSaleOpeningSoonShowsUseCase.Output> getShowsSaleOpeningSoon(
             @Parameter(description = "카테고리", example = "CONCERT") @RequestParam(defaultValue = "CONCERT")
                     final String category,
-            @Parameter(description = "조회 개수") @RequestParam(defaultValue = "5") @Positive final int size) {
+            @Parameter(description = "조회 개수") @RequestParam(defaultValue = "5") @Positive @Max(MAX_PAGE_SIZE)
+                    final int size) {
         GetSaleOpeningSoonShowsUseCase.Input input = new GetSaleOpeningSoonShowsUseCase.Input(category, size);
         return ApiResponse.success(getSaleOpeningSoonShowsUseCase.execute(input));
     }
@@ -125,7 +133,10 @@ public class ShowController {
     @GetMapping("/api/v1/shows/sale-opening-soon/page")
     public ApiResponse<SliceResponse<GetSaleOpeningSoonShowsPageUseCase.ShowResponse>> getShowsSaleOpeningSoonPage(
             @ParameterObject final SaleOpeningSoonRequest request,
-            @Parameter(description = "한 번에 조회할 개수 (기본값: 16)") @RequestParam(defaultValue = "16") @Positive
+            @Parameter(description = "한 번에 조회할 개수 (기본값: 16)")
+                    @RequestParam(defaultValue = "16")
+                    @Positive
+                    @Max(MAX_PAGE_SIZE)
                     final int size,
             @Parameter(
                             description =
@@ -158,7 +169,10 @@ public class ShowController {
     @GetMapping("/api/v1/shows/search")
     public ApiResponse<SliceResponse<SearchShowsUseCase.ShowResponse>> searchShows(
             @ParameterObject final ShowSearchRequest request,
-            @Parameter(description = "한 번에 조회할 개수 (기본값: 20)") @RequestParam(defaultValue = "20") @Positive
+            @Parameter(description = "한 번에 조회할 개수 (기본값: 20)")
+                    @RequestParam(defaultValue = "20")
+                    @Positive
+                    @Max(MAX_PAGE_SIZE)
                     final int size,
             @Parameter(description = "정렬 기준 [popular(조회순), latest(최신순), showStartApproaching(공연임박순)]")
                     @RequestParam(defaultValue = "popular")
@@ -192,7 +206,8 @@ public class ShowController {
             @Parameter(hidden = true) final AuthenticatedMember member,
             @Parameter(description = "커서(마지막 찜 ID)", example = "123") @RequestParam(required = false)
                     final String cursor,
-            @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") @Positive final int size) {
+            @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") @Positive @Max(MAX_PAGE_SIZE)
+                    final int size) {
         final GetMyShowLikesUseCase.Input input =
                 new GetMyShowLikesUseCase.Input(member.memberId(), decodeLikeCursor(cursor), size);
         final CursorPage<GetMyShowLikesUseCase.ShowLikeResponse, Long> output = getMyShowLikesUseCase.execute(input);

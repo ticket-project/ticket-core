@@ -43,7 +43,6 @@ public class GetMyShowLikesUseCase {
     public record Input(Long memberId, @Nullable Long cursorLikeId, int size) {
         public Input {
             memberId = requirePositiveId(memberId, "memberId");
-            ShowPageSize.require(size);
         }
     }
 

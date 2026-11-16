@@ -25,9 +25,7 @@ public class GetSaleOpeningSoonShowsUseCase {
     private final VenueLookupApi venueLookupApi;
 
     public record Input(String category, int size) {
-        public Input {
-            ShowPageSize.require(size);
-        }
+        public Input {}
     }
 
     public record Output(List<ShowResponse> shows) {}
