@@ -1,4 +1,4 @@
-package com.ticket.archfixture.left.endpoint;
+package archfixture.principal;
 
 import org.springframework.web.bind.annotation.RestController;
 
