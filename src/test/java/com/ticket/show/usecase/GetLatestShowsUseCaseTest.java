@@ -1,7 +1,6 @@
 package com.ticket.show.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
@@ -16,6 +15,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.ticket.shared.api.CursorPage;
 import com.ticket.show.domain.show.Show;
 import com.ticket.show.persistence.ShowQuerydslRepository;
 import com.ticket.venue.api.VenueLookupApi;
@@ -39,8 +39,7 @@ class GetLatestShowsUseCaseTest {
         LocalDate endDate = LocalDate.of(2026, 3, 28);
         LocalDateTime createdAt = LocalDateTime.of(2026, 3, 1, 12, 0);
         List<Show> rows = List.of(ShowFixture.show(1L, "concert", 7L, startDate, endDate, null, 0L, createdAt));
-        when(showQuerydslRepository.findLatestShows("CONCERT", GetLatestShowsUseCase.LATEST_SHOWS_MAX_COUNT))
-                .thenReturn(rows);
+        when(latestShows()).thenReturn(new CursorPage<>(rows, false, null));
         when(venueLookupApi.getSummaries(Set.of(7L)))
                 .thenReturn(Map.of(
                         7L,
@@ -60,17 +59,23 @@ class GetLatestShowsUseCaseTest {
         assertThat(output.shows())
                 .containsExactly(new GetLatestShowsUseCase.ShowResponse(
                         1L, "concert", "image", startDate, endDate, "venue", createdAt));
-        verify(showQuerydslRepository).findLatestShows("CONCERT", GetLatestShowsUseCase.LATEST_SHOWS_MAX_COUNT);
     }
 
     @Test
     void 최신_공연이_없으면_빈_목록을_반환한다() {
-        when(showQuerydslRepository.findLatestShows("CONCERT", GetLatestShowsUseCase.LATEST_SHOWS_MAX_COUNT))
-                .thenReturn(List.of());
+        when(latestShows()).thenReturn(CursorPage.empty());
 
         GetLatestShowsUseCase.Output output = useCase.execute(new GetLatestShowsUseCase.Input("CONCERT"));
 
         assertThat(output.shows()).isEmpty();
-        verify(showQuerydslRepository).findLatestShows("CONCERT", GetLatestShowsUseCase.LATEST_SHOWS_MAX_COUNT);
+    }
+
+    /** 배너는 전체 목록의 최신순 첫 장이다 — 카테고리만 걸고 지역·장르·커서는 없다. */
+    private CursorPage<Show, ShowCursor> latestShows() {
+        return showQuerydslRepository.findAllBySearch(
+                new ShowListParam("CONCERT", null, null, null),
+                null,
+                GetLatestShowsUseCase.LATEST_SHOWS_MAX_COUNT,
+                ShowSort.LATEST);
     }
 }

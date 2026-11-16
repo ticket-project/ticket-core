@@ -1,7 +1,6 @@
 package com.ticket.show.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
@@ -15,6 +14,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.ticket.shared.api.CursorPage;
 import com.ticket.show.domain.show.Show;
 import com.ticket.show.persistence.ShowQuerydslRepository;
 import com.ticket.venue.api.VenueLookupApi;
@@ -36,7 +36,12 @@ class GetSaleOpeningSoonShowsUseCaseTest {
     void 판매시작임박_공연_목록을_반환한다() {
         LocalDateTime saleStartDate = LocalDateTime.of(2026, 3, 27, 12, 0);
         List<Show> rows = List.of(ShowFixture.show(1L, "concert", 7L, null, null, saleStartDate, 0L, saleStartDate));
-        when(showQuerydslRepository.findSaleOpeningSoonSummaries("CONCERT", 5)).thenReturn(rows);
+        when(showQuerydslRepository.findSaleOpeningSoonPage(
+                        new SaleOpeningSoonSearchParam("CONCERT", null, null, null, null, null, null, null),
+                        null,
+                        5,
+                        ShowSort.SALE_START_APPROACHING))
+                .thenReturn(new CursorPage<>(rows, false, null));
         when(venueLookupApi.getSummaries(Set.of(7L)))
                 .thenReturn(Map.of(
                         7L,
@@ -57,6 +62,5 @@ class GetSaleOpeningSoonShowsUseCaseTest {
         assertThat(output.shows())
                 .containsExactly(new GetSaleOpeningSoonShowsUseCase.ShowResponse(
                         1L, "concert", "image", "venue", saleStartDate));
-        verify(showQuerydslRepository).findSaleOpeningSoonSummaries("CONCERT", 5);
     }
 }

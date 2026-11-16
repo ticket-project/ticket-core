@@ -14,11 +14,9 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Sort;
@@ -77,41 +75,6 @@ public class ShowQuerydslRepository {
         return findCursorPage(size, param.cursor(), where, sortOrder);
     }
 
-    /**
-     * 상단 최신 공연 배너다. 전체 목록의 최신순과 같은 순서를 쓴다 — <b>마감되지 않은 공연 먼저, 등록일 내림차순, 등록일이 같으면 id 내림차순</b>. 배너와 목록이 다른 순서를 쓰면 같은 화면에서
-     * "최신"의 의미가 둘이 된다.
-     */
-    public List<Show> findLatestShows(final String categoryCode, final int limit) {
-        final SortOrder sortOrder = resolveSortOrder(ShowSort.LATEST, null);
-        final List<Long> showIds = fromShowJoiningCategory(queryFactory.select(show.id))
-                .where(categoryCodeEq(categoryCode))
-                // DISTINCT 대신 GROUP BY인 이유는 fetchShowPageRows와 같다. ORDER BY의 마감 여부
-                // CASE가 보는 판매 창 두 컬럼까지 GROUP BY에 넣는다. show.id가 PK라 추가한 두 컬럼은
-                // 함수 종속이고, 묶이는 행 자체는 달라지지 않는다.
-                .groupBy(show.id, show.createdAt, show.displaySaleWindow.startsAt, show.displaySaleWindow.endsAt)
-                .orderBy(orderSpecifiers(sortOrder))
-                .limit(limit)
-                .fetch();
-
-        return findShowsInIdOrder(showIds);
-    }
-
-    public List<Show> findSaleOpeningSoonSummaries(final String categoryCode, final int limit) {
-        // SELECT DISTINCT는 ORDER BY에 쓴 식이 select 목록에 그대로 있어야 한다(PostgreSQL).
-        final List<Long> showIds = fromShowJoiningCategory(queryFactory
-                        .select(show.id, show.displaySaleWindow.startsAt)
-                        .distinct())
-                .where(saleOpeningSoonSummaryCondition(categoryCode))
-                .orderBy(show.displaySaleWindow.startsAt.asc())
-                .limit(limit)
-                .fetch()
-                .stream()
-                .map(tuple -> required(tuple, show.id))
-                .toList();
-
-        return findShowsInIdOrder(showIds);
-    }
-
     public CursorPage<Show, ShowCursor> findSaleOpeningSoonPage(
             final SaleOpeningSoonSearchParam param,
             final @Nullable Set<Long> venueIds,
@@ -156,14 +119,6 @@ public class ShowQuerydslRepository {
         where.and(venueIdIn(venueIds));
         where.and(genreCodeEq(param.genre()));
         appendShowStartApproachingCondition(where, sortOrder, LocalDate.now(clock));
-        return where;
-    }
-
-    /** 오픈 예정 배너: 카테고리 · 아직 판매가 시작되지 않은 공연. */
-    private BooleanBuilder saleOpeningSoonSummaryCondition(final String categoryCode) {
-        final BooleanBuilder where = new BooleanBuilder();
-        where.and(categoryCodeEq(categoryCode));
-        where.and(show.displaySaleWindow.startsAt.goe(LocalDateTime.now(clock)));
         return where;
     }
 
@@ -551,21 +506,6 @@ public class ShowQuerydslRepository {
                 .where(show.id.in(showIds))
                 .orderBy(orderSpecifiers)
                 .fetch();
-    }
-
-    /**
-     * 배너 2단계다. 정렬은 1단계가 이미 끝냈으므로 {@code IN (...)} 결과를 그 id 순서대로 다시 늘어놓는다 — 정렬식을 두 번 쓰지 않으니 동률의 순서가 두 query 사이에서 흔들리지
-     * 않는다.
-     */
-    private List<Show> findShowsInIdOrder(final List<Long> showIds) {
-        if (showIds.isEmpty()) {
-            return List.of();
-        }
-
-        final Map<Long, Show> showsById = queryFactory.selectFrom(show).where(show.id.in(showIds)).fetch().stream()
-                .collect(Collectors.toMap(Show::getId, showEntity -> showEntity));
-
-        return showIds.stream().map(showsById::get).filter(Objects::nonNull).toList();
     }
 
     private List<Long> extractShowIds(final List<Tuple> rows) {
