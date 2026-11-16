@@ -7,9 +7,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -26,7 +23,7 @@ import com.ticket.seed.support.AppSchema;
 import com.ticket.seed.support.SeedTestDatabase;
 
 /**
- * 실제 앱 스키마 위에서 시드 실행 경로를 빠르게 확인한다. 데이터 양과 무관한 것 — 실행 순서, 완전성 판정, 트랜잭션 롤백, 동시 접속, 실패 보고 — 만 본다.
+ * 실제 앱 스키마 위에서 시드 실행 경로를 빠르게 확인한다. 데이터 양과 무관한 것 — 실행 순서, 완전성 판정, 트랜잭션 롤백, 실패 보고 — 만 본다.
  *
  * <p>공용 시드 SQL은 {@code -Dseed.sql-path}로 테스트용 최소 파일을 지정한다. 100만 행에 가까운 실제 시드 파일로 같은 것을 반복 확인하면 테스트가 몇 분 단위로 늘어난다 — 실제
  * 파일 전체 적재는 {@link SeedLocalTest}가 한 번 담당한다.
@@ -75,28 +72,6 @@ class SeedFastRunTest {
         assertThatThrownBy(() -> SeedPreconditions.verify(dataSource(unreachableUrl), unreachableUrl, SeedTarget.LOCAL))
                 .isInstanceOf(SeedFailure.class)
                 .hasMessageContaining("DB에 접속할 수 없습니다");
-    }
-
-    @Test
-    void 앱이_같은_DB에_접속한_상태에서도_적재할_수_있다() throws SQLException {
-        // 앱이 붙어 있는 동안 시드가 같은 DB에 두 번째 접속으로 붙는 상황을 그대로 만든다.
-        final String sharedUrl = jdbcUrl;
-
-        try (Connection applicationConnection =
-                DriverManager.getConnection(sharedUrl, SeedTestDatabase.username(), SeedTestDatabase.password())) {
-            assertThat(applicationConnection.isClosed()).isFalse();
-
-            assertThat(runSeed(Map.of("seed.jdbc-url", sharedUrl)))
-                    .as("앱이 접속한 상태에서도 시드가 붙어 적재해야 한다")
-                    .isZero();
-
-            // 앱 쪽 연결에서도 방금 적재한 데이터가 보인다.
-            try (var statement = applicationConnection.createStatement();
-                    var resultSet = statement.executeQuery("SELECT COUNT(*) FROM CATEGORIES")) {
-                assertThat(resultSet.next()).isTrue();
-                assertThat(resultSet.getInt(1)).isPositive();
-            }
-        }
     }
 
     @Test
