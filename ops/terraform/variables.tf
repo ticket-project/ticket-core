@@ -4,13 +4,13 @@ variable "on" {
 }
 
 variable "core_count" {
-  description = "켰을 때 Core 태스크 수. 측정용 서버 한 대에 하나씩 들어간다(최대 3)."
+  description = "켰을 때 Core 태스크 수. 측정용 서버 한 대에 하나씩 들어간다(최대 4, queue-api와 합쳐 측정용 서버 최대 4대)."
   type        = number
   default     = 1
 }
 
 variable "queue_api_count" {
-  description = "켰을 때 queue-api 태스크 수."
+  description = "켰을 때 queue-api 태스크 수. Core만 재는 동안은 0이다(2026-11-17). queue까지 잴 때 1 이상을 준다."
   type        = number
-  default     = 1
+  default     = 0
 }

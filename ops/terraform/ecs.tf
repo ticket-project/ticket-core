@@ -60,9 +60,13 @@ resource "aws_launch_template" "this" {
 }
 
 locals {
+  # 최대는 상한일 뿐이라 띄우지 않으면 요금이 없다(2026-11-17).
+  # measure: c6i.large 한 대에 큰 태스크(Core 또는 queue-api, CPU 1792) 하나라 서버 수 = 큰 태스크 수. Core 최대 4대(D3-2).
+  #   queue까지 같이 재며 Core를 4대로 띄우려면 5로 올린다. 꽉 찬 채로 켜 두고 배포하면 새 태스크 자리가 없어 배포가 멈춘다.
+  # misc: t3.small은 네트워크 카드 한도로 awsvpc 태스크 2개(FE, scheduler)뿐이라, 켠 채 배포할 자리로 한 대를 더 둔다.
   asgs = {
-    measure = { name = "Infra-ECS-Cluster-ticket-346d34a0-ECSAutoScalingGroup-XUklsp2xX6uQ", max = 3, instance_name = "ECS Instance - ticket" }
-    misc    = { name = "ticket-misc-asg", max = 1, instance_name = "ECS Instance - ticket-misc" }
+    measure = { name = "Infra-ECS-Cluster-ticket-346d34a0-ECSAutoScalingGroup-XUklsp2xX6uQ", max = 4, instance_name = "ECS Instance - ticket" }
+    misc    = { name = "ticket-misc-asg", max = 2, instance_name = "ECS Instance - ticket-misc" }
   }
   capacity_providers = {
     measure = "Infra-ECS-Cluster-ticket-346d34a0-AsgCapacityProvider-nneUrDhKfJdK"
