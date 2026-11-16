@@ -13,7 +13,7 @@ import com.ticket.member.api.SocialProvider;
 class MemberSocialAccountTest {
     @Test
     void matches_same_social_id() {
-        Member member = Member.createSocialMember(Email.create("user@example.com"), "tester", Role.MEMBER);
+        Member member = Member.createSocialMember("user@example.com", "tester", Role.MEMBER);
         MemberSocialAccount account = MemberSocialAccount.create(member, SocialProvider.KAKAO, "kakao-123");
 
         assertThat(account.isSameSocialId("kakao-123")).isTrue();
@@ -22,7 +22,7 @@ class MemberSocialAccountTest {
 
     @Test
     void withdraw_uses_given_timestamp() {
-        Member member = Member.createSocialMember(Email.create("user@example.com"), "tester", Role.MEMBER);
+        Member member = Member.createSocialMember("user@example.com", "tester", Role.MEMBER);
         MemberSocialAccount account = MemberSocialAccount.create(member, SocialProvider.KAKAO, "kakao-123");
         LocalDateTime withdrawnAt = LocalDateTime.of(2026, 3, 15, 10, 0);
         ReflectionTestUtils.setField(account, "id", 11L);

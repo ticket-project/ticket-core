@@ -14,7 +14,6 @@ import com.ticket.member.api.AuthenticatedMember;
 import com.ticket.member.api.MemberAccountApi;
 import com.ticket.member.api.SocialAccountSnapshot;
 import com.ticket.member.api.SocialIdentity;
-import com.ticket.member.domain.Email;
 import com.ticket.member.domain.Member;
 import com.ticket.member.domain.MemberRepository;
 import com.ticket.member.domain.MemberSocialAccount;
@@ -86,7 +85,7 @@ public class MemberAccountService implements MemberAccountApi {
         final String email = resolveEmail(identity);
         final Optional<Member> memberWithSameEmail = memberRepository.findActiveByEmail(email);
         if (memberWithSameEmail.isEmpty()) {
-            final Member member = Member.createSocialMember(Email.create(email), resolveName(identity), Role.MEMBER);
+            final Member member = Member.createSocialMember(email, resolveName(identity), Role.MEMBER);
             member.addSocialAccount(identity.provider(), identity.providerId());
             return memberRepository.save(member);
         }

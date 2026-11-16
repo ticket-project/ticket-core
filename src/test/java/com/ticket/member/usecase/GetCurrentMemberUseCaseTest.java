@@ -13,7 +13,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.ticket.member.domain.Email;
 import com.ticket.member.domain.Member;
 import com.ticket.member.domain.MemberRepository;
 import com.ticket.member.domain.Role;
@@ -33,7 +32,7 @@ class GetCurrentMemberUseCaseTest {
         // given
         Member member = mock(Member.class);
         when(member.getId()).thenReturn(3L);
-        when(member.getEmail()).thenReturn(Email.create("user@example.com"));
+        when(member.getEmail()).thenReturn("user@example.com");
         when(member.getName()).thenReturn("홍길동");
         when(member.getRole()).thenReturn(Role.MEMBER);
         when(memberRepository.findActiveById(3L)).thenReturn(Optional.of(member));

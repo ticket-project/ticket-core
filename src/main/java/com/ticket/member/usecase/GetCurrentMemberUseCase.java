@@ -20,7 +20,7 @@ public class GetCurrentMemberUseCase {
                 memberRepository.findActiveById(input.memberId()).orElseThrow(() -> new MemberNotFoundException());
         return new Output(
                 findMember.getId(),
-                findMember.getEmail().getEmail(),
+                findMember.getEmail(),
                 findMember.getName(),
                 findMember.getRole().name());
     }

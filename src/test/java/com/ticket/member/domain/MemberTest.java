@@ -13,16 +13,16 @@ import com.ticket.member.api.SocialProvider;
 class MemberTest {
     @Test
     void create_social_member_with_email_name_and_role() {
-        Member member = Member.createSocialMember(Email.create("social@example.com"), "tester", Role.MEMBER);
+        Member member = Member.createSocialMember("social@example.com", "tester", Role.MEMBER);
 
-        assertThat(member.getEmail()).isEqualTo(Email.create("social@example.com"));
+        assertThat(member.getEmail()).isEqualTo("social@example.com");
         assertThat(member.getName()).isEqualTo("tester");
         assertThat(member.getRole()).isEqualTo(Role.MEMBER);
     }
 
     @Test
     void withdraw_uses_given_timestamp() {
-        Member member = Member.createSocialMember(Email.create("user@example.com"), "tester", Role.MEMBER);
+        Member member = Member.createSocialMember("user@example.com", "tester", Role.MEMBER);
         LocalDateTime withdrawnAt = LocalDateTime.of(2026, 3, 15, 10, 0);
         ReflectionTestUtils.setField(member, "id", 7L);
         ReflectionTestUtils.setField(member, "legacyPasswordHash", "{bcrypt}legacy");
@@ -31,7 +31,7 @@ class MemberTest {
 
         assertThat(member.isDeleted()).isTrue();
         assertThat(member.getDeletedAt()).isEqualTo(withdrawnAt);
-        assertThat(member.getEmail().getEmail()).startsWith("deleted_7_").endsWith("@withdrawn.ticket");
+        assertThat(member.getEmail()).startsWith("deleted_7_").endsWith("@withdrawn.ticket");
         assertThat(ReflectionTestUtils.getField(member, "legacyPasswordHash"))
                 .as("이메일 가입 시절의 비밀번호 해시는 탈퇴 때 지운다")
                 .isNull();
@@ -39,7 +39,7 @@ class MemberTest {
 
     @Test
     void 회원이_탈퇴하면_활성_소셜계정도_같은_시각에_탈퇴한다() {
-        final Member member = Member.createSocialMember(Email.create("user@example.com"), "tester", Role.MEMBER);
+        final Member member = Member.createSocialMember("user@example.com", "tester", Role.MEMBER);
         final MemberSocialAccount kakao = member.addSocialAccount(SocialProvider.KAKAO, "kakao-123");
         final MemberSocialAccount google = member.addSocialAccount(SocialProvider.GOOGLE, "google-123");
         final LocalDateTime withdrawnAt = LocalDateTime.of(2026, 3, 15, 10, 0);

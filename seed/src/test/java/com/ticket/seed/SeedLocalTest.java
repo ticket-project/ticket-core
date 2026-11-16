@@ -132,8 +132,7 @@ class SeedLocalTest {
             try (var entityManager = entityManagerFactory.createEntityManager()) {
                 final var member = entityManager
                         .createQuery(
-                                "select m from Member m where m.email.email = :email",
-                                com.ticket.member.domain.Member.class)
+                                "select m from Member m where m.email = :email", com.ticket.member.domain.Member.class)
                         .setParameter("email", "loadtest1@test.com")
                         .getSingleResult();
 

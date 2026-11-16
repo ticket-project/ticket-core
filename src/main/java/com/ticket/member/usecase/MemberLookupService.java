@@ -28,8 +28,7 @@ public class MemberLookupService implements MemberLookupApi {
     @Override
     public MemberSnapshot getProfile(final long memberId) {
         final Member member = findActiveOrThrow(memberId);
-        return new MemberSnapshot(
-                member.getId(), member.getName(), member.getEmail().getEmail());
+        return new MemberSnapshot(member.getId(), member.getName(), member.getEmail());
     }
 
     private Member findActiveOrThrow(final long memberId) {

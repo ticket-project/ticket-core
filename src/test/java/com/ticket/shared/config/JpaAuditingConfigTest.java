@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.ticket.member.domain.Email;
 import com.ticket.member.domain.Member;
 import com.ticket.member.domain.Role;
 import com.ticket.testsupport.persistence.JpaSliceTestSupport;
@@ -31,7 +30,7 @@ class JpaAuditingConfigTest extends JpaSliceTestSupport {
 
     @Test
     void 감사_시각은_도메인_시계로_찍힌다() {
-        Member member = Member.createSocialMember(Email.create("user@example.com"), "사용자", Role.MEMBER);
+        Member member = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
 
         entityManager.persist(member);
         entityManager.flush();
