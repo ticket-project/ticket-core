@@ -29,7 +29,7 @@ final class SeedProgram {
             settings = settingsSupplier.get();
         } catch (final RuntimeException exception) {
             System.err.println("[시드 실패] 설정을 읽을 수 없습니다.");
-            System.err.println(indent(rootMessage(exception)));
+            System.err.println(rootMessage(exception).indent(2).stripTrailing());
             return 1;
         }
 
@@ -51,7 +51,7 @@ final class SeedProgram {
             SeedPreconditions.verify(dataSource, settings.jdbcUrl(), target);
         } catch (final RuntimeException exception) {
             System.err.println("[시드 실패] DB가 준비되지 않았습니다.");
-            System.err.println(indent(rootMessage(exception)));
+            System.err.println(rootMessage(exception).indent(2).stripTrailing());
             return 1;
         }
 
@@ -70,7 +70,7 @@ final class SeedProgram {
                 System.out.println("  [실패] " + task.name());
                 System.err.println("");
                 System.err.println("[시드 실패] " + task.name());
-                System.err.println(indent(rootMessage(exception)));
+                System.err.println(rootMessage(exception).indent(2).stripTrailing());
                 System.err.println(
                         committed.isEmpty()
                                 ? "  앞 작업 중 커밋된 것은 없습니다."
@@ -132,12 +132,5 @@ final class SeedProgram {
             current = current.getCause() == current ? null : current.getCause();
         }
         return builder.isEmpty() ? failure.toString() : builder.toString();
-    }
-
-    private static String indent(final String message) {
-        return message.lines()
-                .map(line -> "  " + line)
-                .reduce((a, b) -> a + System.lineSeparator() + b)
-                .orElse("");
     }
 }
