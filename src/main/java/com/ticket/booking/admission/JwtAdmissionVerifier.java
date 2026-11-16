@@ -22,7 +22,7 @@ import com.ticket.booking.exception.AdmissionTokenException;
 @Component
 @EnableConfigurationProperties(AdmissionTokenProperties.class)
 public class JwtAdmissionVerifier implements AdmissionVerifier {
-    public static final String SCOPE = "ticket-admission";
+    static final String SCOPE = "ticket-admission";
     private static final String PERFORMANCE_ID_CLAIM = "performanceId";
     private static final String SCOPE_CLAIM = "scope";
     private final AdmissionTokenProperties properties;

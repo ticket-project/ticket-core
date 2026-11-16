@@ -142,7 +142,7 @@ public class SeatStatusRelay implements MessageListener, SmartLifecycle {
     }
 
     /** 모아 둔 알림을 회차마다 한 메시지로 묶음 주소에 보낸다. 묶음 전송 스레드가 {@link #FLUSH_INTERVAL}마다 부른다. */
-    public void flush() {
+    void flush() {
         final Map<Long, LinkedHashMap<Long, SeatStatusEvent>> batch;
         synchronized (this) {
             if (pending.isEmpty()) {
