@@ -17,11 +17,6 @@ class TicketExceptionStackTraceTest {
     }
 
     @Test
-    void 내부_오류는_스택_트레이스를_남긴다() {
-        assertThat(new InternalErrorException().getStackTrace()).isNotEmpty();
-    }
-
-    @Test
     void 스택이_없어도_원인은_보관한다() {
         final IllegalStateException cause = new IllegalStateException("boom");
 

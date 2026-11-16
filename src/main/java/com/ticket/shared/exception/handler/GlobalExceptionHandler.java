@@ -23,7 +23,6 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.ticket.shared.exception.CommonErrorCode;
 import com.ticket.shared.exception.ErrorCode;
-import com.ticket.shared.exception.InternalErrorException;
 import com.ticket.shared.exception.InvalidRequestException;
 import com.ticket.shared.exception.NotFoundException;
 import com.ticket.shared.exception.TicketException;
@@ -35,7 +34,7 @@ import lombok.extern.slf4j.Slf4j;
  * 모든 오류를 하나의 응답 형식으로 직렬화하는 마지막 handler다.
  *
  * <p>업무 코드는 실패의 의미(errorCode)와 부가 정보(data)만 예외로 전달한다. HTTP 상태는 그 오류를 처리하는 쪽이 안다 - 여기서는 어느 module에도 속하지 않는 공통 오류 셋
- * ({@link InvalidRequestException}/{@link NotFoundException}/{@link InternalErrorException})의 상태를 이 handler가 고정하고,
+ * ({@link InvalidRequestException}/{@link NotFoundException}과 아래 {@code Exception} fallback의 500)의 상태를 이 handler가 고정하고,
  * module 고유 오류의 상태는 각 module의 handler가 고정한다(예: {@code BookingExceptionHandler}). 새 공통 오류가 생기지 않는 한 이 클래스는 수정하지 않는다.
  *
  * <p><b>{@link Ordered#LOWEST_PRECEDENCE}인 이유</b>: Spring은 advice를 order로 정렬한 뒤 매칭되는 메서드를 가진 <i>첫</i> advice에서 멈춘다. 여기
@@ -55,11 +54,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ApiResponse<Object>> handleNotFoundException(final NotFoundException exception) {
         return toResponse(HttpStatus.NOT_FOUND, exception);
-    }
-
-    @ExceptionHandler(InternalErrorException.class)
-    public ResponseEntity<ApiResponse<Object>> handleInternalErrorException(final InternalErrorException exception) {
-        return toResponse(HttpStatus.INTERNAL_SERVER_ERROR, exception);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -149,7 +143,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Object>> handleException(final Exception exception) {
         log.error("예외가 발생했습니다. message={} ", exception.getMessage(), exception);
-        return toResponse(HttpStatus.INTERNAL_SERVER_ERROR, new InternalErrorException());
+        // 공개 문구에 내부 사정을 담지 않는다. 원인은 위 로그에만 남는다.
+        return toResponse(HttpStatus.INTERNAL_SERVER_ERROR, CommonErrorCode.E500, "일시적인 오류가 발생했습니다.", null);
     }
 
     private String parameterName(final ParameterValidationResult result) {
