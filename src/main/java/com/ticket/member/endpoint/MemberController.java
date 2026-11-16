@@ -1,5 +1,6 @@
 package com.ticket.member.endpoint;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,7 +33,7 @@ public class MemberController {
     })
     @GetMapping
     public ApiResponse<GetCurrentMemberUseCase.Output> getCurrentMember(
-            @Parameter(hidden = true) final AuthenticatedMember member) {
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member) {
         final GetCurrentMemberUseCase.Input input = new GetCurrentMemberUseCase.Input(member.memberId());
         return ApiResponse.success(getCurrentMemberUseCase.execute(input));
     }

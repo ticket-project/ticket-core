@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Positive;
 
 import org.jspecify.annotations.Nullable;
 import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -203,7 +204,7 @@ public class ShowController {
     })
     @GetMapping("/api/v1/members/me/likes")
     public ApiResponse<SliceResponse<GetMyShowLikesUseCase.ShowLikeResponse>> getMyLikes(
-            @Parameter(hidden = true) final AuthenticatedMember member,
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member,
             @Parameter(description = "커서(마지막 찜 ID)", example = "123") @RequestParam(required = false)
                     final String cursor,
             @Parameter(description = "페이지 크기") @RequestParam(defaultValue = "20") @Positive @Max(MAX_PAGE_SIZE)

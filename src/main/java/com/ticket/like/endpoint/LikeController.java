@@ -2,6 +2,7 @@ package com.ticket.like.endpoint;
 
 import jakarta.validation.constraints.Positive;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -44,7 +45,7 @@ public class LikeController {
     })
     @PostMapping("/shows/{showId}")
     public ApiResponse<LikeStatus> likeShow(
-            @Parameter(hidden = true) final AuthenticatedMember member,
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member,
             @Parameter(description = "공연 ID", example = "1") @PathVariable @Positive final Long showId) {
         final LikeInput input = new LikeInput(member.memberId(), LikeType.SHOW, showId);
         return ApiResponse.success(addLikeUseCase.execute(input));
@@ -57,7 +58,7 @@ public class LikeController {
     })
     @DeleteMapping("/shows/{showId}")
     public ApiResponse<LikeStatus> unlikeShow(
-            @Parameter(hidden = true) final AuthenticatedMember member,
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member,
             @Parameter(description = "공연 ID", example = "1") @PathVariable @Positive final Long showId) {
         final LikeInput input = new LikeInput(member.memberId(), LikeType.SHOW, showId);
         return ApiResponse.success(removeLikeUseCase.execute(input));
@@ -70,7 +71,7 @@ public class LikeController {
     })
     @GetMapping("/shows/{showId}")
     public ApiResponse<LikeStatus> getLikeStatus(
-            @Parameter(hidden = true) final AuthenticatedMember member,
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member,
             @Parameter(description = "공연 ID", example = "1") @PathVariable @Positive final Long showId) {
         final LikeInput input = new LikeInput(member.memberId(), LikeType.SHOW, showId);
         return ApiResponse.success(getLikeStatusUseCase.execute(input));

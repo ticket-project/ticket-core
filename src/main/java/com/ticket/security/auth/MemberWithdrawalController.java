@@ -2,6 +2,7 @@ package com.ticket.security.auth;
 
 import java.util.Map;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -38,7 +39,7 @@ public class MemberWithdrawalController {
     })
     @DeleteMapping
     public ApiResponse<Map<String, Object>> withdrawCurrentMember(
-            @Parameter(hidden = true) final AuthenticatedMember member) {
+            @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member) {
         withdrawCurrentMemberUseCase.execute(new WithdrawCurrentMemberUseCase.Input(member.memberId()));
         // data는 null이 아니라 빈 객체 {}다. FE가 보는 모양이라 그대로 둔다.
         return ApiResponse.success(Map.of());
