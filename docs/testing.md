@@ -18,8 +18,8 @@
   `git diff --check`를 확인한다. Java 포맷·전체 테스트는 요구하지 않는다.
 - **seed는 별도로 검증한다.** seed 변경은 `./gradlew seedTest`부터 시작하고 서비스와 함께 영향을
   받으면 `./gradlew test seedTest`로 넓힌다. CI·산출물 전체 검증에도 포함한다. 시드 테스트는 실제
-  PostgreSQL 컨테이너에 migration으로 스키마를 만들어 적재한다(Docker 필요). 운영 진입점의 재실행·identity·TEXT
-  조회는 `SeedPostgreSqlTest`가, 공용 시드 전체 적재는 `SeedLocalTest`가 맡는다.
+  PostgreSQL 컨테이너에 migration으로 스키마를 만들어 적재한다(Docker 필요). 운영 진입점·identity·TEXT
+  조회는 `SeedPostgreSqlTest`가, 재실행은 `SeedFastRunTest`가, 공용 시드 전체 적재는 `SeedLocalTest`가 맡는다.
 - **테스트를 중간에 끊었다면 다음 실행 전에 이전 실행이 멈췄는지 확인한다.** 셸을 끊어도 Gradle
   데몬의 테스트 JVM과 Testcontainers 컨테이너는 남을 수 있다(`docker ps`, `./gradlew --status`). 겹쳐 돌면
   서로 느려져 멈춘 것처럼 보인다.
