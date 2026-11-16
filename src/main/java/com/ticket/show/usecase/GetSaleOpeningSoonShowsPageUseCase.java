@@ -34,7 +34,6 @@ public class GetSaleOpeningSoonShowsPageUseCase {
             // "오픈임박순"이 지금 showStartApproaching을 보낸다. FE가 saleStartApproaching으로 바뀐 뒤
             // requireOneOf(POPULAR, LATEST, SALE_START_APPROACHING)을 건다.
             sort = requireProvided(sort, "sort");
-            ShowPageSize.require(size);
         }
     }
 

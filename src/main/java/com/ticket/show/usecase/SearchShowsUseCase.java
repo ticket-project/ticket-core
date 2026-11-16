@@ -29,7 +29,6 @@ public class SearchShowsUseCase {
         public Input {
             criteria = requireProvided(criteria, "request");
             sort = requireProvided(sort, "sort").requireOneOf(ShowSort.WITHOUT_SALE_START);
-            ShowPageSize.require(size);
         }
     }
 

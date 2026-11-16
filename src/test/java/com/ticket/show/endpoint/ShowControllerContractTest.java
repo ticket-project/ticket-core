@@ -363,14 +363,15 @@ class ShowControllerContractTest {
         verifyNoInteractions(getShowDetailUseCase);
     }
 
-    @Test
-    void size가_양수가_아니면_400_계약을_지킨다() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "101"})
+    void size가_1부터_100_밖이면_400_계약을_지킨다(final String size) throws Exception {
         GetShowsUseCase getShowsUseCase = mock(GetShowsUseCase.class);
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(newControllerWithShows(getShowsUseCase))
                 .setControllerAdvice(new GlobalExceptionHandler(), new ShowExceptionHandler())
                 .build();
 
-        mockMvc.perform(get("/api/v1/shows").param("size", "0"))
+        mockMvc.perform(get("/api/v1/shows").param("size", size))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.result").value("ERROR"))
                 .andExpect(jsonPath("$.error.code").value("E400"));

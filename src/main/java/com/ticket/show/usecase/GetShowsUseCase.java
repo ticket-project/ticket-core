@@ -35,7 +35,6 @@ public class GetShowsUseCase {
         public Input {
             param = requireProvided(param, "param");
             sort = requireProvided(sort, "sort").requireOneOf(ShowSort.WITHOUT_SALE_START);
-            ShowPageSize.require(size);
         }
     }
 

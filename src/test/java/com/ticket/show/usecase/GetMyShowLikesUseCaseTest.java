@@ -138,6 +138,6 @@ class GetMyShowLikesUseCaseTest {
     }
 
     private static Stream<Arguments> invalidComponents() {
-        return Stream.of(Arguments.of(null, 20), Arguments.of(0L, 20), Arguments.of(1L, 0), Arguments.of(1L, 101));
+        return Stream.of(Arguments.of(null, 20), Arguments.of(0L, 20));
     }
 }
