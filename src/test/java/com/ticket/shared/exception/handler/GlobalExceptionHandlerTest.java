@@ -32,8 +32,9 @@ import com.ticket.shared.exception.NotFoundException;
  * 유지하는지 검증한다.
  *
  * <p>업무 오류의 HTTP 상태는 더 이상 예외 자신이 들고 있지 않고 그 오류를 잡는 handler(각 module handler, 그리고 여기 있는 공통 오류 셋)가 안다 —
- * {@link TicketException}은 errorCode·message· data만 옮기는 그릇이다. {@code InvalidRequestException}으로 "예외의 data가 error.data로
- * 나가고 message를 덮지 않는다"는 공통 불변식을 확인한다. module 고유 오류(E6000 등)의 상태·코드·메시지는 각 module의 handler 테스트가 고정한다.
+ * {@link com.ticket.shared.exception.TicketException}은 errorCode·message· data만 옮기는 그릇이다.
+ * {@code InvalidRequestException}으로 "예외의 data가 error.data로 나가고 message를 덮지 않는다"는 공통 불변식을 확인한다. module 고유 오류(E6000 등)의
+ * 상태·코드·메시지는 각 module의 handler 테스트가 고정한다.
  */
 @SuppressWarnings("NonAsciiCharacters")
 class GlobalExceptionHandlerTest {

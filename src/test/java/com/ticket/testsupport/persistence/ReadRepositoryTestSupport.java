@@ -33,7 +33,8 @@ import com.ticket.venue.usecase.VenueSeatReader;
  * 실제 JPA·Querydsl 조회를 PostgreSQL에 붙여 검증하는 테스트의 베이스다. 테스트마다 트랜잭션을 롤백한다.
  *
  * <p>venue 공개 계약({@code VenueLookupApi}/{@code VenueSeatLookupApi})의 구현을 빈으로 올린다 — 이 베이스를 쓰는 테스트가 그 계약을 주입받으면 없을 때 컨텍스트
- * 기동부터 실패한다. 두 계약을 구현하는 use case service가 쓰는 {@code VenueRepository}·{@code SeatRepository}는 Spring Data 스캔이 올린다.
+ * 기동부터 실패한다. 두 계약을 구현하는 use case service와 {@code VenueSeatReader}가 쓰는 {@code VenueRepository}·{@code SeatRepository}는
+ * Spring Data 스캔이 올린다.
  *
  * <p>show의 정렬·커서·판매 상태 조건 helper는 더 이상 별도 빈이 아니다 — {@code ShowQuerydslRepository}가 private 메서드로 갖는다.
  */

@@ -32,7 +32,7 @@ import com.ticket.testsupport.CoreApplicationTestSupport;
  * booking listener의 업무 로직은 {@code com.ticket.booking} 아래의 다른 테스트가 고정한다.
  *
  * <p>deterministic fake({@link ProbeListener})만 쓰고 {@code Thread.sleep}은 쓰지 않는다. 최초 비동기 전달 완료는
- * {@link Scenario#andWaitForStateChange}의 Awaitility 기반 polling으로 기다린다.
+ * {@link Scenario.When#andWaitForStateChange}의 Awaitility 기반 polling으로 기다린다.
  */
 @TestPropertySource(properties = "worker.enabled=false")
 @Import(EventPublicationMaintenanceScenarioTest.ProbeConfig.class)

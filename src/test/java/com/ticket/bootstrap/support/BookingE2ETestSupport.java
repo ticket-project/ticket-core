@@ -37,8 +37,8 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>PostgreSQL·Redis·기동 설정은 {@link CoreApplicationTestSupport}가 소유한다. 이 클래스는 실제 HTTP 호출과 fixture를 더한다.
  *
- * <p>worker.enabled는 기본값(true)을 그대로 둔다. 끄면 하위 클래스마다 프로퍼티를 재정의해야 해서 Spring 컨텍스트가 갈라지고, 스케줄러 주기가 5분과 1분이라 초 단위로 끝나는 테스트를
- * 방해하지 않는다. 대신 fixture의 hold_time을 넉넉히 두어 만료가 끼어들지 않게 한다.
+ * <p>worker.enabled는 기본값(true)을 그대로 둔다. 끄면 하위 클래스마다 프로퍼티를 재정의해야 해서 Spring 컨텍스트가 갈라진다. 스케줄러(주문 만료 5초·선택 만료 알림 1초 주기)는
+ * 그대로 돌므로 fixture의 hold_duration_seconds를 넉넉히 두어 만료가 끼어들지 않게 한다.
  */
 // Spring Boot 4에서 TestRestTemplate 빈은 RANDOM_PORT만으로 등록되지 않는다. 명시적으로 켠다.
 @AutoConfigureTestRestTemplate

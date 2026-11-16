@@ -17,7 +17,7 @@ import com.tngtech.archunit.lang.ArchRule;
  * ({@code booking.order.domain}, {@code show.domain.performance} 등)을 함께 잡는다. 한쪽만 검사하면 검사 대상이 비어 조용히 통과하는 구간이 생긴다.
  *
  * <p>계층 방향(domain → usecase/event/persistence/endpoint 금지 등)은 {@code com.ticket.ArchitectureRulesTest}가 전 module에 대해
- * 맡고, booking 고유의 락 계약 규칙만 {@code com.ticket.booking.BookingLayerDependencyTest}에 남는다.
+ * 맡는다.
  *
  * <p>도메인 계층이 다른 BC를 알면 조합이 domain 안으로 새어 들어와 BC 사이 결합이 생긴다. 조합은 {@code <bc>}의 {@code usecase}가 상대 BC의 공개 계약을 호출해서 수행한다.
  *
