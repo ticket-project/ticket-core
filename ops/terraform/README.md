@@ -13,3 +13,6 @@ terraform apply -var on=false   # 끈다: NAT·ALB·Redis 삭제, 서비스·서
 - 켤 때 Redis는 새로 만들어져 빈 상태로 시작하고, 주소는 SSM `/ticket/prod/{core,queue}/REDIS_HOST`가 따라간다.
 - 태스크 정의(이미지·환경 변수)는 Terraform이 바꾸지 않는다(`ignore_changes`).
 - `queue_api_count`는 SSM `QUEUE_TOKEN_SECRET`을 넣기 전까지 0이다.
+- 끈 뒤 30분이 지나도 ECS 서버가 남으면(2026-11-16에 용량 공급자가 0대로 줄이지 않았다) 직접 끈다:
+  `aws autoscaling terminate-instance-in-auto-scaling-group --instance-id <id> --should-decrement-desired-capacity`, 이어서 종료 대기 훅을 `complete-lifecycle-action --lifecycle-hook-name ecs-managed-draining-termination-hook --lifecycle-action-result CONTINUE`로 넘긴다.
+- RDS는 멈춘 지 7일이 지나면 AWS가 다시 켠다. 그 전에 `apply -var on=false`를 다시 실행한다.

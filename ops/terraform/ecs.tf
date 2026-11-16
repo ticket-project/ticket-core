@@ -200,8 +200,10 @@ resource "aws_ecs_service" "app" {
   }
 }
 
-# 서버마다 하나. 서버가 0대면 저절로 0개다.
+# 서버마다 하나. on=false면 서비스를 지운다. 데몬 태스크가 남으면 용량 공급자가 서버를 0대로 줄이지 않는다(2026-11-16 확인).
 resource "aws_ecs_service" "datadog_agent" {
+  count = local.on
+
   name                               = "datadog-agent"
   cluster                            = aws_ecs_cluster.this.arn
   task_definition                    = "datadog-agent"
