@@ -3,7 +3,6 @@ package com.ticket.security.token;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Supplier;
 
 import org.redisson.api.RBucket;
 import org.redisson.api.RedissonClient;
@@ -17,10 +16,9 @@ import lombok.RequiredArgsConstructor;
 public class RedisRefreshTokenStore {
     private static final String KEY_PREFIX = "refresh_token:";
     private final RedissonClient redissonClient;
-    private final Supplier<UUID> uuidSupplier;
 
     public String createRefreshToken(final Long memberId, final long expirationSeconds) {
-        final String tokenValue = uuidSupplier.get().toString();
+        final String tokenValue = UUID.randomUUID().toString();
         final RBucket<String> bucket = redissonClient.getBucket(KEY_PREFIX + tokenValue, StringCodec.INSTANCE);
         bucket.set(String.valueOf(memberId), Duration.ofSeconds(expirationSeconds));
         return tokenValue;

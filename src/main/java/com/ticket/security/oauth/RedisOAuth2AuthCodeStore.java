@@ -3,7 +3,6 @@ package com.ticket.security.oauth;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Supplier;
 
 import org.redisson.api.RBucket;
 import org.redisson.api.RedissonClient;
@@ -18,10 +17,9 @@ public class RedisOAuth2AuthCodeStore {
     private static final String KEY_PREFIX = "oauth2_auth_code:";
     private static final Duration CODE_TTL = Duration.ofSeconds(30);
     private final RedissonClient redissonClient;
-    private final Supplier<UUID> uuidSupplier;
 
     public String createCode(final Long memberId) {
-        final String code = uuidSupplier.get().toString();
+        final String code = UUID.randomUUID().toString();
         final RBucket<String> bucket = redissonClient.getBucket(KEY_PREFIX + code, StringCodec.INSTANCE);
         bucket.set(String.valueOf(memberId), CODE_TTL);
         return code;
