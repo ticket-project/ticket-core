@@ -91,8 +91,14 @@ PostgreSQL에서 migration이 실패한 뒤 재시도하기 전에는 실제 sch
 
 ## 배포
 
-`master` push는 `deploy.yml`이 CI(`ci.yml`)를 통과시킨 jar로 Docker 이미지를 만들어 배포한다. `workflow_dispatch`로도
-시작할 수 있다. 서버에서 `docker compose up` 뒤 `ticket-be` 컨테이너의 `/actuator/health`가 5분 안에 UP이 되지 않으면
+`master` push는 `deploy.yml`의 `deploy-ecs` job이 CI(`ci.yml`)를 통과시킨 jar로 이미지를 만들어 ECR에 커밋 태그로 올리고,
+`ops/ecs/ticket-be.json`의 자리 표시(`<IMAGE>`, `<COMMIT>`, `<ACCOUNT_ID>`)를 채워 태스크 정의 새 버전을 등록한 뒤 ECS 서비스
+`ticket-be`를 그 버전으로 바꾼다([스케일 아웃 결정](plans/scale-out-decisions.md) E-11). AWS 인증은 OIDC 역할 `ticket-core-deploy`
+(`ops/terraform/github.tf`)이고 역할 ARN은 저장소 secret `AWS_ACCOUNT_ID`로 만든다. ECS가 꺼져 있으면(개수 0) 태스크 정의만
+바꿔 두고 끝나고, 켜져 있으면 배포가 `COMPLETED`가 될 때까지 기다리며 회로 차단기가 직전 버전으로 되돌리면 job이 실패한다.
+환경 변수·비밀값 이름·CPU·메모리를 바꿀 때는 `ops/ecs/ticket-be.json`을 고친다.
+
+아래는 옛 EC2(docker compose) 배포이며 `workflow_dispatch`의 `legacy_ec2`를 켰을 때만 돈다. 서버에서 `docker compose up` 뒤 `ticket-be` 컨테이너의 `/actuator/health`가 5분 안에 UP이 되지 않으면
 배포 직전에 돌던 이미지로 되돌리고 job을 실패시킨다. 되돌린 이미지도 UP이 되지 않으면 서버를 직접 확인한다.
 
 서버의 `docker-compose.yml`은 저장소 밖에 있다. 컨테이너 이름(`ticket-be`), 컨테이너 안 포트(8080), `DOCKER_IMAGE` 변수는
