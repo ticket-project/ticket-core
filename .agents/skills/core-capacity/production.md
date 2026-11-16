@@ -1,6 +1,7 @@
 # 운영 측정
 
 대상은 운영 Core(`https://oneticket.site`, AWS EC2 한 대, 컨테이너 `ticket-be`)와 운영 PostgreSQL(AWS RDS)이다.
+ECS로 켠 환경을 잴 때는 아래 "ECS 운영(`-Ecs`)"이 준비·실행 명령을 바꾼다. 나머지(승인, 실행 사이, 진단, 정리)는 같다.
 Queue 입장률 C는 여기서 정한다. 순서와 끝난 기준은 [core-capacity.md](../../../docs/core-capacity.md)의 "측정 순서" 1~10단계가 원본이다.
 
 운영은 실제 서비스라서 로컬과 세 가지가 다르다.
@@ -106,6 +107,59 @@ Core JVM은 `-Xmx` 없이 기본 힙(약 478MiB), Hikari 10, Tomcat 200, Datadog
 2. `ticket-test-key-01.pem`을 `~/.ssh/`에 둔다.
 3. JDK 21 이상을 설치한다. 토큰·피더 생성은 이 PC의 Gradle이 한다.
 4. Claude를 ticket 저장소에서 띄우고 `/core-capacity prod <부하 발생기 IP>`를 실행한다. 이후는 "준비" 1~5와 같다.
+
+## ECS 운영(`-Ecs`)
+
+ECS 환경([ops/terraform](../../../ops/terraform/README.md))의 Core는 비공개 서브넷의 태스크라 SSH로 들어갈 서버가 없다. `-Ecs`를 붙이면
+`run-step.ps1`이 이 PC에서 AWS API로 Core 태스크·비밀값을 읽고, Core 지표와 DB는 misc 서버를 거치는 SSM 포트 포워딩으로 읽는다.
+판정·결과 형식은 같다. 설계와 고르지 않은 안은 gatling-test의 "ECS 운영 Core 수용량 측정 준비 설계(2026-11-17)" 문서(docs/superpowers/specs)에 있다.
+
+- DB는 읽기 전용 측정 계정 `loadtest_ro`로 읽는다(측정 도구의 DB 조회는 모두 읽기다). 비밀번호는 SecureString `/ticket/prod/loadtest/DB_PASSWORD`.
+- JWT secret은 `/ticket/prod/shared/JWT_SECRET`에서 메모리로만 받는다.
+- 지표 통로 프로세스가 죽어 지표를 못 읽으면 FAIL이 아니라 INVALID(`tunnel closed`)로 끝난다. 새 회차로 다시 잰다.
+- `-CheckOnly`는 부하 발생기 없이 된다. 환경을 켠 뒤 DNS를 바꾸기 전에도 된다.
+
+처음 한 번(사용자가 한다):
+
+1. 이 PC에 psql(클라이언트만). EDB 설치기의 서버·pgAdmin을 빼는 옵션이다(이 명령은 아직 돌려 보지 않았다).
+
+   ```powershell
+   winget install PostgreSQL.PostgreSQL.18 --override "--mode unattended --unattendedmodeui none --disable-components server,pgAdmin,stackbuilder"
+   ```
+
+2. 환경을 켠 날 측정 계정을 만든다. 운영 DB 쓰기라 사용자가 실행한다. misc 서버 ID는 `aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names ticket-misc-asg`,
+   RDS 주소·DB 이름은 Core 태스크 정의의 `SPRING_DATASOURCE_URL`, 앱 계정 비밀번호는 `/ticket/prod/core/SPRING_DATASOURCE_PASSWORD`에 있다.
+
+   ```powershell
+   aws ssm start-session --target <misc 인스턴스 ID> --document-name AWS-StartPortForwardingSessionToRemoteHost --parameters host=<RDS 주소>,portNumber=5432,localPortNumber=15432
+   ```
+
+   다른 창에서 `psql "host=127.0.0.1 port=15432 dbname=<DB 이름> user=<앱 계정> sslmode=require"`로 붙어 실행한다.
+
+   ```sql
+   CREATE ROLE loadtest_ro LOGIN;
+   GRANT CONNECT ON DATABASE <DB 이름> TO loadtest_ro;
+   GRANT USAGE ON SCHEMA public TO loadtest_ro;
+   GRANT SELECT ON members, orders, order_seats, performances TO loadtest_ro;
+   \password loadtest_ro
+   ```
+
+   비밀번호는 `\password`로 넣는다. SQL 문에 쓰면 psql 기록과 DB 로그에 남을 수 있다. 같은 값을 AWS 콘솔 Systems Manager →
+   Parameter Store에서 SecureString `/ticket/prod/loadtest/DB_PASSWORD`로 만든다. 명령행(`put-parameter --value`)은 셸 기록에 남아 쓰지 않는다.
+   비밀번호는 채팅·문서에 남기지 않는다.
+
+측정할 때마다:
+
+1. ticket `ops/terraform`에서 `terraform apply -var on=true`(15~20분). Cloudflare DNS를 ALB로 바꾼다([ECS 손 구성](../../../docs/plans/ecs-manual-setup.md) I).
+2. misc 서버가 SSM에 붙었는지 본다: `aws ssm describe-instance-information`에 그 인스턴스가 `Online`. 에이전트는 NAT로 나가므로 `on=true`일 때만 붙는다.
+3. 점검: `run-step.ps1 -Prod -Ecs -CheckOnly`. 출력과 `server-conditions.txt`(태스크 수·IP·서버 유형, 태스크 정의, CPU·메모리, JVM·풀 설정)를 일지 "조건"에 옮긴다.
+4. 부하 발생기를 켜고 예열 → 사다리. 명령은 위 "실행 명령"에서 `-Prod` 뒤에 `-Ecs`를 붙인다. `-Prod`를 앞에 두는 것은 `.claude/settings.json` 허용 규칙에 맞추기 위해서다.
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File ..\gatling-test\scripts\capacity\run-step.ps1 -Prod -Ecs -LoadHost ubuntu@<부하 발생기 IP> -Scenario 03-3 -UsersPerSecond <N> -Label <ladder|warmup|repro|diag|hold|confirm> -PerformanceId <회차>
+   ```
+
+5. 끝나면 `terraform apply -var on=false`, DNS 되돌리기, 부하 발생기 끄기. 30분 뒤에도 ECS 서버가 남으면 [ops/terraform README](../../../ops/terraform/README.md)대로 직접 끈다.
 
 ## 부하 발생기
 
