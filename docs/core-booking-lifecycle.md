@@ -154,8 +154,7 @@ pub/sub은 최대 한 번 전달이라 구독이 끊긴 동안의 알림은 다�
 ## 결제 시도와 Order 상태
 
 `Order`의 상태 전이는 `PENDING -> CONFIRMED`, `PENDING -> EXPIRED`, `PENDING -> CANCELED` 세 가지뿐이다
-(`booking.order.domain.OrderState`). 결제 실패 상태는 없다(hold 해제 사유를 기록하는 별개의 enum
-`HoldReleaseReason`도 `TTL_EXPIRED`·`USER_CANCELED` 두 가지뿐이다).
+(`booking.order.domain.OrderState`). 결제 실패 상태는 없다.
 
 결제 실패를 Order 상태로 두지 않는 이유는 Payment가 결제 완료 건이 아니라 **결제 시도**이기 때문이다(`Order 1 : 0..N Payment`). 결제 시도 한 번이
 실패해도 Order는 만료 전까지 다시 결제를 시도할 수 있어야 하므로, 결제 실패는 Payment 자신의 상태
