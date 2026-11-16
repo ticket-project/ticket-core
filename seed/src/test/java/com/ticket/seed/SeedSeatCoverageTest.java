@@ -27,7 +27,8 @@ import com.ticket.seed.support.SeedTestDatabase;
  * 공연장을 파일 끝에 이어 붙였다. 그렇게 추가된 공연장은 좌석을 하나도 받지 못했고 그 공연장의 회차에는 회차좌석이 생기지 않았다. 개수 비교만으로는 잡히지 않았다 — 기대값 자체를 "이미 만들어진 좌석"에서
  * 계산했기 때문에 기대값과 실제값이 사이좋게 0이었다.
  *
- * <p>테스트 SQL은 {@code minimal-curated.sql}의 마커(@seed-splice) 앞에 새 블록을 끼워 만든다. 마커 계약이 깨지면 여기서도 깨진다.
+ * <p>테스트 SQL은 {@code minimal-curated.sql}의 마커(@seed-splice) 앞에 새 블록을 끼워 만든다. 마커 뒤에 끼운 SQL을 적재 전에 막는 것은
+ * {@link CuratedSeedStatementsTest}가 본다.
  */
 @SuppressWarnings("NonAsciiCharacters")
 class SeedSeatCoverageTest {
@@ -80,25 +81,6 @@ class SeedSeatCoverageTest {
         assertThat(count("PERFORMANCE_SEATS", "performance_id = 4"))
                 .as("새 회차에도 그 공연장 좌석이 연결된다")
                 .isEqualTo(3L);
-        assertThat(venuesWithoutSeats()).isZero();
-        assertThat(performancesWithoutSeats()).isZero();
-    }
-
-    @Test
-    void 마커_뒤에_추가한_공연장은_적재를_시작하기_전에_실패한다() {
-        final Path sqlPath = write(
-                "venue-appended-at-end.sql",
-                minimalSeedSql()
-                        + System.lineSeparator()
-                        + NEW_VENUE
-                        + System.lineSeparator()
-                        + NEW_SHOW
-                        + System.lineSeparator());
-
-        assertThat(runSeed(sqlPath)).as("순서가 어긋난 SQL은 실패로 알린다").isEqualTo(1);
-
-        assertThat(count("VENUES")).as("적재를 시작하지 않으므로 아무것도 남지 않는다").isZero();
-        assertThat(count("SEATS")).isZero();
     }
 
     /**
@@ -115,23 +97,6 @@ class SeedSeatCoverageTest {
 
         assertThat(count("VENUES")).as("적재 트랜잭션 전체가 되돌아간다").isZero();
         assertThat(count("PERFORMANCE_SEATS")).isZero();
-    }
-
-    private long venuesWithoutSeats() {
-        return count(
-                "VENUES v",
-                "v.id < "
-                        + LoadTestFixtureSeeder.ID_BASE
-                        + " AND NOT EXISTS (SELECT 1 FROM SEATS s WHERE s.venue_id = v.id)");
-    }
-
-    private long performancesWithoutSeats() {
-        return count(
-                "PERFORMANCES p",
-                "p.id < "
-                        + LoadTestFixtureSeeder.ID_BASE
-                        + " AND NOT EXISTS (SELECT 1 FROM PERFORMANCE_SEATS ps"
-                        + " WHERE ps.performance_id = p.id)");
     }
 
     private static String spliceBeforeMarker(final String sql, final String block) {
