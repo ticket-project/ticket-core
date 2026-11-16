@@ -16,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ticket.like.api.LikeQueryApi;
-import com.ticket.show.domain.Grade;
 import com.ticket.show.domain.Performer;
 import com.ticket.show.domain.PerformerRepository;
 import com.ticket.show.domain.performance.Performance;
@@ -149,8 +148,7 @@ public class GetShowDetailUseCase {
 
     private static GradeResponse toGradeResponse(final GradeRow row) {
         final PerformanceGrade performanceGrade = row.performanceGrade();
-        final Grade grade = PerformanceSnapshotService.requireGrade(row.grade(), performanceGrade);
-        return new GradeResponse(performanceGrade.getGradeId(), grade.getName(), performanceGrade.getPrice());
+        return new GradeResponse(performanceGrade.getGradeId(), row.grade().getName(), performanceGrade.getPrice());
     }
 
     /** 회차를 날짜별로 묶는다. 조회가 이미 시작 시각·회차 번호 순으로 주므로 그 순서를 그대로 유지한다. */
