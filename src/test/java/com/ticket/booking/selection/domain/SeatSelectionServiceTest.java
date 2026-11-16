@@ -103,16 +103,6 @@ class SeatSelectionServiceTest {
     }
 
     @Test
-    void 비동기_정리는_현재_소유자가_같을_때만_원자적으로_해제한다() {
-        when(seatSelectionStore.releaseIfOwned(10L, 20L, "3", DESELECTED)).thenReturn(true);
-
-        boolean released = seatSelectionService.deselectIfOwned(10L, 20L, 3L, DESELECTED);
-
-        assertThat(released).isTrue();
-        verify(seatSelectionStore).releaseIfOwned(10L, 20L, "3", DESELECTED);
-    }
-
-    @Test
     void 해제_시점에_다른_회원이_점유중이면_예외를_던진다() {
         // given
         when(seatSelectionStore.getHolder(10L, 20L)).thenReturn("4");
@@ -162,12 +152,5 @@ class SeatSelectionServiceTest {
         assertThatThrownBy(() -> seatSelectionService.select(10L, 20L, 3L, 4, SELECTED))
                 .isInstanceOf(BookingException.class)
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E6000);
-    }
-
-    @Test
-    void 만료_알림은_비어_있을_때만_발행하도록_저장소에_맡긴다() {
-        seatSelectionService.notifyIfFree(10L, 20L, DESELECTED);
-
-        verify(seatSelectionStore).publishIfFree(10L, 20L, DESELECTED);
     }
 }

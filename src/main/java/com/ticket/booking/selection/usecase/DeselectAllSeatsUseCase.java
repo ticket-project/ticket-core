@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import com.ticket.booking.seat.domain.PerformanceSeat;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.selection.domain.SeatSelectionService;
+import com.ticket.booking.selection.domain.SeatSelectionStore;
 
 import lombok.RequiredArgsConstructor;
 
@@ -22,7 +23,7 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class DeselectAllSeatsUseCase {
-    private final SeatSelectionService seatSelectionService;
+    private final SeatSelectionStore seatSelectionStore;
     private final PerformanceSeatRepository performanceSeatRepository;
     private final SeatSelectionWriter seatSelectionWriter;
 
@@ -34,10 +35,11 @@ public class DeselectAllSeatsUseCase {
     }
 
     public void execute(final Input input) {
-        final List<Long> seatIds =
-                seatSelectionService.getSelectedSeatIds(input.performanceId(), input.memberId()).stream()
-                        .sorted()
-                        .toList();
+        final List<Long> seatIds = seatSelectionStore
+                .getSelectedSeatIdsByMember(input.performanceId(), SeatSelectionService.memberKeyOf(input.memberId()))
+                .stream()
+                .sorted()
+                .toList();
         // 알림 표시값(performanceSeatId)은 한 번에 읽어 좌석마다 DB를 다시 읽지 않는다. 해제와 발행은 좌석마다 스크립트
         // 하나라, 그 사이 남이 다시 고른 좌석을 비었다고 알리지 않는다.
         final Map<Long, Long> performanceSeatIdBySeatId = resolvePerformanceSeatIds(input.performanceId(), seatIds);

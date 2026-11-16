@@ -19,7 +19,7 @@ import com.ticket.booking.hold.domain.HoldStore;
 import com.ticket.booking.seat.domain.PerformanceSeat;
 import com.ticket.booking.seat.domain.PerformanceSeatState;
 import com.ticket.booking.seat.domain.SeatOccupancy;
-import com.ticket.booking.selection.domain.SeatSelectionService;
+import com.ticket.booking.selection.domain.SeatSelectionStore;
 import com.ticket.show.api.PerformanceSaleInfoApi;
 import com.ticket.show.api.PerformanceSaleSnapshot;
 
@@ -36,7 +36,7 @@ class GetSeatAvailabilityUseCaseTest {
     private HoldStore holdStore;
 
     @Mock
-    private SeatSelectionService seatSelectionService;
+    private SeatSelectionStore seatSelectionStore;
 
     private GetSeatAvailabilityUseCase useCase;
 
@@ -45,7 +45,7 @@ class GetSeatAvailabilityUseCaseTest {
         useCase = new GetSeatAvailabilityUseCase(
                 seatAvailabilitySnapshotReader,
                 performanceSaleInfoApi,
-                new SeatOccupancy(seatSelectionService, holdStore));
+                new SeatOccupancy(seatSelectionStore, holdStore));
     }
 
     @Test
@@ -58,7 +58,7 @@ class GetSeatAvailabilityUseCaseTest {
         when(seatAvailabilitySnapshotReader.read(10L)).thenReturn(stateRows);
         when(performanceSaleInfoApi.getSaleSnapshot(10L, Set.of())).thenReturn(saleSnapshot);
         // seat 1은 selecting으로 점유돼 잔여석에서 빠진다. holding인 seat 2는 이 회차 좌석 목록에 없어 결과에 영향이 없다.
-        when(seatSelectionService.getSelectingSeatIds(10L)).thenReturn(Set.of(1L));
+        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of(1L));
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of(2L));
         // when
         GetSeatAvailabilityUseCase.Output output = useCase.execute(new GetSeatAvailabilityUseCase.Input(10L));
@@ -78,7 +78,7 @@ class GetSeatAvailabilityUseCaseTest {
         when(seatAvailabilitySnapshotReader.read(10L)).thenReturn(stateRows);
         when(performanceSaleInfoApi.getSaleSnapshot(10L, Set.of()))
                 .thenReturn(saleSnapshotWithGrade(31L, "VIP", "VIP석", 1));
-        when(seatSelectionService.getSelectingSeatIds(10L)).thenReturn(Set.of());
+        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of());
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
 
         final GetSeatAvailabilityUseCase.Output output = useCase.execute(new GetSeatAvailabilityUseCase.Input(10L));
@@ -97,7 +97,7 @@ class GetSeatAvailabilityUseCaseTest {
         when(seatAvailabilitySnapshotReader.read(10L)).thenReturn(stateRows);
         when(performanceSaleInfoApi.getSaleSnapshot(10L, Set.of()))
                 .thenReturn(saleSnapshotWithGrade(31L, "VIP", "VIP석", 1));
-        when(seatSelectionService.getSelectingSeatIds(10L)).thenReturn(Set.of());
+        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of());
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
 
         final GetSeatAvailabilityUseCase.Output output = useCase.execute(new GetSeatAvailabilityUseCase.Input(10L));
@@ -129,7 +129,7 @@ class GetSeatAvailabilityUseCaseTest {
 
         when(seatAvailabilitySnapshotReader.read(10L)).thenReturn(stateRows);
         when(performanceSaleInfoApi.getSaleSnapshot(10L, Set.of())).thenReturn(saleSnapshot);
-        when(seatSelectionService.getSelectingSeatIds(10L)).thenReturn(Set.of());
+        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of());
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
         // when
         GetSeatAvailabilityUseCase.Output output = useCase.execute(new GetSeatAvailabilityUseCase.Input(10L));
