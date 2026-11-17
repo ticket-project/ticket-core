@@ -21,4 +21,8 @@ terraform apply -var on=false   # 끈다: NAT·ALB·Redis 삭제, 서비스·서
 - 끈 뒤 30분이 지나도 ECS 서버가 남으면(2026-11-16에 용량 공급자가 0대로 줄이지 않았다) 직접 끈다:
   `aws autoscaling terminate-instance-in-auto-scaling-group --instance-id <id> --should-decrement-desired-capacity`, 이어서 종료 대기 훅을 `complete-lifecycle-action --lifecycle-hook-name ecs-managed-draining-termination-hook --lifecycle-action-result CONTINUE`로 넘긴다.
 - RDS는 멈춘 지 7일이 지나면 AWS가 다시 켠다. 그 전에 `apply -var on=false`를 다시 실행한다.
+- RDS·Redis 점검 전용 Datadog 에이전트(`datadog-checks.tf`, E-12-5)는 켤 때 misc 서버에 하나 뜬다. Redis 점검은 바로 돌고,
+  postgres 점검은 SSM SecureString `/ticket/prod/datadog/POSTGRES_PASSWORD`(11/12에 만든 읽기 전용 `datadog` DB 계정의 비밀번호)가
+  있을 때만 켜진다. 넣는 법: `aws ssm put-parameter --name /ticket/prod/datadog/POSTGRES_PASSWORD --type SecureString --value <비밀번호>`
+  (셸 기록에 남지 않게 콘솔에서 넣어도 된다). 넣은 뒤 다음 `apply -var on=true`부터 반영된다.
 - 수용량 측정 도구(`run-step.ps1 -Ecs`)는 misc 서버를 거치는 SSM 포트 포워딩으로 Core 지표와 DB를 읽는다. 그래서 RDS가 ECS 서버 보안 그룹의 5432를 받는다(`rds_from_ecs_host`). 절차는 [운영 측정](../../.agents/skills/core-capacity/production.md)의 "ECS 운영".

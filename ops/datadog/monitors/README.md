@@ -100,4 +100,4 @@ ECS 서버는 켤 때마다 인스턴스 ID가 바뀌어 `host:ticket-core-prod`
 - `aws.natgateway.*`: Datadog AWS 연동에 NAT Gateway가 꺼져 있다(켜진 것은 EC2, EBS, RDS, Lambda, CloudWatch Logs, ALB, ElastiCache, Billing).
   `default_zero` 때문에 켜기 전까지 `infra-nat-errors`는 늘 정상이다.
 - `ticket_queue_api.*`: Core만 재는 동안 queue-api 서비스 개수가 0이다. `queue-api-5xx`는 그동안 정상으로 보인다.
-- `redis.*`·`postgresql.*`: RDS·Redis 점검 전용 에이전트(E-12-5)가 아직 없다. Redis 알림은 ElastiCache 지표로 바꿨고, 이 지표를 쓰는 알림은 없다.
+- `redis.*`·`postgresql.*`: RDS·Redis 점검 전용 에이전트(E-12-5)를 `ops/terraform/datadog-checks.tf`로 더했지만 아직 띄우지 않았다(다음 `on=true`). Redis 알림은 ElastiCache 지표로 바꿨고, 이 지표를 쓰는 알림은 없다.
