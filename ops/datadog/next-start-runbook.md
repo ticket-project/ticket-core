@@ -412,7 +412,8 @@ Datadog은 10~15초 단위라 이 확인은 `top`으로 한다.
 
 **측정 전**
 
-1. `ops/terraform`에서 `terraform apply -var="on=true"`로 켠다(ECS 서버·ALB·NAT·ElastiCache·부하 발생기, RDS 시작).
+1. `ops/terraform`에서 `terraform apply -var="on=true" -var="loadgen_count=1"`로 켠다(ECS 서버·ALB·NAT·ElastiCache, RDS 시작, 부하 발생기 1대).
+   `loadgen_count`는 `on`과 따로 정하고 기본값이 0이라 빼면 발생기가 꺼진다. queue·함께 측정은 `-var="loadgen_count=3"`이다.
 2. Datadog 대시보드 `[loadtest] 부하 테스트 한 화면`을 연다. 측정 서버(`role:measure`)·Core(`service:ticket-be`)·부하 발생기와 RDS `ticket-core-db` 칸에 값이 들어오는지 본다.
    `[infra] 서버·비용`에서 ECS 서비스의 원하는 수와 실행 수가 같은지 본다.
 3. RDS CPU 크레딧 `aws.rds.cpucredit_balance{dbinstanceidentifier:ticket-core-db}`를 본다. CloudWatch 지표라 10분쯤 늦게 들어온다.
@@ -434,5 +435,7 @@ Datadog은 10~15초 단위라 이 확인은 `top`으로 한다.
 
 **끝나면**
 
-- `terraform apply -var="on=false"`로 끈다(RDS 중지 포함).
+- `terraform apply -var="on=false"`로 끈다(RDS 중지 포함, `loadgen_count` 기본값 0이라 부하 발생기도 꺼진다).
+- 끈 뒤 30분에 ECS 서버가 남았는지 본다. 남았으면 [Terraform README](../terraform/README.md)의 수동 종료 절차로 끈다.
+  `[infra] ECS 서버 6시간 넘게 켜짐` 알림은 6시간 구간이라 그 전에는 울리지 않는다.
 - RDS는 꺼진 지 7일 뒤 AWS가 자동으로 켠다. Datadog의 `[infra]` 알림(RDS 켜짐, ECS 서버 6시간 넘게 켜짐) 상태를 보고, 켜져 있으면 다시 끈다.

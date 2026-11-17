@@ -68,7 +68,15 @@ def monitors():
 
 
 def dashboards():
-    live = {d['title']: d for d in call('GET', '/api/v1/dashboard')['dashboards']}
+    # 목록은 한 번에 최대 100개라 끝까지 넘겨 받는다.
+    found, start = [], 0
+    while True:
+        page = call('GET', f'/api/v1/dashboard?count=100&start={start}')['dashboards']
+        found += page
+        if len(page) < 100:
+            break
+        start += 100
+    live = {d['title']: d for d in found}
     for fname, body in files('dashboards'):
         old = live.get(body['title'])
         print(f"dashboard {'update' if old else 'create'}: {fname} ({old['id'] if old else 'new'})")
