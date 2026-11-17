@@ -20,7 +20,7 @@ Queue 입장률 C는 여기서 정한다. 순서와 끝난 기준은 [core-capac
 보여 주고, **한 단계 안의 실행**(예열 반복, 사다리의 각 부하와 재현·진단, 좁히기)은 이어서 진행한다. 실사용자가 생기면 실행마다
 사용자의 "예"를 받는 방식으로 되돌린다.
 
-**단계가 끝날 때마다 멈추고 사용자의 확인을 받는다**(사용자 결정 2026-11-04). 멈추는 곳과 보여 줄 것:
+**옛 EC2(`-Prod`만) 측정은 단계가 끝날 때마다 멈추고 사용자의 확인을 받는다**(사용자 결정 2026-11-04). ECS 측정(`prod-ecs`)은 아래 "ECS 운영"의 자동 진행을 따른다(2026-11-17). 옛 EC2에서 멈추는 곳과 보여 줄 것:
 
 | 멈추는 곳 | 보여 줄 것 | 사용자가 정할 것 |
 | --- | --- | --- |
@@ -117,49 +117,56 @@ ECS 환경([ops/terraform](../../../ops/terraform/README.md))의 Core는 비공�
 - DB는 읽기 전용 측정 계정 `loadtest_ro`로 읽는다(측정 도구의 DB 조회는 모두 읽기다). 비밀번호는 SecureString `/ticket/prod/loadtest/DB_PASSWORD`.
 - JWT secret은 `/ticket/prod/shared/JWT_SECRET`에서 메모리로만 받는다.
 - 지표 통로 프로세스가 죽어 지표를 못 읽으면 FAIL이 아니라 INVALID(`tunnel closed`)로 끝난다. 새 회차로 다시 잰다.
-- `-CheckOnly`는 부하 발생기 없이 된다. 환경을 켠 뒤 DNS를 바꾸기 전에도 된다.
 
-처음 한 번(사용자가 한다):
+### 자동 진행 (`/core-capacity prod-ecs`, 사용자 결정 2026-11-17)
 
-1. 이 PC에 psql(클라이언트만). EDB 설치기의 서버·pgAdmin을 빼는 옵션이다(이 명령은 아직 돌려 보지 않았다).
+스킬 호출 한 번으로 아래를 끝까지 진행한다. 사람이 줄 값은 없다(부하 발생기 IP도 Terraform 출력에서 읽는다).
+**이상할 때만 멈추고**, 끝나거나 멈추면 **환경을 켠 채로** 결과를 보고한다. 끄기(`terraform apply -var on=false`)는 사용자가 끄라고 할 때만 한다.
+보고에는 켠 시각·켜 둔 시간·시간당 요금(추정)과 끄는 명령을 적는다.
 
-   ```powershell
-   winget install PostgreSQL.PostgreSQL.18 --override "--mode unattended --unattendedmodeui none --disable-components server,pgAdmin,stackbuilder"
-   ```
+명령은 모두 ticket `ops/terraform`(최신 master) 또는 ticket 저장소 루트에서 실행한다.
 
-2. 환경을 켠 날 측정 계정을 만든다. 운영 DB 쓰기라 사용자가 실행한다. misc 서버 ID는 `aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names ticket-misc-asg`,
-   RDS 주소·DB 이름은 SecureString `/ticket/prod/core/SPRING_DATASOURCE_URL`(태스크 정의 2번부터 비밀값, 1번은 일반 환경 변수), 앱 계정 비밀번호는 `/ticket/prod/core/SPRING_DATASOURCE_PASSWORD`에 있다.
-
-   ```powershell
-   aws ssm start-session --target <misc 인스턴스 ID> --document-name AWS-StartPortForwardingSessionToRemoteHost --parameters host=<RDS 주소>,portNumber=5432,localPortNumber=15432
-   ```
-
-   다른 창에서 `psql "host=127.0.0.1 port=15432 dbname=<DB 이름> user=<앱 계정> sslmode=require"`로 붙어 실행한다.
+1. **켜기.** `terraform apply -auto-approve -input=false -var on=true -var core_count=<N> -var loadgen_count=1`(15~20분).
+   NAT·ALB·Redis·RDS·서비스·Cloudflare DNS(`dns.tf`)·부하 발생기 한 대가 함께 켜진다. 이미 켜져 있으면 바뀐 것만 맞춘다.
+2. **떴는지 확인.** `aws ecs wait services-stable --cluster ticket --services ticket-be`, 대상 그룹 `ticket-core-tg` 대상이 모두 healthy,
+   `nslookup oneticket.site`가 ALB를 가리킴, misc 서버가 `aws ssm describe-instance-information`에 `Online`,
+   부하 발생기 IP = `terraform output -json loadgen_ips`의 첫 값, `ssh ubuntu@<IP> true`가 됨.
+3. **측정 계정(처음 한 번).** `/ticket/prod/loadtest/DB_PASSWORD`가 없으면 Claude가 만든다(사용자 결정 2026-11-17).
+   misc 서버로 RDS 5432를 SSM 포트 포워딩하고, 앱 계정(`/ticket/prod/core/SPRING_DATASOURCE_PASSWORD`)으로 붙어 아래를 실행한다.
+   비밀번호는 무작위로 만들어 메모리·표준 입력으로만 넘기고 화면·명령행·파일에 남기지 않는다. 같은 값을 SecureString으로 저장한다.
 
    ```sql
-   CREATE ROLE loadtest_ro LOGIN;
-   GRANT CONNECT ON DATABASE <DB 이름> TO loadtest_ro;
+   CREATE ROLE loadtest_ro LOGIN PASSWORD '<무작위>';
+   GRANT CONNECT ON DATABASE ticket_core_db TO loadtest_ro;
    GRANT USAGE ON SCHEMA public TO loadtest_ro;
    GRANT SELECT ON members, orders, order_seats, performances TO loadtest_ro;
-   \password loadtest_ro
    ```
 
-   비밀번호는 `\password`로 넣는다. SQL 문에 쓰면 psql 기록과 DB 로그에 남을 수 있다. 같은 값을 AWS 콘솔 Systems Manager →
-   Parameter Store에서 SecureString `/ticket/prod/loadtest/DB_PASSWORD`로 만든다. 명령행(`put-parameter --value`)은 셸 기록에 남아 쓰지 않는다.
-   비밀번호는 채팅·문서에 남기지 않는다.
+4. **15초 멈춤 확인.** `role=measure` 서버에 `aws ssm send-command`(AWS-RunShellScript)로 무부하 `top -b -d 1 -n 60`을 돌려
+   `dockerd`·`containerd`가 15초 간격으로 튀는지 본다(E-12-4). 튀면 멈춘다.
+5. **점검.** `run-step.ps1 -Prod -Ecs -CheckOnly`. 회차가 모자라면 보충한다(위 "준비" 3).
+6. **측정.** Core 대수를 D3-3 순서로 바꾸며 SKILL.md 2~5단계를 이어서 한다.
+   1. `core_count=1`: 예열 → 사다리 → 첫 FAIL 재현·진단 → 좁히기로 후보 C1.
+   2. `core_count=2`로 1번의 apply를 다시 하고 2를 확인 → 사다리 → C2. 확장 곡선 C2 ≥ C1 × 1.7을 본다(D0-1).
+   3. `core_count=3`으로 같은 방법 → C3.
+   4. `core_count=2`로 C2 × 15분(hold) → 확정(confirm). 둘 다 PASS한 값이 2대의 N이다.
+7. **보고.** 일지(capacity-log)를 쓰고 대수별 C, 2대 N, 각 첫 FAIL의 원인, 켜 둔 시간을 보고한다. 환경은 켠 채로 둔다.
 
-측정할 때마다:
+**멈추는 경우(이상)**: 아래가 나오면 그 자리에서 다음 실행을 하지 않고 근거·원인 후보·선택지를 보고한다. 환경은 켠 채로 둔다.
 
-1. ticket `ops/terraform`에서 `terraform apply -var on=true`(15~20분). Cloudflare DNS를 ALB로 바꾼다([ECS 손 구성](../../../docs/plans/ecs-manual-setup.md) I).
-2. misc 서버가 SSM에 붙었는지 본다: `aws ssm describe-instance-information`에 그 인스턴스가 `Online`. 에이전트는 NAT로 나가므로 `on=true`일 때만 붙는다.
-3. 점검: `run-step.ps1 -Prod -Ecs -CheckOnly`. 출력과 `server-conditions.txt`(태스크 수·IP·서버 유형, 태스크 정의, CPU·메모리, JVM·풀 설정)를 일지 "조건"에 옮긴다.
-4. 부하 발생기를 켜고 예열 → 사다리. 명령은 위 "실행 명령"에서 `-Prod` 뒤에 `-Ecs`를 붙인다. `-Prod`를 앞에 두는 것은 `.claude/settings.json` 허용 규칙에 맞추기 위해서다.
+| 이상 | 왜 멈추나 |
+| --- | --- |
+| 중복 판매 1건 이상 | 판매 정확성 문제라 숫자보다 먼저 볼 일이다 |
+| 같은 부하에서 INVALID가 두 번(비즈니스 거절 제외) | 측정 도구나 환경 문제라 숫자를 믿을 수 없다 |
+| 실행 사이에 Core가 원래대로 돌아오지 않음(아래 "실행 사이") | 다음 실행이 앞 실행의 영향을 받는다 |
+| 첫 FAIL의 원인이 Core CPU 포화가 아님(오류 응답, DB·Redis 대기, 멈춤 등) | 한계가 아니라 고칠 병목일 수 있어 사용자가 정한다(SKILL.md의 역할 분담) |
+| 켜기·확인(1~5)이 실패 | 환경이 측정 조건과 다르다 |
+| 15분·확정이 C를 10% 낮춰도 두 번 FAIL | 후보 C가 흔들려 사람이 볼 일이다 |
 
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File ..\gatling-test\scripts\capacity\run-step.ps1 -Prod -Ecs -LoadHost ubuntu@<부하 발생기 IP> -Scenario 03-3 -UsersPerSecond <N> -Label <ladder|warmup|repro|diag|hold|confirm> -PerformanceId <회차>
-   ```
+첫 FAIL의 원인이 Core CPU 포화(사용자당 CPU가 앞 부하와 비슷하고 Core CPU가 90% 이상)면 그 값을 한계로 보고 멈추지 않고 좁히기로 간다.
 
-5. 끝나면 `terraform apply -var on=false`, DNS 되돌리기, 부하 발생기 끄기. 30분 뒤에도 ECS 서버가 남으면 [ops/terraform README](../../../ops/terraform/README.md)대로 직접 끈다.
+**끄기**(사용자 지시 때): `terraform apply -auto-approve -input=false -var on=false`. DNS가 원래 A 레코드로 돌아가고 부하 발생기도 꺼진다.
+30분 뒤에도 ECS 서버가 남으면 [ops/terraform README](../../../ops/terraform/README.md)대로 직접 끈다.
 
 ## 부하 발생기
 

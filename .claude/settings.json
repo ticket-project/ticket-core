@@ -27,7 +27,17 @@
       "Bash(gh label list:*)",
       "Bash(rg:*)",
       "Bash(find:*)",
-      "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File ..\\gatling-test\\scripts\\capacity\\run-step.ps1 -Prod:*)"
+      "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File ..\\gatling-test\\scripts\\capacity\\run-step.ps1 -Prod:*)",
+      "Bash(terraform -chdir=ops/terraform apply -auto-approve -input=false -var on=true:*)",
+      "Bash(terraform -chdir=ops/terraform plan:*)",
+      "Bash(terraform -chdir=ops/terraform output:*)",
+      "Bash(aws ecs wait services-stable:*)",
+      "Bash(aws ecs describe-services:*)",
+      "Bash(aws elbv2 describe-target-health:*)",
+      "Bash(aws ssm describe-instance-information:*)",
+      "Bash(aws ssm send-command:*)",
+      "Bash(aws ssm get-command-invocation:*)",
+      "Bash(aws ssm start-session:*)"
     ],
     "deny": [
       "Bash(git push --force:*)",
