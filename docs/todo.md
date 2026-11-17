@@ -378,37 +378,49 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
 
 ## ECS 전환(2026-11-16)에서 남은 것
 
-[ECS 수동 구성](plans/ecs-manual-setup.md) A~J를 마치고 `ops/terraform`으로 가져온 뒤 `on=false`로 꺼 둔 상태에서 남은 일이다.
+[ECS 수동 구성](plans/ecs-manual-setup.md) A~J를 마치고 `ops/terraform`으로 가져와 측정용으로 켜고 끄는 상태에서 남은 일이다.
+지금 구성은 수용량 측정과 비용에 맞춰 단순하게 둔 것이라, 실사용자를 받기 전에 아래 "운영 전" 절을 먼저 한다.
 
-- **RDS 자동 재시작.** AWS는 멈춘 RDS를 7일 뒤 저절로 켠다. 2026-11-16에 멈췄으므로 2026-11-23 전에
-  `terraform apply -var on=false`를 다시 실행해 끈다. 켜진 채 두면 시간당 요금이 나간다.
+### 켜고 끄기·관리
+
+- **RDS 자동 재시작.** AWS는 멈춘 RDS를 7일 뒤 저절로 켠다. 끈 날부터 7일이 되기 전에 `terraform apply -var on=false`를 다시 실행한다.
+- **켤 때 RDS 시작 실패.** 2026-11-17 `apply -var on=true`가 `aws_rds_instance_state`에서 "unexpected state 'stopped'"로
+  실패했다(시작 요청 직후 상태를 읽어 생긴 것으로 추정). `aws rds start-db-instance`로 직접 시작한 뒤 다시 apply하면 됐다.
+  자동 측정(`/core-capacity prod-ecs`)이 켜기에서 멈추지 않게 고친다.
 - **측정용 서버 묶음의 CloudFormation 스택.** 콘솔이 만든 스택이 measure 시작 템플릿·Auto Scaling 그룹·용량 공급자를 아직
   함께 소유한다. 스택을 지우면 Terraform이 관리하는 이 셋도 지워지므로, 스택에서 떼어 낸(retain) 뒤 지울지 그대로 둘지 정한다.
 - **용량 공급자가 서버를 0대로 줄이지 않는다.** 2026-11-16 태스크 0개, Datadog 에이전트 서비스 삭제 뒤에도
-  `CapacityProviderReservation`이 100에 머물러 서버 3대를 직접 종료했다. 원인은 확인하지 못했다. 끌 때마다 손으로 끄지 않도록
-  원인을 찾는다. 그동안의 수동 절차는 [Terraform README](../ops/terraform/README.md)에 있다.
-- **Datadog 에이전트 이미지 버전 고정.** 태스크 정의가 `latest`를 받아 켤 때마다 버전이 달라질 수 있다. 버전 태그로 고정한다.
-- **Cloudflare DNS를 Terraform으로(E-10).** 켜고 끌 때마다 A 레코드와 ALB 주소를 손으로 바꾼다. Cloudflare provider용 API
-  토큰을 만들고 레코드를 가져온다.
+  `CapacityProviderReservation`이 100에 머물러 서버 3대를 직접 종료했다. 원인을 찾는다. 수동 절차는 [Terraform README](../ops/terraform/README.md).
+- **Terraform 밖 자원.** 기본 VPC, RDS 본체, ECR 저장소, SSM 비밀값은 콘솔에서 바꾸면 기록이 남지 않는다. 가져올지 정한다.
+- **Datadog 에이전트 이미지 버전 고정.** 태스크 정의가 `public.ecr.aws/datadog/agent:7`이라 켤 때마다 7.x 부 버전이 바뀔 수 있다.
+- **옛 EC2 배포 job 정리.** Core·queue `deploy.yml`의 SSH 배포는 `legacy_ec2` 수동 실행 때만 돈다. 옛 서버를 없애면 job과
+  저장소 비밀값(SSH 키, 서버 주소, Docker Hub 비밀번호)을 지운다(E-11-3).
+- **켜 둔 채 FE·scheduler 배포.** t3.small은 awsvpc 태스크가 2개뿐이라 misc 최대 2대로 자리를 뒀지만, 2026-11-17 켤 때
+  scheduler 배포가 겹쳐 서버 2대에 하나씩 나뉜 채 남았다. Core만 잴 때 scheduler를 0으로 둘지 정한다.
 - **수동 구성 문서에 이번에 겪은 것 반영.** 새 보안 그룹의 아웃바운드 규칙이 비면 서버가 ECS에 등록되지 못한다. DAEMON
   태스크가 남으면 서버가 줄지 않는다. 두 가지를 [ECS 수동 구성](plans/ecs-manual-setup.md) 해당 단계에 적는다.
+- **Datadog ECS 알림 적용.** `ops/datadog/monitors`의 ECS 알림 5개(2026-11-17)를 Datadog 화면에 Import from JSON으로 넣는다.
 
-## ECS 전환(2026-11-16)에서 남은 것
+### 운영 전(실사용자를 받기 전)
 
-[ECS 수동 구성](plans/ecs-manual-setup.md) A~J를 마치고 `ops/terraform`으로 가져온 뒤 `on=false`로 꺼 둔 상태에서 남은 일이다.
+한 곳이 죽으면 서비스 전체가 멈추는 구성이다. 비용이 크게 늘어(NAT 2개, Redis·RDS 2배) 따로 정한다.
 
-- **RDS 자동 재시작.** AWS는 멈춘 RDS를 7일 뒤 저절로 켠다. 2026-11-16에 멈췄으므로 2026-11-23 전에
-  `terraform apply -var on=false`를 다시 실행해 끈다. 켜진 채 두면 시간당 요금이 나간다.
-- **측정용 서버 묶음의 CloudFormation 스택.** 콘솔이 만든 스택이 measure 시작 템플릿·Auto Scaling 그룹·용량 공급자를 아직
-  함께 소유한다. 스택을 지우면 Terraform이 관리하는 이 셋도 지워지므로, 스택에서 떼어 낸(retain) 뒤 지울지 그대로 둘지 정한다.
-- **용량 공급자가 서버를 0대로 줄이지 않는다.** 2026-11-16 태스크 0개, Datadog 에이전트 서비스 삭제 뒤에도
-  `CapacityProviderReservation`이 100에 머물러 서버 3대를 직접 종료했다. 원인은 확인하지 못했다. 끌 때마다 손으로 끄지 않도록
-  원인을 찾는다. 그동안의 수동 절차는 [Terraform README](../ops/terraform/README.md)에 있다.
-- **Datadog 에이전트 이미지 버전 고정.** 태스크 정의가 `latest`를 받아 켤 때마다 버전이 달라질 수 있다. 버전 태그로 고정한다.
-- **Cloudflare DNS를 Terraform으로(E-10).** 켜고 끌 때마다 A 레코드와 ALB 주소를 손으로 바꾼다. Cloudflare provider용 API
-  토큰을 만들고 레코드를 가져온다.
-- **수동 구성 문서에 이번에 겪은 것 반영.** 새 보안 그룹의 아웃바운드 규칙이 비면 서버가 ECS에 등록되지 못한다. DAEMON
-  태스크가 남으면 서버가 줄지 않는다. 두 가지를 [ECS 수동 구성](plans/ecs-manual-setup.md) 해당 단계에 적는다.
+- **가용 영역 2곳.** 태스크가 2c 한 곳에만 뜬다(`private_2a`는 비어 있음). 서비스 서브넷에 2a를 더하고 서버 묶음도 두 영역에 둔다.
+- **NAT 영역마다.** NAT가 2c에 하나라 죽으면 Core가 카카오 로그인·Datadog·ECR에 못 나간다.
+- **Redis 복제본·자동 장애 조치.** 노드 1개다. 죽으면 좌석 선점이 사라진다. 켤 때마다 빈 상태로 만드는 것(E-6)도 운영에서는 바꾼다.
+- **RDS Multi-AZ.** 2026-11-17 확인 Single-AZ, 백업 7일.
+- **Core 최소 2개.** 평소 1개라 배포·장애 중 처리할 태스크가 없을 수 있다.
+- **서비스 자동 확장.** 측정으로 대수별 수용량과 확장 곡선(D0-1)을 얻은 뒤, 오픈 전 예약 확장과 CPU 기준 자동 확장·상한을 정한다.
+  새 Core가 요청을 받기까지 약 5분(서버 부팅 + 기동)이라 순간 폭증에는 예약 확장이 먼저다.
+- **켜고 끄는 구조.** 운영에서는 ALB·NAT·Redis를 지우지 않는다. `on` 변수를 운영 환경에서 어떻게 할지 정한다.
+
+### 보안
+
+- **WAF.** ALB 앞에 WAF가 없고, `oneticket.site`·`queue`는 측정 때문에 Cloudflare 프록시를 끈다(E-10). 운영 때 둘 중 하나를 켠다.
+- **ECR 이미지 태그 덮어쓰기 금지.** 저장소 3개가 `MUTABLE`이다. 커밋 해시 태그라 실제 위험은 작지만 `IMMUTABLE`이 보통이다.
+- **ALB 삭제 보호.** 켜고 끄는 구조라 꺼 뒀다. 운영에서 켠다.
+- **공개 저장소의 AWS ID.** `ops/terraform`에 계정·VPC·서브넷·보안 그룹 ID와 상태 버킷 이름이 있다(2026-11-17 그대로 올리기로 함).
+  자격 증명은 없다. 운영 전 다시 볼지 정한다.
 
 ## 다른 저장소
 
