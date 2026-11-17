@@ -1,6 +1,7 @@
 package com.ticket.seed.support;
 
 import java.util.List;
+import java.util.Map;
 
 import org.flywaydb.core.Flyway;
 import org.springframework.boot.Banner;
@@ -59,6 +60,9 @@ public final class AppSchema {
         final Flyway flyway = Flyway.configure()
                 .dataSource(jdbcUrl, SeedTestDatabase.username(), SeedTestDatabase.password())
                 .locations("classpath:db/migration-vendor/postgresql")
+                // 운영 spring.flyway.postgresql.transactional-lock=false와 같다. 기본값(트랜잭션 잠금)이면 CREATE INDEX
+                // CONCURRENTLY migration이 잠금 트랜잭션을 기다리며 멈춘다(2026-11-17 CI seedTest).
+                .configuration(Map.of("flyway.postgresql.transactional.lock", "false"))
                 .load();
         final ApplicationModuleIdentifiers modules = ApplicationModuleIdentifiers.of(MODULES_IN_RUNTIME_ORDER.stream()
                 .map(ApplicationModuleIdentifier::of)
