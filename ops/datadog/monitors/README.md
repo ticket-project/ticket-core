@@ -29,7 +29,7 @@ ECS 서버는 켤 때마다 인스턴스 ID가 바뀌어 `host:ticket-core-prod`
 | 23693504 | `ecs-container-oom.json` | → `ecs_cluster:ticket`의 `ecs_container_name`·서버마다 |
 | 23693506 | `ecs-service-tasks-missing.json` | 컨테이너 6개 세기 → ECS 서비스별 원하는 수 − 실행 수 > 0이 10분 |
 | 23697957 | (지움) | 컨테이너 재시작 반복. 배포·확장마다 새 컨테이너라 늘 울린다. 계속 죽으면 위 알림이 잡는다 |
-| 23693537 | `infra-ecs-running.json` | Core EC2 켜짐 → ECS 서버가 6시간 내내 1대 이상(같은 `on` 스위치의 ALB·NAT·ElastiCache 포함) |
+| 23693537 | `infra-ecs-running.json` | Core EC2 켜짐 → ECS 서버가 6시간 내내 1대 이상(같은 `on` 스위치의 ALB·NAT·ElastiCache 포함). 꺼진 구간을 건너뛰지 않게 `default_zero`로 감쌌다(2026-11-17, 끄고 다시 켠 지 15분 만에 Alert였다) |
 | 23693532 | `db-rds-cpu-surplus-credit.json` | 크레딧 잔고 < 20 → 초과 크레딧 > 250(경고 150). RDS T 계열은 Unlimited라 잔고 0이 정상이다(2026-11-17 CPU 7~30%에 잔고 0, 초과 크레딧 약 3) |
 | 23693551 | `redis-memory-high.json` | 자체 Redis `redis.mem.used` → ElastiCache maxmemory 대비 % > 80, Core·queue 둘 다 |
 | 23693554 | `redis-rejected-connections.json` | `redis.net.rejected` → ElastiCache `rejected_connections`, 둘 다 |
