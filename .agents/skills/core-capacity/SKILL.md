@@ -2,7 +2,7 @@
 name: core-capacity
 description: Core 수용량 부하 사다리를 돌리고, 문제가 나오면 멈춰서 근거·원인 후보·코드 위치·해결 선택지를 보고한다
 disable-model-invocation: true
-argument-hint: "[local|prod] [재측정|한계] [prod: 부하 발생기 IP]"
+argument-hint: "[local|prod|prod-ecs] [재측정|한계] [prod: 부하 발생기 IP]"
 ---
 
 # Core 수용량 측정
@@ -29,6 +29,9 @@ Core 코드, migration·인덱스, DB 데이터, Core 설정(연결 풀·스레�
 - `prod`이거나 대상이 localhost가 아니다: [production.md](production.md)를 읽는다. 측정을 시작할 때 대상과 부하를 한
   블록으로 보여 주고, 실사용자가 없는 동안은 실행마다 승인을 받지 않는다(그 파일의 "승인", 사용자 결정 2026-10-17).
   대신 준비·예열·사다리·15분·확정 단계가 끝날 때마다 멈추고 사용자의 확인을 받는다(사용자 결정 2026-11-04).
+- `prod-ecs`: [production.md](production.md)의 "ECS 운영 → 자동 진행"을 따른다. 켜기부터 Core 1·2·3대 측정과 보고까지 이어서 하고,
+  이상할 때만 멈춘다. 이 모드에서는 아래 4단계의 "보고하면 멈추고 사용자의 결정을 기다린다"를 그 절의 멈춤 규칙이 대신한다.
+  끝나도 환경은 켠 채로 두고, 끄기는 사용자가 끄라고 할 때만 한다(사용자 결정 2026-11-17).
 
 ## 단계
 
