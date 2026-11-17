@@ -1,6 +1,6 @@
 {
   "title": "[infra] 서버·비용",
-  "description": "어떤 서버가 켜져 있는지, 무료 범위(호스트 10·APM 호스트 10·로그 월 500GB)를 넘는지 본다. 서버는 평소 꺼 두므로 빈 그래프 = 꺼짐. 로그 합계는 시간 범위를 이번 달로 놓고 본다.\n\nmanaged-by:ops-datadog",
+  "description": "어떤 서버·AWS 리소스가 켜져 있는지, 무료 범위(호스트 10·APM 호스트 10·로그 월 500GB)를 넘는지 본다. 평소 꺼 두므로(terraform on=false) 빈 그래프 = 꺼짐. 로그 합계는 시간 범위를 이번 달로 놓고 본다.\n\nmanaged-by:ops-datadog",
   "layout_type": "ordered",
   "reflow_type": "auto",
   "template_variables": [
@@ -56,6 +56,78 @@
                     }
                   ],
                   "display_type": "bars"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "ECS 서비스 원하는 / 실행 중 태스크",
+              "show_legend": true,
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:aws.ecs.service.desired{clustername:ticket} by {servicename}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "max:aws.ecs.service.running{clustername:ticket} by {servicename}"
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "a",
+                      "alias": "desired"
+                    },
+                    {
+                      "formula": "b",
+                      "alias": "running"
+                    }
+                  ],
+                  "display_type": "line"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "켜진 AWS 리소스 (ALB 대상 수, ElastiCache 노드)",
+              "show_legend": true,
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:aws.applicationelb.healthy_host_count{name:ticket-alb} by {targetgroup}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "max:aws.elasticache.cpuutilization{cacheclusterid:ticket-*} by {cacheclusterid}"
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "a",
+                      "alias": "ALB healthy"
+                    },
+                    {
+                      "formula": "b",
+                      "alias": "ElastiCache CPU %"
+                    }
+                  ],
+                  "display_type": "line"
                 }
               ]
             }
@@ -179,7 +251,7 @@
           {
             "definition": {
               "type": "timeseries",
-              "title": "컨테이너 메모리 (container_name별)",
+              "title": "컨테이너 메모리 (ECS 컨테이너·host별)",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -189,7 +261,7 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:container.memory.working_set{*} by {host,container_name}"
+                      "query": "avg:container.memory.working_set{ecs_cluster:ticket} by {host,ecs_container_name}"
                     }
                   ],
                   "formulas": [

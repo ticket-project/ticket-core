@@ -1,6 +1,6 @@
 {
   "title": "[core] 요청·DB 경로",
-  "description": "ticket-be의 HTTP → Tomcat → Hikari → PostgreSQL(APM) → RDS 경로. 기존 hu3-ige-3kc를 바탕으로 고정 host(i-09739eeb559db0d1d)를 $host로 바꾸고 RDS 그룹을 더했다.\n\nmanaged-by:ops-datadog",
+  "description": "ticket-be의 HTTP → Tomcat → Hikari → PostgreSQL(APM) → RDS 경로. ECS(2026-11-17)부터 Core 지표는 service:ticket-be, 서버 칸은 role:measure로 거르고 태스크가 여러 대면 host별로 나눠 그린다. postgresql.* 칸은 RDS·Redis 점검 전용 에이전트(E-12-5)를 띄워야 값이 들어온다.\n\nmanaged-by:ops-datadog",
   "layout_type": "ordered",
   "reflow_type": "auto",
   "template_variables": [
@@ -108,12 +108,12 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:ticket.http_server_requests_seconds.count{$env,$host,service:ticket-be,!uri:/actuator/*}.as_rate()"
+                      "query": "sum:ticket.http_server_requests_seconds.count{$env,$host,service:ticket-be,!uri:/actuator/*} by {host}.as_rate()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "sum:ticket.http_server_requests_seconds.count{$env,$host,service:ticket-be,!uri:/actuator/*,status:5*}.as_rate()"
+                      "query": "sum:ticket.http_server_requests_seconds.count{$env,$host,service:ticket-be,!uri:/actuator/*,status:5*} by {host}.as_rate()"
                     }
                   ],
                   "formulas": [
@@ -171,12 +171,12 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "max:ticket.tomcat_threads_busy_threads{$env,$host,service:ticket-be}"
+                      "query": "max:ticket.tomcat_threads_busy_threads{$env,$host,service:ticket-be} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "avg:ticket.tomcat_threads_config_max_threads{$env,$host,service:ticket-be}"
+                      "query": "avg:ticket.tomcat_threads_config_max_threads{$env,$host,service:ticket-be} by {host}"
                     }
                   ],
                   "formulas": [
@@ -207,22 +207,22 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:ticket.hikaricp_connections_active{$env,$host,service:ticket-be}"
+                      "query": "avg:ticket.hikaricp_connections_active{$env,$host,service:ticket-be} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "avg:ticket.hikaricp_connections_idle{$env,$host,service:ticket-be}"
+                      "query": "avg:ticket.hikaricp_connections_idle{$env,$host,service:ticket-be} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "c",
-                      "query": "max:ticket.hikaricp_connections_pending{$env,$host,service:ticket-be}"
+                      "query": "max:ticket.hikaricp_connections_pending{$env,$host,service:ticket-be} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "d",
-                      "query": "avg:ticket.hikaricp_connections_max{$env,$host,service:ticket-be}"
+                      "query": "avg:ticket.hikaricp_connections_max{$env,$host,service:ticket-be} by {host}"
                     }
                   ],
                   "formulas": [
@@ -261,12 +261,12 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "max:ticket.hikaricp_connections_acquire_seconds_max{$env,$host,service:ticket-be}"
+                      "query": "max:ticket.hikaricp_connections_acquire_seconds_max{$env,$host,service:ticket-be} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "max:ticket.hikaricp_connections_usage_seconds_max{$env,$host,service:ticket-be}"
+                      "query": "max:ticket.hikaricp_connections_usage_seconds_max{$env,$host,service:ticket-be} by {host}"
                     }
                   ],
                   "formulas": [
@@ -297,7 +297,7 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:ticket.hikaricp_connections_timeout.count{$env,$host,service:ticket-be}.as_count()"
+                      "query": "sum:ticket.hikaricp_connections_timeout.count{$env,$host,service:ticket-be} by {host}.as_count()"
                     }
                   ],
                   "formulas": [
@@ -587,12 +587,12 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:container.memory.working_set{$env,$host,container_name:ticket-be}"
+                      "query": "avg:container.memory.working_set{$env,$host,ecs_container_name:ticket-be} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "avg:container.memory.rss{$env,$host,container_name:ticket-be}"
+                      "query": "avg:container.memory.rss{$env,$host,ecs_container_name:ticket-be} by {host}"
                     }
                   ],
                   "formulas": [
@@ -623,7 +623,7 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:container.memory.oom_events{$env,$host,container_name:ticket-be}.as_count()"
+                      "query": "sum:container.memory.oom_events{$env,$host,ecs_container_name:ticket-be} by {host}.as_count()"
                     }
                   ],
                   "formulas": [
@@ -640,7 +640,7 @@
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "min:container.uptime{$env,$host,container_name:ticket-be}"
+                      "query": "min:container.uptime{$env,$host,ecs_container_name:ticket-be} by {host}"
                     }
                   ],
                   "formulas": [
@@ -711,7 +711,7 @@
           {
             "definition": {
               "type": "timeseries",
-              "title": "Core 호스트 CPU / 메모리",
+              "title": "측정 서버(role:measure) CPU / 메모리",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -721,17 +721,17 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:system.cpu.user{$env,$host} by {host}"
+                      "query": "avg:system.cpu.user{$env,$host,role:measure} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "avg:system.cpu.iowait{$env,$host} by {host}"
+                      "query": "avg:system.cpu.iowait{$env,$host,role:measure} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "c",
-                      "query": "avg:system.mem.pct_usable{$env,$host} by {host}"
+                      "query": "avg:system.mem.pct_usable{$env,$host,role:measure} by {host}"
                     }
                   ],
                   "formulas": [
@@ -756,7 +756,7 @@
           {
             "definition": {
               "type": "timeseries",
-              "title": "Core 호스트 디스크 사용률",
+              "title": "측정 서버(role:measure) 디스크 사용률",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -766,7 +766,7 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "max:system.disk.in_use{$env,$host} by {host,device}"
+                      "query": "max:system.disk.in_use{$env,$host,role:measure} by {host,device}"
                     }
                   ],
                   "formulas": [
