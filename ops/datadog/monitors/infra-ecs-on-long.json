@@ -1,0 +1,23 @@
+{
+  "name": "[infra] ECS 6시간째 켜짐",
+  "type": "query alert",
+  "query": "min(last_6h):sum:aws.ecs.service.running{clustername:ticket} > 0",
+  "message": "ECS 클러스터 ticket에 6시간 내내 태스크가 떠 있다. 측정이 끝났는데 끄는 걸 잊었으면 ticket ops/terraform에서 terraform apply -var on=false. 켜 둔 동안 NAT·ALB·Redis·서버 요금이 나간다.",
+  "tags": [
+    "service:ecs",
+    "env:prod",
+    "managed-by:ops-datadog"
+  ],
+  "priority": 4,
+  "options": {
+    "thresholds": {
+      "critical": 0
+    },
+    "notify_no_data": false,
+    "require_full_window": false,
+    "renotify_interval": 0,
+    "include_tags": true,
+    "notify_audit": false,
+    "evaluation_delay": 900
+  }
+}

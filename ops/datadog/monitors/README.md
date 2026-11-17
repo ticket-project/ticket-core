@@ -42,6 +42,20 @@
 | 21662366 | [ticket-core][Host] Normalized load high | 고침: 호스트 이름, no-data 끔 | `core-host-load.json` |
 | 21662367 | [ticket-core] Container restart loop | 고침: docker 체크를 꺼서 `container.restarts`가 없다 → 15분 동안 `container.uptime`이 10분을 못 넘으면 재시작 반복, 컨테이너별 | `core-container-restart-loop.json` |
 
+## ECS 알림(2026-11-17)
+
+ECS 전환 뒤 옛 호스트 범위(`host:ticket-core-prod`) 알림은 ECS 서버에 걸리지 않는다. ECS 서비스·ALB·컨테이너 태그 기준으로 따로 둔다.
+옛 호스트 알림은 옛 EC2를 다시 켤 때를 위해 남긴다. 지표와 태그(`clustername`, `servicename`, `targetgroup`, `ecs_cluster_name`,
+`task_family`)는 2026-11-17 켠 ECS에서 들어오는 것을 확인했다. AWS 지표 알림은 `evaluation_delay: 900`이다.
+
+| 파일 | 이름 | 목적 |
+| --- | --- | --- |
+| `ecs-service-tasks-short.json` | [ecs] 서비스 태스크 부족 | 서비스별 필요한 수 − 실행 수가 15분 동안 0보다 크다(태스크가 못 뜸) |
+| `alb-core-unhealthy.json` | [alb] Core 대상 unhealthy | ALB가 Core 태스크를 unhealthy로 봐 요청을 보내지 않는다 |
+| `alb-5xx-burst.json` | [alb] 5xx 급증 | target 5xx + ELB 5xx가 5분 50건 초과(경고 20) |
+| `ecs-container-oom.json` | [ecs] 컨테이너 OOM | ECS 태스크 컨테이너가 메모리 부족으로 죽음 |
+| `infra-ecs-on-long.json` | [infra] ECS 6시간째 켜짐 | 측정 뒤 끄는 걸 잊은 경우 |
+
 ## 새 알림
 
 | 파일 | 이름 | 목적 |
