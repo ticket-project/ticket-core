@@ -1,6 +1,6 @@
 {
   "title": "[loadtest] 부하 테스트 한 화면",
-  "description": "부하 테스트 중 위에서 아래로 훑는 한 화면: 호스트 → Core → nginx → Redis → RDS → queue → 부하 발생기. env·host 템플릿 변수로 좁힌다. trace.* 지표에는 host 태그가 없어 env로만 거른다.\n\nmanaged-by:ops-datadog",
+  "description": "부하 테스트 중 위에서 아래로 훑는 한 화면: ECS 서버 → Core → ALB → Redis(ElastiCache) → RDS → queue → 부하 발생기. Core 칸은 host별(태스크마다)로 나뉜다. ALB·ElastiCache·RDS는 CloudWatch 1분 지표라 몇 분 늦으므로 측정 중 판단은 Core 지표로 한다. trace.* 지표에는 host 태그가 없어 env로만 거른다.\n\nmanaged-by:ops-datadog",
   "layout_type": "ordered",
   "reflow_type": "auto",
   "template_variables": [
@@ -29,14 +29,14 @@
     {
       "definition": {
         "type": "group",
-        "title": "호스트·컨테이너",
+        "title": "ECS 서버·컨테이너",
         "layout_type": "ordered",
         "show_title": true,
         "widgets": [
           {
             "definition": {
               "type": "timeseries",
-              "title": "호스트 CPU % (host별)",
+              "title": "측정 서버 CPU % (role:measure, host별)",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -46,22 +46,22 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:system.cpu.user{$env,$host} by {host}"
+                      "query": "avg:system.cpu.user{$env,$host,role:measure} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "avg:system.cpu.system{$env,$host} by {host}"
+                      "query": "avg:system.cpu.system{$env,$host,role:measure} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "c",
-                      "query": "avg:system.cpu.iowait{$env,$host} by {host}"
+                      "query": "avg:system.cpu.iowait{$env,$host,role:measure} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "d",
-                      "query": "avg:system.cpu.stolen{$env,$host} by {host}"
+                      "query": "avg:system.cpu.stolen{$env,$host,role:measure} by {host}"
                     }
                   ],
                   "formulas": [
@@ -90,7 +90,7 @@
           {
             "definition": {
               "type": "timeseries",
-              "title": "컨테이너 CPU (container_name별)",
+              "title": "컨테이너 CPU (ECS 컨테이너·host별)",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -100,7 +100,7 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:container.cpu.usage{$env,$host} by {container_name}"
+                      "query": "sum:container.cpu.usage{$env,$host,ecs_cluster:ticket} by {ecs_container_name,host}"
                     }
                   ],
                   "formulas": [
@@ -117,7 +117,7 @@
           {
             "definition": {
               "type": "timeseries",
-              "title": "호스트 네트워크 (host별)",
+              "title": "측정 서버 네트워크 (host별)",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -127,12 +127,12 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:system.net.bytes_rcvd{$env,$host} by {host}"
+                      "query": "sum:system.net.bytes_rcvd{$env,$host,role:measure} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "sum:system.net.bytes_sent{$env,$host} by {host}"
+                      "query": "sum:system.net.bytes_sent{$env,$host,role:measure} by {host}"
                     }
                   ],
                   "formulas": [
@@ -163,12 +163,12 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:system.net.tcp.listen_overflows{$env,$host} by {host}"
+                      "query": "sum:system.net.tcp.listen_overflows{$env,$host,role:measure} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "sum:system.net.tcp.listen_drops{$env,$host} by {host}"
+                      "query": "sum:system.net.tcp.listen_drops{$env,$host,role:measure} by {host}"
                     }
                   ],
                   "formulas": [
@@ -236,7 +236,7 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:ticket.http_server_requests_seconds.count{$env,$host,service:ticket-be,!uri:/actuator/*,status:5*}.as_rate()"
+                      "query": "sum:ticket.http_server_requests_seconds.count{$env,$host,service:ticket-be,!uri:/actuator/*,status:5*} by {host}.as_rate()"
                     }
                   ],
                   "formulas": [
@@ -317,17 +317,17 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:ticket.hikaricp_connections_active{$env,$host,service:ticket-be}"
+                      "query": "avg:ticket.hikaricp_connections_active{$env,$host,service:ticket-be} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "max:ticket.hikaricp_connections_pending{$env,$host,service:ticket-be}"
+                      "query": "max:ticket.hikaricp_connections_pending{$env,$host,service:ticket-be} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "c",
-                      "query": "avg:ticket.hikaricp_connections_max{$env,$host,service:ticket-be}"
+                      "query": "avg:ticket.hikaricp_connections_max{$env,$host,service:ticket-be} by {host}"
                     }
                   ],
                   "formulas": [
@@ -362,22 +362,22 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:ticket.hikaricp_connections_usage_seconds.sum{$env,$host,service:ticket-be}.as_count()"
+                      "query": "sum:ticket.hikaricp_connections_usage_seconds.sum{$env,$host,service:ticket-be} by {host}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "sum:ticket.hikaricp_connections_usage_seconds.count{$env,$host,service:ticket-be}.as_count()"
+                      "query": "sum:ticket.hikaricp_connections_usage_seconds.count{$env,$host,service:ticket-be} by {host}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "c",
-                      "query": "sum:ticket.hikaricp_connections_acquire_seconds.sum{$env,$host,service:ticket-be}.as_count()"
+                      "query": "sum:ticket.hikaricp_connections_acquire_seconds.sum{$env,$host,service:ticket-be} by {host}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "d",
-                      "query": "sum:ticket.hikaricp_connections_acquire_seconds.count{$env,$host,service:ticket-be}.as_count()"
+                      "query": "sum:ticket.hikaricp_connections_acquire_seconds.count{$env,$host,service:ticket-be} by {host}.as_count()"
                     }
                   ],
                   "formulas": [
@@ -408,12 +408,12 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "max:ticket.tomcat_threads_busy_threads{$env,$host,service:ticket-be}"
+                      "query": "max:ticket.tomcat_threads_busy_threads{$env,$host,service:ticket-be} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "avg:ticket.tomcat_threads_config_max_threads{$env,$host,service:ticket-be}"
+                      "query": "avg:ticket.tomcat_threads_config_max_threads{$env,$host,service:ticket-be} by {host}"
                     }
                   ],
                   "formulas": [
@@ -444,12 +444,12 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:ticket.process_cpu_usage{$env,$host,service:ticket-be}"
+                      "query": "avg:ticket.process_cpu_usage{$env,$host,service:ticket-be} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "avg:ticket.system_cpu_usage{$env,$host,service:ticket-be}"
+                      "query": "avg:ticket.system_cpu_usage{$env,$host,service:ticket-be} by {host}"
                     }
                   ],
                   "formulas": [
@@ -480,17 +480,17 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:ticket.jvm_gc_pause_seconds.sum{$env,$host,service:ticket-be}.as_count()"
+                      "query": "sum:ticket.jvm_gc_pause_seconds.sum{$env,$host,service:ticket-be} by {host}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "sum:ticket.jvm_gc_pause_seconds.count{$env,$host,service:ticket-be}.as_count()"
+                      "query": "sum:ticket.jvm_gc_pause_seconds.count{$env,$host,service:ticket-be} by {host}.as_count()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "c",
-                      "query": "max:ticket.jvm_gc_pause_seconds_max{$env,$host,service:ticket-be}"
+                      "query": "max:ticket.jvm_gc_pause_seconds_max{$env,$host,service:ticket-be} by {host}"
                     }
                   ],
                   "formulas": [
@@ -572,14 +572,14 @@
     {
       "definition": {
         "type": "group",
-        "title": "nginx (Core 앞단)",
+        "title": "ALB ticket-alb (CloudWatch 1분, 몇 분 늦게 도착: 측정 뒤 확인용)",
         "layout_type": "ordered",
         "show_title": true,
         "widgets": [
           {
             "definition": {
               "type": "timeseries",
-              "title": "nginx 초당 요청",
+              "title": "ALB 요청 수(초당, 대상 그룹별)",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -589,13 +589,22 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:nginx.net.request_per_s{$env,$host} by {host}"
+                      "query": "sum:aws.applicationelb.request_count_per_target{name:ticket-alb} by {targetgroup}.as_rate()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "sum:aws.applicationelb.request_count{name:ticket-alb}.as_rate()"
                     }
                   ],
                   "formulas": [
                     {
                       "formula": "a",
-                      "alias": "req/s"
+                      "alias": "req/target"
+                    },
+                    {
+                      "formula": "b",
+                      "alias": "ALB 전체"
                     }
                   ],
                   "display_type": "line"
@@ -606,7 +615,7 @@
           {
             "definition": {
               "type": "timeseries",
-              "title": "nginx 연결 / 대기",
+              "title": "ALB 연결(활성 / 새)",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -616,22 +625,130 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:nginx.net.connections{$env,$host} by {host}"
+                      "query": "sum:aws.applicationelb.active_connection_count{name:ticket-alb}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "sum:nginx.net.waiting{$env,$host} by {host}"
+                      "query": "sum:aws.applicationelb.new_connection_count{name:ticket-alb}"
                     }
                   ],
                   "formulas": [
                     {
                       "formula": "a",
-                      "alias": "connections"
+                      "alias": "active"
                     },
                     {
                       "formula": "b",
-                      "alias": "waiting"
+                      "alias": "new"
+                    }
+                  ],
+                  "display_type": "line"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "대상 응답 시간 p95 / p99(초, 대상 그룹별)",
+              "show_legend": true,
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:aws.applicationelb.target_response_time.p95{name:ticket-alb} by {targetgroup}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "max:aws.applicationelb.target_response_time.p99{name:ticket-alb} by {targetgroup}"
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "a",
+                      "alias": "p95"
+                    },
+                    {
+                      "formula": "b",
+                      "alias": "p99"
+                    }
+                  ],
+                  "display_type": "line"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "5xx: ALB 자체 / 대상(앱)",
+              "show_legend": true,
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:aws.applicationelb.httpcode_elb_5xx{name:ticket-alb}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "sum:aws.applicationelb.httpcode_target_5xx{name:ticket-alb}"
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "a",
+                      "alias": "ALB 5xx"
+                    },
+                    {
+                      "formula": "b",
+                      "alias": "target 5xx"
+                    }
+                  ],
+                  "display_type": "line"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "대상 상태(대상 그룹별)",
+              "show_legend": true,
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:aws.applicationelb.healthy_host_count{name:ticket-alb} by {targetgroup}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "max:aws.applicationelb.un_healthy_host_count{name:ticket-alb} by {targetgroup}"
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "a",
+                      "alias": "healthy"
+                    },
+                    {
+                      "formula": "b",
+                      "alias": "unhealthy"
                     }
                   ],
                   "display_type": "line"
@@ -645,14 +762,14 @@
     {
       "definition": {
         "type": "group",
-        "title": "Redis (Core)",
+        "title": "Redis (Core, ElastiCache ticket-core-redis-001)",
         "layout_type": "ordered",
         "show_title": true,
         "widgets": [
           {
             "definition": {
               "type": "timeseries",
-              "title": "Redis 초당 명령",
+              "title": "Core Redis 엔진 CPU % (CloudWatch 1분, 몇 분 늦게 도착)",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -662,13 +779,22 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:redis.net.commands{$env,$host,!component:queue-redis}"
+                      "query": "max:aws.elasticache.engine_cpuutilization{cacheclusterid:ticket-core-redis-001}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "max:aws.elasticache.cpuutilization{cacheclusterid:ticket-core-redis-001}"
                     }
                   ],
                   "formulas": [
                     {
                       "formula": "a",
-                      "alias": "commands/s"
+                      "alias": "engine cpu %"
+                    },
+                    {
+                      "formula": "b",
+                      "alias": "host cpu %"
                     }
                   ],
                   "display_type": "line"
@@ -679,7 +805,7 @@
           {
             "definition": {
               "type": "timeseries",
-              "title": "Redis 클라이언트",
+              "title": "Core Redis 명령 수(초당)",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -689,13 +815,31 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:redis.net.clients{$env,$host,!component:queue-redis}"
+                      "query": "sum:aws.elasticache.get_type_cmds{cacheclusterid:ticket-core-redis-001}.as_rate()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "sum:aws.elasticache.set_type_cmds{cacheclusterid:ticket-core-redis-001}.as_rate()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "c",
+                      "query": "sum:aws.elasticache.eval_based_cmds{cacheclusterid:ticket-core-redis-001}.as_rate()"
                     }
                   ],
                   "formulas": [
                     {
                       "formula": "a",
-                      "alias": "clients"
+                      "alias": "get"
+                    },
+                    {
+                      "formula": "b",
+                      "alias": "set"
+                    },
+                    {
+                      "formula": "c",
+                      "alias": "eval(Lua)"
                     }
                   ],
                   "display_type": "line"
@@ -706,7 +850,7 @@
           {
             "definition": {
               "type": "timeseries",
-              "title": "Redis 메모리",
+              "title": "Core Redis 명령 지연(마이크로초)",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -716,13 +860,31 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:redis.mem.used{$env,$host,!component:queue-redis}"
+                      "query": "avg:aws.elasticache.successful_read_request_latency{cacheclusterid:ticket-core-redis-001}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "avg:aws.elasticache.successful_write_request_latency{cacheclusterid:ticket-core-redis-001}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "c",
+                      "query": "avg:aws.elasticache.eval_based_cmds_latency{cacheclusterid:ticket-core-redis-001}"
                     }
                   ],
                   "formulas": [
                     {
                       "formula": "a",
-                      "alias": "used"
+                      "alias": "read"
+                    },
+                    {
+                      "formula": "b",
+                      "alias": "write"
+                    },
+                    {
+                      "formula": "c",
+                      "alias": "eval"
                     }
                   ],
                   "display_type": "line"
@@ -733,7 +895,7 @@
           {
             "definition": {
               "type": "timeseries",
-              "title": "Redis 응답 지연(ms)",
+              "title": "Core Redis 연결",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -743,13 +905,76 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:redis.info.latency_ms{$env,$host,!component:queue-redis}"
+                      "query": "max:aws.elasticache.curr_connections{cacheclusterid:ticket-core-redis-001}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "sum:aws.elasticache.new_connections{cacheclusterid:ticket-core-redis-001}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "c",
+                      "query": "sum:aws.elasticache.rejected_connections{cacheclusterid:ticket-core-redis-001}"
                     }
                   ],
                   "formulas": [
                     {
                       "formula": "a",
-                      "alias": "latency ms"
+                      "alias": "current"
+                    },
+                    {
+                      "formula": "b",
+                      "alias": "new"
+                    },
+                    {
+                      "formula": "c",
+                      "alias": "rejected"
+                    }
+                  ],
+                  "display_type": "line"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "Core Redis 메모리·키",
+              "show_legend": true,
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:aws.elasticache.database_memory_usage_percentage{cacheclusterid:ticket-core-redis-001}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "sum:aws.elasticache.evictions{cacheclusterid:ticket-core-redis-001}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "c",
+                      "query": "sum:aws.elasticache.reclaimed{cacheclusterid:ticket-core-redis-001}"
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "a",
+                      "alias": "maxmemory 대비 %"
+                    },
+                    {
+                      "formula": "b",
+                      "alias": "evictions"
+                    },
+                    {
+                      "formula": "c",
+                      "alias": "만료 회수"
                     }
                   ],
                   "display_type": "line"
@@ -1412,14 +1637,14 @@
     {
       "definition": {
         "type": "group",
-        "title": "부하 발생기 (loadgen-1)",
+        "title": "부하 발생기 (EC2 Name ticket-load-test)",
         "layout_type": "ordered",
         "show_title": true,
         "widgets": [
           {
             "definition": {
               "type": "timeseries",
-              "title": "loadgen-1 CPU %",
+              "title": "부하 발생기 CPU %",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -1429,22 +1654,22 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:system.cpu.user{host:loadgen-1} by {host}"
+                      "query": "avg:system.cpu.user{name:ticket-load-test} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "avg:system.cpu.system{host:loadgen-1} by {host}"
+                      "query": "avg:system.cpu.system{name:ticket-load-test} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "c",
-                      "query": "avg:system.cpu.iowait{host:loadgen-1} by {host}"
+                      "query": "avg:system.cpu.iowait{name:ticket-load-test} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "d",
-                      "query": "avg:system.cpu.stolen{host:loadgen-1} by {host}"
+                      "query": "avg:system.cpu.stolen{name:ticket-load-test} by {host}"
                     }
                   ],
                   "formulas": [
@@ -1473,7 +1698,7 @@
           {
             "definition": {
               "type": "timeseries",
-              "title": "loadgen-1 네트워크",
+              "title": "부하 발생기 네트워크",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -1483,12 +1708,12 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:system.net.bytes_rcvd{host:loadgen-1} by {host}"
+                      "query": "sum:system.net.bytes_rcvd{name:ticket-load-test} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "sum:system.net.bytes_sent{host:loadgen-1} by {host}"
+                      "query": "sum:system.net.bytes_sent{name:ticket-load-test} by {host}"
                     }
                   ],
                   "formulas": [

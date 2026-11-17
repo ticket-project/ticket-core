@@ -1,10 +1,10 @@
 {
   "name": "[ecs] 컨테이너 OOM",
-  "type": "query alert",
-  "query": "max(last_5m):max:container.memory.oom_events{ecs_cluster_name:ticket} by {task_family,container_name} > 0",
-  "message": "ECS {{task_family.name}}의 {{container_name.name}} 컨테이너가 메모리 부족으로 죽었다. 먼저 볼 곳: 태스크 정의 메모리 예약(ops/ecs), JVM heap/non-heap, ECS 태스크의 중지된 이유.",
+  "type": "metric alert",
+  "query": "max(last_5m):max:container.memory.oom_events{ecs_cluster:ticket} by {ecs_container_name,host} > 0",
+  "message": "{{host.name}}의 {{ecs_container_name.name}} 컨테이너가 메모리 부족으로 죽었다. 먼저 볼 곳: 컨테이너 working set, JVM heap/non-heap, GC, 태스크 정의 메모리 한도, 최근 배포.",
   "tags": [
-    "service:ecs",
+    "service:ticket-be",
     "env:prod",
     "managed-by:ops-datadog"
   ],

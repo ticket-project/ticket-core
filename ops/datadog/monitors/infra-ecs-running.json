@@ -1,0 +1,22 @@
+{
+  "name": "[infra] ECS 서버 6시간 넘게 켜짐",
+  "type": "metric alert",
+  "query": "min(last_6h):sum:datadog.agent.running{ecs_cluster:ticket} > 0",
+  "message": "ECS 서버가 6시간 넘게 1대 이상 켜져 있다. 같은 `on` 스위치로 ALB·NAT Gateway·ElastiCache도 켜져 있어 시간당 요금이 나간다. 측정 중이 아니면 끄는 걸 잊은 것이다. 할 일: ops/terraform에서 terraform apply -var=\"on=false\".",
+  "tags": [
+    "service:ticket-infra",
+    "env:prod",
+    "managed-by:ops-datadog"
+  ],
+  "priority": 4,
+  "options": {
+    "thresholds": {
+      "critical": 0
+    },
+    "notify_no_data": false,
+    "require_full_window": true,
+    "renotify_interval": 0,
+    "include_tags": true,
+    "notify_audit": false
+  }
+}

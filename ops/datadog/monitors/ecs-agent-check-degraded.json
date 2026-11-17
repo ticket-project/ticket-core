@@ -1,0 +1,24 @@
+{
+  "name": "[ecs] Datadog Agent 체크 실패",
+  "type": "service check",
+  "query": "\"datadog.agent.check_status\".over(\"ecs_cluster:ticket\").by(\"host\",\"check\").last(3).count_by_status()",
+  "message": "ECS 서버 {{host.name}}의 Agent 체크({{check.name}})가 연속 실패한다. 먼저 볼 곳: 그 서버 datadog-agent 컨테이너 로그(agent status의 해당 체크 오류), OpenMetrics 지표 개수 한도(2,000).",
+  "tags": [
+    "service:ticket-be",
+    "env:prod",
+    "managed-by:ops-datadog"
+  ],
+  "priority": 3,
+  "options": {
+    "thresholds": {
+      "critical": 2,
+      "warning": 1,
+      "ok": 1
+    },
+    "notify_no_data": false,
+    "require_full_window": false,
+    "renotify_interval": 0,
+    "include_tags": true,
+    "notify_audit": false
+  }
+}

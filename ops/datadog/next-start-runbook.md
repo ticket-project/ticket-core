@@ -2,6 +2,10 @@
 
 서버(EC2·RDS)는 평소 꺼 두고 측정할 때만 켠다. 이 문서는 두 부분이다.
 
+> **2026-11-17 ECS 전환 뒤**: Core·queue·FE는 ECS on EC2로 옮겨 `ops/terraform`의 `on` 변수로 켜고 끈다([Terraform](../terraform/README.md)).
+> 아래 "한 번만"의 2·3·4·6단계(Core·queue EC2의 compose·Agent 설정)는 EC2 시절 기록이고, ECS 서버에는 해당하지 않는다.
+> 1단계(RDS)와 5단계(부하 발생기)는 그대로 유효하다. 알림·대시보드의 ECS 이름표는 [README](README.md)의 "2026-11-17 ECS 전환에서 바꾼 것"을 따른다.
+
 - **한 번만**: 다음 테스트 때 서버를 켠 직후, 측정 전에 한 번 한다. 관측 설정(RDS 로그·Enhanced Monitoring, Agent의 postgres·nginx 수집,
   호스트 이름)을 바꾼다. 끝나면 이 절은 다시 하지 않는다.
 - **매번**: 측정할 때마다 한다.
@@ -20,9 +24,9 @@
 
 | 대상 | 이름 |
 | --- | --- |
-| Core 호스트 | `ticket-core-prod` (EC2 `i-09739eeb559db0d1d`) |
-| queue 호스트 | `ticket-queue-prod` |
-| 부하 발생기 | `loadgen-1` |
+| Core 호스트 | `ticket-core-prod` (EC2 `i-09739eeb559db0d1d`). ECS 전환 뒤에는 호스트 이름 없이 `role:measure` 서버 |
+| queue 호스트 | `ticket-queue-prod`. ECS 전환 뒤에는 queue-api `role:measure`, scheduler `role:misc` 서버 |
+| 부하 발생기 | `loadgen-1` (EC2 Name `ticket-load-test`) |
 | 로컬 PC | `ticket-local` |
 | RDS | `ticket-core-db` (PostgreSQL 18.3, db.t4g.micro, ap-northeast-2) |
 | APM 서비스 | `ticket-be`(Core), `ticket-queue-api`, `ticket-queue-scheduler` |
@@ -376,8 +380,8 @@ sudo chown dd-agent:dd-agent /etc/datadog-agent/datadog.yaml && sudo chmod 640 /
 sudo systemctl enable --now datadog-agent && sleep 20 && sudo datadog-agent hostname
 ```
 
-부하 발생기는 측정에 쓰는 대수만큼만 설치한다. 늘리면 `loadgen-2`처럼 이름만 바꾸고, `[loadtest]` 대시보드와
-`loadtest-loadgen-cpu-high` 알림의 `host:loadgen-1` 범위도 같이 넓힌다.
+부하 발생기는 측정에 쓰는 대수만큼만 설치한다. 늘리면 `loadgen-2`처럼 이름만 바꾼다. `[loadtest]` 대시보드와
+`loadtest-loadgen-cpu-high` 알림은 EC2 Name `ticket-load-test`로 거르므로 그대로 둔다.
 
 **확인**: `sudo docker exec datadog-agent agent status`(설치 스크립트면 `sudo datadog-agent status`)의 Hostname이 `loadgen-1`,
 `docker` 체크 없음. Datadog Infrastructure에 `loadgen-1`.
@@ -408,8 +412,10 @@ Datadog은 10~15초 단위라 이 확인은 `top`으로 한다.
 
 **측정 전**
 
-1. AWS 콘솔에서 Core EC2, 부하 발생기 EC2, RDS를 켠다(RDS가 이미 켜져 있을 수 있다. 아래 "끝나면").
-2. Datadog 대시보드 `[loadtest] 부하 테스트 한 화면`을 연다. 호스트 `ticket-core-prod`·`loadgen-1`과 RDS `ticket-core-db` 칸에 값이 들어오는지 본다.
+1. `ops/terraform`에서 `terraform apply -var="on=true" -var="loadgen_count=1"`로 켠다(ECS 서버·ALB·NAT·ElastiCache, RDS 시작, 부하 발생기 1대).
+   `loadgen_count`는 `on`과 따로 정하고 기본값이 0이라 빼면 발생기가 꺼진다. queue·함께 측정은 `-var="loadgen_count=3"`이다.
+2. Datadog 대시보드 `[loadtest] 부하 테스트 한 화면`을 연다. 측정 서버(`role:measure`)·Core(`service:ticket-be`)·부하 발생기와 RDS `ticket-core-db` 칸에 값이 들어오는지 본다.
+   `[infra] 서버·비용`에서 ECS 서비스의 원하는 수와 실행 수가 같은지 본다.
 3. RDS CPU 크레딧 `aws.rds.cpucredit_balance{dbinstanceidentifier:ticket-core-db}`를 본다. CloudWatch 지표라 10분쯤 늦게 들어온다.
    db.t4g.micro는 기준 CPU를 넘는 동안 크레딧을 쓴다. RDS의 T 계열은 기본 Unlimited라 잔고가 0이어도 느려지지 않고
    `aws.rds.cpusurplus_credits_charged`만큼 추가 요금이 붙는다. 잔고가 바닥이면 일지 "조건"에 적는다.
@@ -417,7 +423,7 @@ Datadog은 10~15초 단위라 이 확인은 `top`으로 한다.
 
 **측정 중·뒤**
 
-- 1초 단위가 필요한 멈춤은 `top -b -d 1`(Core EC2)로 본다. Datadog은 10~15초 단위다.
+- 1초 단위가 필요한 멈춤은 `top -b -d 1`(Core가 뜬 ECS 서버, SSM Session Manager)로 본다. Datadog은 10~15초 단위다.
 - APM에서 한 실행만 찾기: `service:ticket-be env:prod @load_test.run_id:<runId>`. runId는 결과 폴더 `summary.json`의 `runId`다.
 - RDS 로그(느린 SQL, `auto_explain` 계획, 락 대기): Datadog Logs `source:postgresql`, 또는 CloudWatch Logs
   `/aws/rds/instance/ticket-core-db/postgresql`.
@@ -429,5 +435,7 @@ Datadog은 10~15초 단위라 이 확인은 `top`으로 한다.
 
 **끝나면**
 
-- Core EC2, 부하 발생기 EC2, RDS를 끈다.
-- RDS는 꺼진 지 7일 뒤 AWS가 자동으로 켠다. Datadog의 `[infra]` 알림 상태를 보고, 켜져 있으면 다시 끈다.
+- `terraform apply -var="on=false"`로 끈다(RDS 중지 포함, `loadgen_count` 기본값 0이라 부하 발생기도 꺼진다).
+- 끈 뒤 30분에 ECS 서버가 남았는지 본다. 남았으면 [Terraform README](../terraform/README.md)의 수동 종료 절차로 끈다.
+  `[infra] ECS 서버 6시간 넘게 켜짐` 알림은 6시간 구간이라 그 전에는 울리지 않는다.
+- RDS는 꺼진 지 7일 뒤 AWS가 자동으로 켠다. Datadog의 `[infra]` 알림(RDS 켜짐, ECS 서버 6시간 넘게 켜짐) 상태를 보고, 켜져 있으면 다시 끈다.

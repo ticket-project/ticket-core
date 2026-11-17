@@ -161,11 +161,12 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
 - 후보: [Datadog 순서서](../ops/datadog/next-start-runbook.md) 4단계의 "제안" 블록(`DD_HOSTNAME`, `DD_PROCESS_AGENT_ENABLED: "false"`,
   빈 `docker.d` 마운트)을 queue 저장소 compose에 넣어 배포한다. queue EC2는 루트 볼륨이 없어 9단계 전에 스냅샷 복원부터 해야 한다.
 
-### "[core] Datadog Agent 체크 실패" 알림이 늘 데이터 없음이다
+### "[ecs] Datadog Agent 체크 실패" 알림이 늘 데이터 없음이다
 
-- 사실: [알림 정의](../ops/datadog/monitors/core-agent-check-degraded.json)는 서비스 체크 `datadog.agent.check_status`를
-  `host:ticket-core-prod` 범위에서 `check`별로 본다. 2026-11-12 Core Agent가 postgres·nginx·openmetrics 모두 `[OK]`인데도
-  알림 상태는 No Data이고 그룹이 하나도 없다. Agent가 이 서비스 체크를 성공 때도 보내는지 확인하지 못했다.
+- 사실: [알림 정의](../ops/datadog/monitors/ecs-agent-check-degraded.json)는 서비스 체크 `datadog.agent.check_status`를
+  `check`별로 본다. 2026-11-12 Core Agent가 postgres·nginx·openmetrics 모두 `[OK]`인데도 알림 상태는 No Data이고 그룹이 하나도
+  없었다. 2026-11-17 범위를 `ecs_cluster:ticket`으로 바꾼 뒤 ECS 서버 4대가 보고 중일 때도 No Data였다. Agent가 이 서비스 체크를
+  성공 때도 보내는지 확인하지 못했다.
 - 영향: 체크가 실제로 실패해도 울리지 않을 수 있다. 수집이 끊긴 것을 측정이 끝난 뒤에야 알게 된다.
 - 후보: Datadog 서비스 체크 화면에서 `datadog.agent.check_status`가 들어오는지 본다. 없으면 체크별 서비스 체크(`postgres.can_connect`,
   `nginx.can_connect`, `openmetrics.health`)를 보는 알림으로 바꾼다.
@@ -399,7 +400,6 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
   scheduler 배포가 겹쳐 서버 2대에 하나씩 나뉜 채 남았다. Core만 잴 때 scheduler를 0으로 둘지 정한다.
 - **수동 구성 문서에 이번에 겪은 것 반영.** 새 보안 그룹의 아웃바운드 규칙이 비면 서버가 ECS에 등록되지 못한다. DAEMON
   태스크가 남으면 서버가 줄지 않는다. 두 가지를 [ECS 수동 구성](plans/ecs-manual-setup.md) 해당 단계에 적는다.
-- **Datadog ECS 알림 적용.** `ops/datadog/monitors`의 ECS 알림 5개(2026-11-17)를 Datadog 화면에 Import from JSON으로 넣는다.
 
 ### 운영 전(실사용자를 받기 전)
 

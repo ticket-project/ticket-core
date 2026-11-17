@@ -1,0 +1,23 @@
+{
+  "name": "[infra] NAT Gateway 포트 부족·패킷 버림",
+  "type": "metric alert",
+  "query": "sum(last_15m):default_zero(sum:aws.natgateway.error_port_allocation{*}.as_count()) + default_zero(sum:aws.natgateway.packets_drop_count{*}.as_count()) > 0",
+  "message": "NAT Gateway가 출발 포트를 못 줘서 연결을 거부했거나(ErrorPortAllocation) 패킷을 버렸다(PacketsDropCount). 프라이빗 서브넷의 ECS 태스크가 밖(ECR·SSM·Datadog·외부 API)으로 못 나간다. 먼저 볼 곳: aws.natgateway.active_connection_count, 같은 목적지로 한꺼번에 여는 연결(부하 발생기가 아님을 확인), 이미지 받기 실패한 태스크.",
+  "tags": [
+    "service:ticket-infra",
+    "env:prod",
+    "managed-by:ops-datadog"
+  ],
+  "priority": 2,
+  "options": {
+    "thresholds": {
+      "critical": 0
+    },
+    "notify_no_data": false,
+    "require_full_window": false,
+    "renotify_interval": 0,
+    "include_tags": true,
+    "notify_audit": false,
+    "evaluation_delay": 900
+  }
+}

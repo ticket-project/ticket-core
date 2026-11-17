@@ -1,0 +1,24 @@
+{
+  "name": "[redis] ElastiCache 엔진 CPU 높음",
+  "type": "metric alert",
+  "query": "avg(last_10m):max:aws.elasticache.engine_cpuutilization{cacheclusterid:ticket-*} by {cacheclusterid} > 80",
+  "message": "ElastiCache {{cacheclusterid.name}}의 Redis 엔진 스레드 CPU가 10분 평균 80%를 넘었다. Redis 명령은 한 스레드에서 돌아 이 값이 100%에 가까우면 응답이 밀린다. 먼저 볼 곳: 명령 종류별 지연(aws.elasticache.*_cmds_latency), Lua(eval) 명령 수, 큰 키.",
+  "tags": [
+    "service:ticket-redis",
+    "env:prod",
+    "managed-by:ops-datadog"
+  ],
+  "priority": 2,
+  "options": {
+    "thresholds": {
+      "critical": 80,
+      "warning": 60
+    },
+    "notify_no_data": false,
+    "require_full_window": false,
+    "renotify_interval": 0,
+    "include_tags": true,
+    "notify_audit": false,
+    "evaluation_delay": 900
+  }
+}
