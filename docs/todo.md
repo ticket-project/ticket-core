@@ -167,9 +167,11 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   `check`별로 본다. 2026-11-12 Core Agent가 postgres·nginx·openmetrics 모두 `[OK]`인데도 알림 상태는 No Data이고 그룹이 하나도
   없었다. 2026-11-17 범위를 `ecs_cluster:ticket`으로 바꾼 뒤 ECS 서버 4대가 보고 중일 때도 No Data였다. Agent가 이 서비스 체크를
   성공 때도 보내는지 확인하지 못했다.
-- 영향: 체크가 실제로 실패해도 울리지 않을 수 있다. 수집이 끊긴 것을 측정이 끝난 뒤에야 알게 된다.
-- 후보: Datadog 서비스 체크 화면에서 `datadog.agent.check_status`가 들어오는지 본다. 없으면 체크별 서비스 체크(`postgres.can_connect`,
-  `nginx.can_connect`, `openmetrics.health`)를 보는 알림으로 바꾼다.
+- 원인(2026-11-17 확인): Agent는 `integration_check_status_enabled`가 기본 꺼짐이라 이 서비스 체크를 아예 보내지 않는다
+  (datadog-agent `pkg/collector/worker/worker.go`, 릴리스 노트 "disable-datadog-agent-check-status").
+- 조치: 데몬 Agent 태스크 정의를 Terraform으로 옮기며(`ops/terraform/ecs.tf`) 점검 전용 Agent와 함께
+  `DD_INTEGRATION_CHECK_STATUS_ENABLED=true`를 넣었다. 아직 `apply`하지 않았다.
+- 남은 일: 다음 `apply -var on=true` 뒤 알림 상태가 No Data에서 OK로 바뀌고 그룹(`host`·`check`)이 생기는지 확인한 뒤 이 항목을 지운다.
 
 ### `architectureTest`가 `ArchitectureRulesTest`의 규칙을 돌리지 않는다
 

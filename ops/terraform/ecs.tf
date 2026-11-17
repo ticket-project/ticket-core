@@ -229,19 +229,77 @@ resource "aws_ecs_service" "app" {
   ]
 }
 
+# 데몬 Agent. 처음엔 콘솔로 등록했고(docs/plans/ecs-manual-setup.md, 1번 버전) 2026-11-17부터 Terraform이 맡는다.
+# 꺼 둘 때도 남겨 둔다(태스크 정의는 요금이 없다).
+resource "aws_ecs_task_definition" "datadog_agent" {
+  family                   = "datadog-agent"
+  network_mode             = "bridge"
+  requires_compatibilities = ["EC2"]
+  execution_role_arn       = aws_iam_role.exec["dd"].arn
+
+  container_definitions = jsonencode([{
+    name      = "datadog-agent"
+    image     = "public.ecr.aws/datadog/agent:7"
+    cpu       = 100
+    memory    = 512
+    essential = true
+    environment = [
+      { name = "DD_APM_RECEIVER_SOCKET", value = "/var/run/datadog/apm.socket" },
+      { name = "DD_SITE", value = "us5.datadoghq.com" },
+      { name = "DD_LOGS_CONFIG_DOCKER_CONTAINER_USE_FILE", value = "true" },
+      { name = "DD_COLLECT_EC2_TAGS", value = "true" },
+      { name = "DD_PROCESS_AGENT_ENABLED", value = "false" },
+      { name = "DD_APM_ENABLED", value = "true" },
+      { name = "DD_ENV", value = "prod" },
+      { name = "DD_LOGS_ENABLED", value = "true" },
+      { name = "DD_DOGSTATSD_SOCKET", value = "/var/run/datadog/dsd.socket" },
+      { name = "DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL", value = "true" },
+      { name = "DD_CONTAINER_EXCLUDE_LOGS", value = "name:datadog-agent" },
+      { name = "DD_COLLECT_EC2_TAGS_USE_IMDS", value = "true" },
+      # 체크마다 datadog.agent.check_status를 보낸다. Agent 기본값은 꺼짐이라 "[ecs] Datadog Agent 체크 실패" 알림이 늘 No Data였다.
+      { name = "DD_INTEGRATION_CHECK_STATUS_ENABLED", value = "true" },
+    ]
+    mountPoints = [
+      { sourceVolume = "docker_sock", containerPath = "/var/run/docker.sock", readOnly = true },
+      { sourceVolume = "proc", containerPath = "/host/proc", readOnly = true },
+      { sourceVolume = "cgroup", containerPath = "/host/sys/fs/cgroup", readOnly = true },
+      { sourceVolume = "dd-sockets", containerPath = "/var/run/datadog", readOnly = false },
+      { sourceVolume = "docker_logs", containerPath = "/var/lib/docker/containers", readOnly = true },
+      { sourceVolume = "dd-run", containerPath = "/opt/datadog-agent/run", readOnly = false },
+      # 빈 폴더로 docker 체크를 끈다. 컨테이너 지표는 ECS 체크가 모은다.
+      { sourceVolume = "empty-docker-check", containerPath = "/etc/datadog-agent/conf.d/docker.d", readOnly = true },
+    ]
+    secrets = [
+      { name = "DD_API_KEY", valueFrom = "arn:aws:ssm:${local.region}:${local.account_id}:parameter/ticket/prod/datadog/DD_API_KEY" },
+    ]
+  }])
+
+  dynamic "volume" {
+    for_each = {
+      docker_sock        = "/var/run/docker.sock"
+      proc               = "/proc/"
+      cgroup             = "/sys/fs/cgroup/"
+      dd-sockets         = "/var/run/datadog"
+      docker_logs        = "/var/lib/docker/containers"
+      dd-run             = "/opt/datadog-agent/run"
+      empty-docker-check = "/opt/datadog-agent/empty-docker.d"
+    }
+    content {
+      name      = volume.key
+      host_path = volume.value
+    }
+  }
+}
+
 # 서버마다 하나. on=false면 서비스를 지운다. 데몬 태스크가 남으면 용량 공급자가 서버를 0대로 줄이지 않는다(2026-11-16 확인).
 resource "aws_ecs_service" "datadog_agent" {
   count = local.on
 
   name                               = "datadog-agent"
   cluster                            = aws_ecs_cluster.this.arn
-  task_definition                    = "datadog-agent"
+  task_definition                    = aws_ecs_task_definition.datadog_agent.arn
   launch_type                        = "EC2"
   scheduling_strategy                = "DAEMON"
   deployment_maximum_percent         = 100
   deployment_minimum_healthy_percent = 0
-
-  lifecycle {
-    ignore_changes = [task_definition]
-  }
 }
