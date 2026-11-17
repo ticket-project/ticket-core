@@ -14,7 +14,7 @@ output "loadgen_ips" {
 
 output "db_relay_instance_id" {
   description = "DB 중계 서버 ID. aws ssm start-session --target <이 값>으로 RDS 포트 포워딩을 연다(README)."
-  value       = one(aws_instance.db_relay[*].id)
+  value       = aws_instance.db_relay.id
 }
 
 output "rds_endpoint" {
