@@ -589,12 +589,12 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:aws.applicationelb.request_count_per_target{name:ticket-alb} by {targetgroup}"
+                      "query": "sum:aws.applicationelb.request_count_per_target{name:ticket-alb} by {targetgroup}.rollup(sum, 60)"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "sum:aws.applicationelb.request_count{name:ticket-alb}"
+                      "query": "sum:aws.applicationelb.request_count{name:ticket-alb}.rollup(sum, 60)"
                     }
                   ],
                   "formulas": [
@@ -815,17 +815,17 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:aws.elasticache.get_type_cmds{cacheclusterid:ticket-core-redis-001}"
+                      "query": "sum:aws.elasticache.get_type_cmds{cacheclusterid:ticket-core-redis-001}.rollup(sum, 60)"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "sum:aws.elasticache.set_type_cmds{cacheclusterid:ticket-core-redis-001}"
+                      "query": "sum:aws.elasticache.set_type_cmds{cacheclusterid:ticket-core-redis-001}.rollup(sum, 60)"
                     },
                     {
                       "data_source": "metrics",
                       "name": "c",
-                      "query": "sum:aws.elasticache.eval_based_cmds{cacheclusterid:ticket-core-redis-001}"
+                      "query": "sum:aws.elasticache.eval_based_cmds{cacheclusterid:ticket-core-redis-001}.rollup(sum, 60)"
                     }
                   ],
                   "formulas": [
