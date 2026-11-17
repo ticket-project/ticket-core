@@ -60,3 +60,5 @@
 | L-32 | 11-17 | 멈춘 테스트를 "오래 걸린다"로만 보고 7분 넘게 기다렸다 | 진행을 확인하는 수단 없이 앞에서 돌렸다 | DB 세션을 조회해 교착을 확인(L-07) | 오래 걸리는 작업은 백그라운드로 돌리고 진행 신호를 함께 본다 | 습관 |
 | L-33 | 11-17 | `spotlessApply` 뒤 손대지 않은 `.github/workflows/deploy.yml`이 바뀐 파일로 잡혔다(내용 차이 없음) | Windows에서 포맷 도구가 줄끝(CRLF)을 다시 쓴 것으로 추정 | `git checkout`으로 되돌림. 커밋 전 `git status`로 남의 파일이 섞였는지 본다 | 자동 포맷은 고친 파일 밖도 건드릴 수 있다 | 우회 |
 | L-34 | 11-17 | 테스트 종료 때 `eventPublicationRegistry` destroy 경고(`Could not resolve root entity 'DefaultJpaEventPublication'`)가 찍혔다 | 미확인. 테스트 컨텍스트 종료 순서 문제로 추정, 이번 변경과 관련 있는지 확인 안 함 | 기록만 함(테스트는 통과) | 통과한 테스트의 경고도 원인을 알아 둔다 | 미확인 |
+| L-35 | 11-17 | #325 머지 뒤 master CI의 `seedTest`가 10분 넘게 멈췄다 | seed 테스트 도우미 `AppSchema`가 Flyway를 직접 만들며 기본 트랜잭션 잠금을 써, L-07과 같은 교착에 빠졌다. 고칠 때 Flyway 구성 위치 세 곳 중 두 곳만 고쳤다 | `AppSchema`에도 같은 설정(#326), 멈춘 CI 실행 취소. 저장소에서 Flyway를 직접 만드는 곳을 검색해 둘뿐임을 확인 | 설정을 고칠 때는 그 설정을 "직접 만드는 곳"을 모두 검색한다. 같은 설정이 여러 곳에 복사돼 있으면 하나는 빠진다 | 고침(PR #326) |
+| L-36 | 11-17 | 로컬에서는 `test`만 돌려 통과를 확인하고 PR을 올렸다 | CI는 `test seedTest bootJar ...`를 돌린다. 공통 설정(Flyway)을 바꾸면서 CI와 다른 범위만 확인했다 | seedTest를 따로 돌려 확인 | 공통 설정·migration을 바꿨으면 CI가 돌리는 명령을 그대로 로컬에서 돌린다 | 습관 |
