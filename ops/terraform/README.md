@@ -55,12 +55,12 @@ ECS를 켜 둔 동안은 misc 서버로도 되지만, ECS를 끈 채 DB만 볼 �
 
 켜기(`on=true`, apply 약 5분 + 서비스 안정까지 약 5분):
 
-1. 동시에 시작: NAT(1~2분), ALB·리스너(2~3분), Redis 두 개(4~5분, 가장 길다), RDS 시작(멈춰 있었으면 수 분), 부하 발생기.
+1. 동시에 시작: NAT(1~2분), ALB·리스너(2~3분), Redis 두 개(4~5분, 가장 길다), RDS 시작(멈춰 있었으면 수 분, `rds.tf`가 AWS CLI로 켜고 기다린다. 이 PC에 AWS CLI가 필요하다), 부하 발생기.
 2. DNS는 ALB가 생기면 바로 바꾼다. 옛 A 레코드는 5분까지 캐시될 수 있어, 서비스보다 먼저 바꿔 두는 편이 낫다.
 3. 위가 모두 끝나면(REDIS_HOST SSM 생성, RDS available 포함) 서비스 개수를 올린다(`ecs.tf`의 `depends_on`).
    태스크는 시작할 때 SSM 비밀값을 읽고 Core는 DB에 붙으므로, 이 순서가 아니면 시작에 실패하고 ECS가 다시 시도한다(2026-11-17 15:01).
 4. apply가 끝난 뒤에도 서버가 뜨고(약 2분) 태스크가 대상 그룹에서 healthy가 되기까지(Core 최대 약 5분) 걸린다.
    apply는 이걸 기다리지 않는다. 측정 전에 `aws ecs wait services-stable --cluster ticket --services ticket-be`로 확인한다.
 
-끄기(`on=false`): RDS 정지가 끝난 뒤 서비스가 0이 되고(Core readiness는 DB를 보지 않아 그사이 태스크가 교체되지 않는다),
-그다음 ALB·NAT 경로·REDIS_HOST·Redis를 지운다. RDS 정지와 Redis 삭제가 차례로 걸려 10분 안팎 걸린다.
+끄기(`on=false`): RDS 정지를 요청한 뒤 서비스가 0이 되고(정지가 끝나기를 기다리지 않는다. Core readiness는 DB를 보지 않아 그사이
+태스크가 교체되지 않는다), 그다음 ALB·NAT 경로·REDIS_HOST·Redis를 지운다. Redis 삭제가 가장 길어 10분 안팎 걸린다.
