@@ -1,0 +1,23 @@
+{
+  "name": "[ecs] 서버 메모리 부족",
+  "type": "metric alert",
+  "query": "avg(last_10m):avg:system.mem.pct_usable{ecs_cluster:ticket} by {host} < 0.15",
+  "message": "ECS 서버 {{host.name}}의 쓸 수 있는 메모리가 15% 아래다. 먼저 볼 곳: 그 서버 컨테이너별 메모리(Core·FE·scheduler·datadog-agent), OOM 기록.",
+  "tags": [
+    "service:ticket-be",
+    "env:prod",
+    "managed-by:ops-datadog"
+  ],
+  "priority": 2,
+  "options": {
+    "thresholds": {
+      "critical": 0.15,
+      "warning": 0.25
+    },
+    "notify_no_data": false,
+    "require_full_window": false,
+    "renotify_interval": 0,
+    "include_tags": true,
+    "notify_audit": false
+  }
+}

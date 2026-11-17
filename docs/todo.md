@@ -161,11 +161,12 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
 - 후보: [Datadog 순서서](../ops/datadog/next-start-runbook.md) 4단계의 "제안" 블록(`DD_HOSTNAME`, `DD_PROCESS_AGENT_ENABLED: "false"`,
   빈 `docker.d` 마운트)을 queue 저장소 compose에 넣어 배포한다. queue EC2는 루트 볼륨이 없어 9단계 전에 스냅샷 복원부터 해야 한다.
 
-### "[core] Datadog Agent 체크 실패" 알림이 늘 데이터 없음이다
+### "[ecs] Datadog Agent 체크 실패" 알림이 늘 데이터 없음이다
 
-- 사실: [알림 정의](../ops/datadog/monitors/core-agent-check-degraded.json)는 서비스 체크 `datadog.agent.check_status`를
-  `host:ticket-core-prod` 범위에서 `check`별로 본다. 2026-11-12 Core Agent가 postgres·nginx·openmetrics 모두 `[OK]`인데도
-  알림 상태는 No Data이고 그룹이 하나도 없다. Agent가 이 서비스 체크를 성공 때도 보내는지 확인하지 못했다.
+- 사실: [알림 정의](../ops/datadog/monitors/ecs-agent-check-degraded.json)는 서비스 체크 `datadog.agent.check_status`를
+  `check`별로 본다. 2026-11-12 Core Agent가 postgres·nginx·openmetrics 모두 `[OK]`인데도 알림 상태는 No Data이고 그룹이 하나도
+  없었다. 2026-11-17 범위를 `ecs_cluster:ticket`으로 바꾼 뒤 ECS 서버 4대가 보고 중일 때도 No Data였다. Agent가 이 서비스 체크를
+  성공 때도 보내는지 확인하지 못했다.
 - 영향: 체크가 실제로 실패해도 울리지 않을 수 있다. 수집이 끊긴 것을 측정이 끝난 뒤에야 알게 된다.
 - 후보: Datadog 서비스 체크 화면에서 `datadog.agent.check_status`가 들어오는지 본다. 없으면 체크별 서비스 체크(`postgres.can_connect`,
   `nginx.can_connect`, `openmetrics.health`)를 보는 알림으로 바꾼다.

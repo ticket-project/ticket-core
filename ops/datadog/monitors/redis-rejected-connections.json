@@ -1,0 +1,23 @@
+{
+  "name": "[redis] ElastiCache 연결 거부",
+  "type": "metric alert",
+  "query": "sum(last_10m):sum:aws.elasticache.rejected_connections{cacheclusterid:ticket-*} by {cacheclusterid}.as_count() > 0",
+  "message": "ElastiCache {{cacheclusterid.name}}가 최근 10분 사이 연결을 거부했다(maxclients 65,000 도달). 먼저 볼 곳: curr_connections, Core·queue 태스크 수 × 연결 풀 크기, 연결 누수.",
+  "tags": [
+    "service:ticket-redis",
+    "env:prod",
+    "managed-by:ops-datadog"
+  ],
+  "priority": 2,
+  "options": {
+    "thresholds": {
+      "critical": 0
+    },
+    "notify_no_data": false,
+    "require_full_window": false,
+    "renotify_interval": 0,
+    "include_tags": true,
+    "notify_audit": false,
+    "evaluation_delay": 900
+  }
+}
