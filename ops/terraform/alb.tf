@@ -37,6 +37,14 @@ resource "aws_lb" "this" {
   internal           = false
   security_groups    = [aws_security_group.alb.id]
   subnets            = [local.public_subnet_2a, local.public_subnet_2c]
+
+  # 요청마다 응답 시간·대상·상태 코드를 남긴다(E-12). 측정 중 ALB 단계 지연·오류를 나중에 본다.
+  access_logs {
+    bucket  = aws_s3_bucket.alb_logs.id
+    enabled = true
+  }
+
+  depends_on = [aws_s3_bucket_policy.alb_logs]
 }
 
 resource "aws_lb_listener" "https" {
