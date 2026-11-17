@@ -1,6 +1,6 @@
 {
   "title": "[queue] 대기열",
-  "description": "ticket-queue-api·ticket-queue-scheduler·단일 Redis(ticket-queue-redis) 한 대 구성. fpj-y6n-t2y(옛 namespace ticket_queue)와 ytk-j97-jxw(클러스터 위젯)를 정리해 합쳤다.\n\nmanaged-by:ops-datadog",
+  "description": "ticket-queue-api·ticket-queue-scheduler와 ElastiCache ticket-queue-redis-001(ECS, 2026-11-17). queue-api는 측정용 서버(role:measure), scheduler는 기타용 서버(role:misc)에 뜬다.\n\nmanaged-by:ops-datadog",
   "layout_type": "ordered",
   "reflow_type": "auto",
   "template_variables": [
@@ -385,14 +385,14 @@
     {
       "definition": {
         "type": "group",
-        "title": "Redis (ticket-queue-redis, 단일)",
+        "title": "Redis (queue, ElastiCache ticket-queue-redis-001)",
         "layout_type": "ordered",
         "show_title": true,
         "widgets": [
           {
             "definition": {
               "type": "timeseries",
-              "title": "Redis 지연(ms)",
+              "title": "queue Redis 엔진 CPU % (CloudWatch 1분, 몇 분 늦게 도착)",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -402,22 +402,22 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:redis.info.latency_ms{$env,$host,component:queue-redis}"
+                      "query": "max:aws.elasticache.engine_cpuutilization{cacheclusterid:ticket-queue-redis-001}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "avg:redis.ping.latency_ms{$env,$host,component:queue-redis}"
+                      "query": "max:aws.elasticache.cpuutilization{cacheclusterid:ticket-queue-redis-001}"
                     }
                   ],
                   "formulas": [
                     {
                       "formula": "a",
-                      "alias": "info latency"
+                      "alias": "engine cpu %"
                     },
                     {
                       "formula": "b",
-                      "alias": "ping latency"
+                      "alias": "host cpu %"
                     }
                   ],
                   "display_type": "line"
@@ -428,7 +428,7 @@
           {
             "definition": {
               "type": "timeseries",
-              "title": "Redis 처리량",
+              "title": "queue Redis 명령 수(분당)",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -438,63 +438,117 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:redis.net.commands{$env,$host,component:queue-redis}"
+                      "query": "sum:aws.elasticache.get_type_cmds{cacheclusterid:ticket-queue-redis-001}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "avg:redis.net.instantaneous_ops_per_sec{$env,$host,component:queue-redis}"
-                    }
-                  ],
-                  "formulas": [
-                    {
-                      "formula": "a",
-                      "alias": "commands/s"
-                    },
-                    {
-                      "formula": "b",
-                      "alias": "ops/s"
-                    }
-                  ],
-                  "display_type": "line"
-                }
-              ]
-            }
-          },
-          {
-            "definition": {
-              "type": "timeseries",
-              "title": "Redis 클라이언트 압력",
-              "show_legend": true,
-              "legend_layout": "auto",
-              "requests": [
-                {
-                  "response_format": "timeseries",
-                  "queries": [
-                    {
-                      "data_source": "metrics",
-                      "name": "a",
-                      "query": "avg:redis.net.clients{$env,$host,component:queue-redis}"
-                    },
-                    {
-                      "data_source": "metrics",
-                      "name": "b",
-                      "query": "avg:redis.clients.blocked{$env,$host,component:queue-redis}"
+                      "query": "sum:aws.elasticache.set_type_cmds{cacheclusterid:ticket-queue-redis-001}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "c",
-                      "query": "sum:redis.net.rejected{$env,$host,component:queue-redis}"
+                      "query": "sum:aws.elasticache.eval_based_cmds{cacheclusterid:ticket-queue-redis-001}"
                     }
                   ],
                   "formulas": [
                     {
                       "formula": "a",
-                      "alias": "clients"
+                      "alias": "get"
                     },
                     {
                       "formula": "b",
-                      "alias": "blocked"
+                      "alias": "set"
+                    },
+                    {
+                      "formula": "c",
+                      "alias": "eval(Lua)"
+                    }
+                  ],
+                  "display_type": "line"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "queue Redis 명령 지연(마이크로초)",
+              "show_legend": true,
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "avg:aws.elasticache.successful_read_request_latency{cacheclusterid:ticket-queue-redis-001}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "avg:aws.elasticache.successful_write_request_latency{cacheclusterid:ticket-queue-redis-001}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "c",
+                      "query": "avg:aws.elasticache.eval_based_cmds_latency{cacheclusterid:ticket-queue-redis-001}"
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "a",
+                      "alias": "read"
+                    },
+                    {
+                      "formula": "b",
+                      "alias": "write"
+                    },
+                    {
+                      "formula": "c",
+                      "alias": "eval"
+                    }
+                  ],
+                  "display_type": "line"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "queue Redis 연결",
+              "show_legend": true,
+              "legend_layout": "auto",
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "max:aws.elasticache.curr_connections{cacheclusterid:ticket-queue-redis-001}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "sum:aws.elasticache.new_connections{cacheclusterid:ticket-queue-redis-001}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "c",
+                      "query": "sum:aws.elasticache.rejected_connections{cacheclusterid:ticket-queue-redis-001}"
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "a",
+                      "alias": "current"
+                    },
+                    {
+                      "formula": "b",
+                      "alias": "new"
                     },
                     {
                       "formula": "c",
@@ -509,7 +563,7 @@
           {
             "definition": {
               "type": "timeseries",
-              "title": "Redis 메모리",
+              "title": "queue Redis 메모리·키",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -519,61 +573,34 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:redis.mem.used{$env,$host,component:queue-redis}"
+                      "query": "max:aws.elasticache.database_memory_usage_percentage{cacheclusterid:ticket-queue-redis-001}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "avg:redis.mem.rss{$env,$host,component:queue-redis}"
+                      "query": "sum:aws.elasticache.evictions{cacheclusterid:ticket-queue-redis-001}"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "c",
+                      "query": "sum:aws.elasticache.reclaimed{cacheclusterid:ticket-queue-redis-001}"
                     }
                   ],
                   "formulas": [
                     {
                       "formula": "a",
-                      "alias": "used"
+                      "alias": "maxmemory 대비 %"
                     },
                     {
                       "formula": "b",
-                      "alias": "rss"
+                      "alias": "evictions"
+                    },
+                    {
+                      "formula": "c",
+                      "alias": "만료 회수"
                     }
                   ],
                   "display_type": "line"
-                }
-              ]
-            }
-          },
-          {
-            "definition": {
-              "type": "timeseries",
-              "title": "키 만료·축출",
-              "show_legend": true,
-              "legend_layout": "auto",
-              "requests": [
-                {
-                  "response_format": "timeseries",
-                  "queries": [
-                    {
-                      "data_source": "metrics",
-                      "name": "a",
-                      "query": "sum:redis.keys.expired{$env,$host,component:queue-redis}"
-                    },
-                    {
-                      "data_source": "metrics",
-                      "name": "b",
-                      "query": "sum:redis.keys.evicted{$env,$host,component:queue-redis}"
-                    }
-                  ],
-                  "formulas": [
-                    {
-                      "formula": "a",
-                      "alias": "expired"
-                    },
-                    {
-                      "formula": "b",
-                      "alias": "evicted"
-                    }
-                  ],
-                  "display_type": "bars"
                 }
               ]
             }
@@ -584,14 +611,14 @@
     {
       "definition": {
         "type": "group",
-        "title": "호스트·컨테이너",
+        "title": "ECS 서버·컨테이너",
         "layout_type": "ordered",
         "show_title": true,
         "widgets": [
           {
             "definition": {
               "type": "timeseries",
-              "title": "호스트 CPU % (host별)",
+              "title": "ECS 서버 CPU % (host별)",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -601,22 +628,22 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:system.cpu.user{$env,$host} by {host}"
+                      "query": "avg:system.cpu.user{$env,$host,ecs_cluster:ticket} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "avg:system.cpu.system{$env,$host} by {host}"
+                      "query": "avg:system.cpu.system{$env,$host,ecs_cluster:ticket} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "c",
-                      "query": "avg:system.cpu.iowait{$env,$host} by {host}"
+                      "query": "avg:system.cpu.iowait{$env,$host,ecs_cluster:ticket} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "d",
-                      "query": "avg:system.cpu.stolen{$env,$host} by {host}"
+                      "query": "avg:system.cpu.stolen{$env,$host,ecs_cluster:ticket} by {host}"
                     }
                   ],
                   "formulas": [
@@ -655,7 +682,7 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:container.cpu.usage{$env,$host,container_name:ticket-queue-*} by {container_name}"
+                      "query": "sum:container.cpu.usage{$env,$host,ecs_container_name:ticket-queue-*} by {ecs_container_name,host}"
                     }
                   ],
                   "formulas": [
@@ -682,7 +709,7 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "avg:container.memory.working_set{$env,$host,container_name:ticket-queue-*} by {container_name}"
+                      "query": "avg:container.memory.working_set{$env,$host,ecs_container_name:ticket-queue-*} by {ecs_container_name,host}"
                     }
                   ],
                   "formulas": [
@@ -709,17 +736,17 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:system.net.tcp.listen_overflows{$env,$host} by {host}"
+                      "query": "sum:system.net.tcp.listen_overflows{$env,$host,ecs_cluster:ticket} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "sum:system.net.tcp.listen_drops{$env,$host} by {host}"
+                      "query": "sum:system.net.tcp.listen_drops{$env,$host,ecs_cluster:ticket} by {host}"
                     },
                     {
                       "data_source": "metrics",
                       "name": "c",
-                      "query": "sum:system.net.tcp.backlog_drops{$env,$host} by {host}"
+                      "query": "sum:system.net.tcp.backlog_drops{$env,$host,ecs_cluster:ticket} by {host}"
                     }
                   ],
                   "formulas": [
