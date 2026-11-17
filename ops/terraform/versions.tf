@@ -6,6 +6,11 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.73"
     }
+    # 토큰은 환경 변수 CLOUDFLARE_API_TOKEN(oneticket.site DNS 읽기·수정)에서 읽는다.
+    cloudflare = {
+      source  = "cloudflare/cloudflare"
+      version = "~> 5.0"
+    }
   }
 
   backend "s3" {
