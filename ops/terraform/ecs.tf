@@ -85,6 +85,10 @@ resource "aws_autoscaling_group" "this" {
   protect_from_scale_in     = true
   health_check_grace_period = 0
 
+  # 원하는·실행 중 서버 수를 CloudWatch로 낸다(무료). Datadog AWS 연동의 Auto Scaling이 읽는다(E-12-8).
+  metrics_granularity = "1Minute"
+  enabled_metrics     = ["GroupDesiredCapacity", "GroupInServiceInstances", "GroupPendingInstances", "GroupTotalInstances"]
+
   launch_template {
     id      = aws_launch_template.this[each.key].id
     version = "$Default"

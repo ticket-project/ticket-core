@@ -41,7 +41,9 @@ python ops/datadog/apply.py
 | 부하 발생기 | EC2 Name `name:ticket-load-test`(호스트 `loadgen-1`) |
 
 - Redis는 자체 컨테이너(`redis.*`)에서 ElastiCache로 바뀌어, Redis 알림·대시보드는 AWS 연동 지표(`aws.elasticache.*`, 1분 단위, 몇 분 늦음)로 본다.
-  RDS·Redis 점검 전용 에이전트(E-12-5)가 아직 없어 `redis.*`·`postgresql.*` 지표가 들어오지 않는다. 대시보드의 `postgresql.*` 칸은 그때까지 비어 있다.
+  RDS·Redis 점검 전용 에이전트(E-12-5)가 2026-11-17 측정 때는 없어 `redis.*`·`postgresql.*` 지표가 들어오지 않았다. 이 에이전트는
+  `ops/terraform/datadog-checks.tf`로 더했고 다음 `on=true`부터 뜬다(`redis.*`는 `redis:core`·`redis:queue` 이름표). `postgresql.*`는
+  SSM에 `datadog` DB 비밀번호를 넣어야 들어온다([Terraform README](../terraform/README.md)).
 - nginx가 없어져 부하 테스트 대시보드의 nginx 칸을 ALB 칸으로 바꿨다.
 - AWS 연동은 아직 8개다. E-12-8에서 정한 ECS·NAT Gateway·Auto Scaling·Certificate Manager·S3 추가는 하지 않았다. ECS 서비스 지표는 그래도
   들어오지만, NAT 지표(`aws.natgateway.*`)는 들어오지 않아 `[infra] NAT Gateway` 알림은 켜기 전까지 늘 정상으로 보인다.
