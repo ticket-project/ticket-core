@@ -1,0 +1,24 @@
+{
+  "name": "[db] RDS CPU 높음",
+  "type": "metric alert",
+  "query": "avg(last_10m):avg:aws.rds.cpuutilization{dbinstanceidentifier:ticket-core-db} > 80",
+  "message": "ticket-core-db CPU가 10분 평균 80%를 넘었다. Core 수용량보다 DB가 먼저 막히는지 보는 신호다. 먼저 볼 곳: Performance Insights 대기 종류·상위 SQL, PostgreSQL APM 지연, Hikari pending, Enhanced Monitoring 1초 CPU(steal).",
+  "tags": [
+    "service:ticket-core-db",
+    "env:prod",
+    "managed-by:ops-datadog"
+  ],
+  "priority": 2,
+  "options": {
+    "thresholds": {
+      "critical": 80,
+      "warning": 60
+    },
+    "notify_no_data": false,
+    "require_full_window": false,
+    "renotify_interval": 0,
+    "include_tags": true,
+    "notify_audit": false,
+    "evaluation_delay": 900
+  }
+}

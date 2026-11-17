@@ -1,0 +1,23 @@
+{
+  "name": "[ecs] 서버 디스크 사용률 높음",
+  "type": "metric alert",
+  "query": "max(last_15m):max:system.disk.in_use{ecs_cluster:ticket} by {host,device} > 0.85",
+  "message": "ECS 서버 {{host.name}} 디스크 {{device.name}} 사용률이 85%를 넘었다. 먼저 볼 곳: 컨테이너 로그 파일 크기(태스크 정의의 max-size), 쌓인 이미지. 서버는 켤 때마다 새로 만들어지므로 다시 켜면 비워진다.",
+  "tags": [
+    "service:ticket-be",
+    "env:prod",
+    "managed-by:ops-datadog"
+  ],
+  "priority": 2,
+  "options": {
+    "thresholds": {
+      "critical": 0.85,
+      "warning": 0.75
+    },
+    "notify_no_data": false,
+    "require_full_window": false,
+    "renotify_interval": 0,
+    "include_tags": true,
+    "notify_audit": false
+  }
+}

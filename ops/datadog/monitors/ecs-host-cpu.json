@@ -1,0 +1,23 @@
+{
+  "name": "[ecs] 측정 서버 CPU 포화",
+  "type": "metric alert",
+  "query": "avg(last_15m):avg:system.cpu.idle{role:measure} by {host} < 15",
+  "message": "측정용 서버 {{host.name}}(Core·queue-api, c6i.large)의 CPU 여유(idle)가 15분 평균 15% 아래다. 부하 테스트 중이면 예상된 값일 수 있다. 먼저 볼 곳: 컨테이너별 CPU, JVM, 요청량.",
+  "tags": [
+    "service:ticket-be",
+    "env:prod",
+    "managed-by:ops-datadog"
+  ],
+  "priority": 3,
+  "options": {
+    "thresholds": {
+      "critical": 15,
+      "warning": 25
+    },
+    "notify_no_data": false,
+    "require_full_window": false,
+    "renotify_interval": 0,
+    "include_tags": true,
+    "notify_audit": false
+  }
+}

@@ -1,17 +1,54 @@
 # Datadog 알림(모니터) 정의
 
-이 폴더의 JSON 하나가 알림 하나다. Datadog 화면 **Monitors > New Monitor > Import from JSON**에 파일 내용을 붙여 넣어 만든다.
+이 폴더의 JSON 하나가 알림 하나다. 반영은 `../apply.py`로 한다(`../README.md`의 "반영").
 옛 알림 원본은 `../backup-2026-11-12/monitors/<id>.json`에 있다.
 
 공통 설정:
 
-- 서버(EC2·RDS)는 평소 꺼 두므로 모든 알림이 `notify_no_data: false`다. 꺼져 있는 동안 울리지 않는다.
+- 서버(ECS·RDS)는 평소 꺼 두므로 모든 알림이 `notify_no_data: false`다. 꺼져 있는 동안 울리지 않는다.
+  5xx처럼 일이 없으면 시계열 자체가 없는 지표는 `default_zero`로 감싸 "데이터 없음" 대신 정상으로 보이게 한다.
 - 받는 곳(@핸들)은 아직 없다. 메시지에는 뜻과 먼저 볼 곳만 적었다.
-- 태그는 `service:…`, `env:prod`, `managed-by:ops-datadog`.
-- Core 호스트 범위는 `host:ticket-core-prod`다. `DD_HOSTNAME`을 적용하기 전에는 옛 이름 `i-09739eeb559db0d1d`로 들어오므로 이 범위에 데이터가 없다.
+- 태그는 `service:…`, `env:prod`, `managed-by:ops-datadog`. ALB·Redis·켜짐 알림은 `service:ticket-alb`·`ticket-redis`·`ticket-infra`다.
+- 서버 범위는 호스트 이름이 아니라 이름표(`ecs_cluster:ticket`, `role:measure`)이고 `by {host}`로 서버마다 따로 판정한다.
 - AWS(CloudWatch) 지표는 10~15분 늦게 들어오므로 `evaluation_delay: 900`을 둔다.
 
-## 옛 알림 처리
+## 2026-11-17 ECS 전환
+
+ECS 서버는 켤 때마다 인스턴스 ID가 바뀌어 `host:ticket-core-prod`·`host:ticket-queue-prod` 범위의 알림 11개가 ECS를 보지 못했다.
+결정은 [E-12-6](../../../docs/plans/scale-out-decisions.md#e-12-datadog로그)이다. id는 그대로 두고 내용만 덮어써 기록을 이었다.
+
+| id | 파일 | 바꾼 것 |
+| --- | --- | --- |
+| 23693516 | `ecs-host-cpu.json` | `host:ticket-core-prod` → `role:measure` 서버마다 |
+| 23693519 | `ecs-host-load.json` | 같음 |
+| 23693523 | `ecs-host-memory.json` | → `ecs_cluster:ticket` 서버마다(기타용 t3.small 포함) |
+| 23693517 | `ecs-host-disk.json` | → `ecs_cluster:ticket` 서버·장치마다 |
+| 23693503 | `ecs-agent-check-degraded.json` | → `ecs_cluster:ticket` 서버·체크마다 |
+| 23693504 | `ecs-container-oom.json` | → `ecs_cluster:ticket`의 `ecs_container_name`·서버마다 |
+| 23693506 | `ecs-service-tasks-missing.json` | 컨테이너 6개 세기 → ECS 서비스별 원하는 수 − 실행 수 > 0이 10분 |
+| 23697957 | (지움) | 컨테이너 재시작 반복. 배포·확장마다 새 컨테이너라 늘 울린다. 계속 죽으면 위 알림이 잡는다 |
+| 23693537 | `infra-ecs-running.json` | Core EC2 켜짐 → ECS 서버가 6시간 내내 1대 이상(같은 `on` 스위치의 ALB·NAT·ElastiCache 포함) |
+| 23693532 | `db-rds-cpu-surplus-credit.json` | 크레딧 잔고 < 20 → 초과 크레딧 > 250(경고 150). RDS T 계열은 Unlimited라 잔고 0이 정상이다(2026-11-17 CPU 7~30%에 잔고 0, 초과 크레딧 약 3) |
+| 23693551 | `redis-memory-high.json` | 자체 Redis `redis.mem.used` → ElastiCache maxmemory 대비 % > 80, Core·queue 둘 다 |
+| 23693554 | `redis-rejected-connections.json` | `redis.net.rejected` → ElastiCache `rejected_connections`, 둘 다 |
+| 23693524, 23693548 | `core-http-5xx-burst.json`, `queue-api-5xx.json` | `default_zero`(5xx가 없으면 "데이터 없음"이었다). queue는 `service:ticket-queue-api`로 좁힘 |
+| 23693545 | `loadtest-loadgen-cpu-high.json` | `host:loadgen-1` → `name:ticket-load-test` 서버마다(발생기를 늘려도 잡힘) |
+
+새로 만든 알림(2026-11-17):
+
+| 파일 | 이름 | 목적 |
+| --- | --- | --- |
+| `alb-5xx.json` | [alb] ALB 자체 5xx 급증 | ALB가 만든 502·503·504가 10분 20건 초과. 앱 5xx는 `core-http-5xx-burst`가 본다 |
+| `alb-unhealthy-targets.json` | [alb] 비정상 대상 지속 | 대상 그룹에 unhealthy가 15분 내내(기동·배포 중 잠깐은 무시) |
+| `alb-latency-high.json` | [alb] 대상 응답 시간 p95 높음 | 대상 그룹별 p95 10분 평균 2초 초과(경고 1초) |
+| `db-rds-cpu-high.json` | [db] RDS CPU 높음 | 10분 평균 80% 초과(경고 60%). DB가 Core보다 먼저 막히는지 |
+| `redis-cpu-high.json` | [redis] ElastiCache 엔진 CPU 높음 | Redis 명령 스레드 CPU 80% 초과(경고 60%) |
+| `redis-connections-high.json` | [redis] ElastiCache 연결 수 많음 | 2,000 초과(경고 1,000). 평소 약 30이라 연결 누수를 잡는다 |
+| `infra-nat-errors.json` | [infra] NAT Gateway 포트 부족·패킷 버림 | 태스크가 밖으로 못 나가는 경우. AWS 연동에 NAT를 켜야 지표가 들어온다(아래) |
+
+## 2026-11-12 옛 알림 처리
+
+이 절과 다음 절의 파일 이름은 그날 기준이다. 2026-11-17에 이름이 바뀌거나 지워진 것은 위 "2026-11-17 ECS 전환" 표에 있다.
 
 | 옛 id | 옛 이름 | 처리 | 새 파일 |
 | --- | --- | --- | --- |
@@ -42,7 +79,7 @@
 | 21662366 | [ticket-core][Host] Normalized load high | 고침: 호스트 이름, no-data 끔 | `core-host-load.json` |
 | 21662367 | [ticket-core] Container restart loop | 고침: docker 체크를 꺼서 `container.restarts`가 없다 → 15분 동안 `container.uptime`이 10분을 못 넘으면 재시작 반복, 컨테이너별 | `core-container-restart-loop.json` |
 
-## 새 알림
+## 2026-11-12 새 알림
 
 | 파일 | 이름 | 목적 |
 | --- | --- | --- |
@@ -58,10 +95,9 @@
 | `queue-redis-rejected-connections.json` | [queue] Redis 연결 거부 | 누적값 `redis.net.rejected`의 5분 증가분 |
 | `loadtest-loadgen-cpu-high.json` | [loadtest] 부하 발생기 CPU 90% 이상 | 측정 숫자가 발생기 한계인지 가린다 |
 
-## 아직 데이터가 안 들어오는 지표(공식 이름으로 씀)
+## 아직 데이터가 안 들어오는 지표(2026-11-17)
 
-최근 30일 Datadog에서 찾지 못했다. 서버를 켜고 수집이 시작되면 이름을 다시 확인한다.
-
-- `aws.rds.cpucredit_balance`, `aws.rds.free_storage_space`, `aws.rds.database_connections`, `aws.rds.read_latency`, `aws.rds.cpuutilization`: 같은 기간 `aws.rds.total_storage_space`(태그 `dbinstanceidentifier:ticket-core-db`)만 들어왔다.
-- `ticket_queue_api.http_server_requests_seconds.count`, `ticket_queue_scheduler.queue_scheduler_waiting_performances`, `ticket_queue_scheduler.queue_scheduler_admitted.count`: queue 서버 지표가 30일 안에 없다. OpenMetrics가 `_total` 카운터를 `.count`로 바꾸는 규칙(Core의 `ticket.logback_events.count`와 같음)으로 적었다.
-- `host:ticket-core-prod`, `host:ticket-queue-prod`, `host:loadgen-1`: `DD_HOSTNAME` 적용 전이라 아직 없다.
+- `aws.natgateway.*`: Datadog AWS 연동에 NAT Gateway가 꺼져 있다(켜진 것은 EC2, EBS, RDS, Lambda, CloudWatch Logs, ALB, ElastiCache, Billing).
+  `default_zero` 때문에 켜기 전까지 `infra-nat-errors`는 늘 정상이다.
+- `ticket_queue_api.*`: Core만 재는 동안 queue-api 서비스 개수가 0이다. `queue-api-5xx`는 그동안 정상으로 보인다.
+- `redis.*`·`postgresql.*`: RDS·Redis 점검 전용 에이전트(E-12-5)가 아직 없다. Redis 알림은 ElastiCache 지표로 바꿨고, 이 지표를 쓰는 알림은 없다.

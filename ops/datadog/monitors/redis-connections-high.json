@@ -1,0 +1,24 @@
+{
+  "name": "[redis] ElastiCache 연결 수 많음",
+  "type": "metric alert",
+  "query": "max(last_10m):max:aws.elasticache.curr_connections{cacheclusterid:ticket-*} by {cacheclusterid} > 2000",
+  "message": "ElastiCache {{cacheclusterid.name}} 연결 수가 많다. 2026-11-17 Core 1대·scheduler 1대에서 약 30이었다. 태스크 수 × 연결 풀보다 훨씬 많으면 연결 누수다. 먼저 볼 곳: Core·queue 태스크 수, new_connections(재연결 반복), 앱 Redis 클라이언트 설정.",
+  "tags": [
+    "service:ticket-redis",
+    "env:prod",
+    "managed-by:ops-datadog"
+  ],
+  "priority": 3,
+  "options": {
+    "thresholds": {
+      "critical": 2000,
+      "warning": 1000
+    },
+    "notify_no_data": false,
+    "require_full_window": false,
+    "renotify_interval": 0,
+    "include_tags": true,
+    "notify_audit": false,
+    "evaluation_delay": 900
+  }
+}

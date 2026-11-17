@@ -1,0 +1,23 @@
+{
+  "name": "[alb] 비정상 대상 지속",
+  "type": "metric alert",
+  "query": "min(last_15m):max:aws.applicationelb.un_healthy_host_count{name:ticket-alb} by {targetgroup} > 0",
+  "message": "대상 그룹 {{targetgroup.name}}에 비정상(unhealthy) 대상이 15분 내내 있다. 기동 중(Core 약 150초)이나 배포 중 잠깐은 정상이므로 15분 지속만 본다. 먼저 볼 곳: ECS 서비스 이벤트, 태스크 로그의 readiness 실패, 보안 그룹(ALB → 태스크 포트).",
+  "tags": [
+    "service:ticket-alb",
+    "env:prod",
+    "managed-by:ops-datadog"
+  ],
+  "priority": 2,
+  "options": {
+    "thresholds": {
+      "critical": 0
+    },
+    "notify_no_data": false,
+    "require_full_window": false,
+    "renotify_interval": 0,
+    "include_tags": true,
+    "notify_audit": false,
+    "evaluation_delay": 900
+  }
+}
