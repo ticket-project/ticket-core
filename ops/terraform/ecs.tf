@@ -225,7 +225,7 @@ resource "aws_ecs_service" "app" {
   # 끌 때는 RDS 정지가 먼저 끝난 뒤 서비스가 0이 된다. readiness가 DB를 보지 않아 그사이 태스크가 교체되지는 않는다.
   depends_on = [
     aws_lb_listener.https, aws_lb_listener_rule.core_api, aws_lb_listener_rule.queue_host, aws_route.private_internet,
-    aws_ssm_parameter.redis_host, aws_rds_instance_state.core_db,
+    aws_ssm_parameter.redis_host, terraform_data.core_db_state,
   ]
 }
 
