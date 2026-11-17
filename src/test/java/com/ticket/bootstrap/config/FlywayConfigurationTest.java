@@ -25,6 +25,9 @@ class FlywayConfigurationTest {
                 .isEqualTo("classpath:db/migration-vendor/postgresql");
         assertThat(application.getProperty("spring.flyway.clean-disabled")).isEqualTo(true);
         assertThat(application.getProperty("spring.flyway.validate-on-migrate")).isEqualTo(true);
+        // 트랜잭션 잠금이면 CREATE INDEX CONCURRENTLY migration이 잠금 트랜잭션을 기다리며 기동이 멈춘다.
+        assertThat(application.getProperty("spring.flyway.postgresql.transactional-lock"))
+                .isEqualTo(false);
     }
 
     @Test

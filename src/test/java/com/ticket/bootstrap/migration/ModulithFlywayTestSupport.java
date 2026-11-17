@@ -36,6 +36,8 @@ public final class ModulithFlywayTestSupport {
         final Flyway baseFlyway = Flyway.configure()
                 .dataSource(url, PostgreSqlTestDatabase.username(), PostgreSqlTestDatabase.password())
                 .locations("classpath:db/migration-vendor/postgresql")
+                // 운영 spring.flyway.postgresql.transactional-lock=false와 같다. 기본값이면 CREATE INDEX CONCURRENTLY가 멈춘다.
+                .configuration(Map.of("flyway.postgresql.transactional.lock", "false"))
                 .load();
 
         final ApplicationModuleIdentifiers identifiers = ApplicationModuleIdentifiers.of(
