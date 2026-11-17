@@ -579,7 +579,7 @@
           {
             "definition": {
               "type": "timeseries",
-              "title": "ALB 요청 수(분당, 대상 그룹별)",
+              "title": "ALB 요청 수(초당, 대상 그룹별)",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -589,12 +589,12 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:aws.applicationelb.request_count_per_target{name:ticket-alb} by {targetgroup}.rollup(sum, 60)"
+                      "query": "sum:aws.applicationelb.request_count_per_target{name:ticket-alb} by {targetgroup}.as_rate()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "sum:aws.applicationelb.request_count{name:ticket-alb}.rollup(sum, 60)"
+                      "query": "sum:aws.applicationelb.request_count{name:ticket-alb}.as_rate()"
                     }
                   ],
                   "formulas": [
@@ -805,7 +805,7 @@
           {
             "definition": {
               "type": "timeseries",
-              "title": "Core Redis 명령 수(분당)",
+              "title": "Core Redis 명령 수(초당)",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -815,17 +815,17 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:aws.elasticache.get_type_cmds{cacheclusterid:ticket-core-redis-001}.rollup(sum, 60)"
+                      "query": "sum:aws.elasticache.get_type_cmds{cacheclusterid:ticket-core-redis-001}.as_rate()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "sum:aws.elasticache.set_type_cmds{cacheclusterid:ticket-core-redis-001}.rollup(sum, 60)"
+                      "query": "sum:aws.elasticache.set_type_cmds{cacheclusterid:ticket-core-redis-001}.as_rate()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "c",
-                      "query": "sum:aws.elasticache.eval_based_cmds{cacheclusterid:ticket-core-redis-001}.rollup(sum, 60)"
+                      "query": "sum:aws.elasticache.eval_based_cmds{cacheclusterid:ticket-core-redis-001}.as_rate()"
                     }
                   ],
                   "formulas": [

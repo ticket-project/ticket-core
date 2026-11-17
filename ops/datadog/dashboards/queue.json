@@ -428,7 +428,7 @@
           {
             "definition": {
               "type": "timeseries",
-              "title": "queue Redis 명령 수(분당)",
+              "title": "queue Redis 명령 수(초당)",
               "show_legend": true,
               "legend_layout": "auto",
               "requests": [
@@ -438,17 +438,17 @@
                     {
                       "data_source": "metrics",
                       "name": "a",
-                      "query": "sum:aws.elasticache.get_type_cmds{cacheclusterid:ticket-queue-redis-001}.rollup(sum, 60)"
+                      "query": "sum:aws.elasticache.get_type_cmds{cacheclusterid:ticket-queue-redis-001}.as_rate()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "b",
-                      "query": "sum:aws.elasticache.set_type_cmds{cacheclusterid:ticket-queue-redis-001}.rollup(sum, 60)"
+                      "query": "sum:aws.elasticache.set_type_cmds{cacheclusterid:ticket-queue-redis-001}.as_rate()"
                     },
                     {
                       "data_source": "metrics",
                       "name": "c",
-                      "query": "sum:aws.elasticache.eval_based_cmds{cacheclusterid:ticket-queue-redis-001}.rollup(sum, 60)"
+                      "query": "sum:aws.elasticache.eval_based_cmds{cacheclusterid:ticket-queue-redis-001}.as_rate()"
                     }
                   ],
                   "formulas": [
