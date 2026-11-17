@@ -10,6 +10,22 @@ terraform apply -var on=true -var queue_api_count=1    # queue-api도 띄운다(
 terraform apply -var on=false   # 끈다: NAT·ALB·Redis 삭제, 서비스·서버 0, RDS 정지
 ```
 
+### 운영 DB에 접속하기
+
+RDS는 공개 접속이 꺼져 있다. VPC 안의 서버를 거치는 SSM 포트 포워딩으로 이 PC의 15432에 끌어온다(열린 포트 없이 IAM 권한으로만).
+ECS를 켜 둔 동안은 misc 서버로도 되지만, ECS를 끈 채 DB만 볼 때는 DB 중계 서버(`dbrelay.tf`, t4g.nano)를 쓴다.
+
+```bash
+terraform apply -var on=false -var db_relay=true     # 중계 서버를 만들고 RDS를 켠다(RDS 시작 5~10분). ECS를 켠 상태면 on=true 그대로
+aws ssm start-session --region ap-northeast-2 --target "$(terraform output -raw db_relay_instance_id)"   --document-name AWS-StartPortForwardingSessionToRemoteHost   --parameters "host=$(terraform output -raw rds_endpoint),portNumber=5432,localPortNumber=15432"
+# 다른 창: psql "host=127.0.0.1 port=15432 dbname=ticket_core_db user=loadtest_ro sslmode=require"
+terraform apply -var on=false                       # 다 보면 중계 서버를 지우고 RDS를 끈다(db_relay 기본 false)
+```
+
+- 둘러볼 때는 읽기 전용 `loadtest_ro`(비밀번호 SSM `/ticket/prod/loadtest/DB_PASSWORD`)를 쓴다. 앱 계정은 `/ticket/prod/core/SPRING_DATASOURCE_PASSWORD`.
+- 중계 서버는 공개 서브넷에 공인 IP로 뜨지만 들어오는 규칙이 없다. NAT가 없어도 SSM 에이전트가 AWS에 닿게 하려는 것이다.
+- 서버를 만든 직후 1~2분은 SSM에 등록되지 않아 `start-session`이 실패할 수 있다(`aws ssm describe-instance-information`에 `Online`이 되면 된다).
+
 - 상태 파일은 S3 `ticket-tfstate-850213989711`에 있다(버전 관리, 잠금 파일).
 - RDS(생성·삭제)·ACM 인증서·ECR·SSM 비밀값(REDIS_HOST 제외)은 Terraform 밖이다. Cloudflare DNS 세 주소는 `dns.tf`가 켤 때 ALB로,
   끌 때 원래 A 레코드로 바꾼다.
