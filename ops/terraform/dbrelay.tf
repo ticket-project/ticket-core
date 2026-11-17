@@ -1,11 +1,8 @@
 # 운영 RDS를 이 PC에서 보는 SSM 포트 포워딩 중계 서버(2026-11-17). RDS는 공개 접속이 꺼져 있어 VPC 안의 서버를 거쳐야 한다.
 # misc 서버도 중계가 되지만 ECS를 켤 때만 있다. 이 서버는 ECS를 끈 채 DB만 볼 때 쓴다. 열린 포트는 없고 SSM(IAM 권한)으로만 들어온다.
-# NAT가 없을 때도 SSM 에이전트가 AWS에 닿게 공개 서브넷에 공인 IP로 둔다. 쓰지 않을 때는 지운다(db_relay=false, 기본).
-variable "db_relay" {
-  description = "true면 DB 중계 서버를 만들고 RDS를 켠다. on=false여도 된다. 다 보면 false로 apply해 지운다."
-  type        = bool
-  default     = false
-}
+# NAT가 없을 때도 SSM 에이전트가 AWS에 닿게 공개 서브넷에 공인 IP로 둔다.
+# 서버는 늘 하나 있고, 켜고 끄기는 사람이 EC2 콘솔에서 한다(사용자 결정 2026-11-17). Terraform은 켜짐 상태를 건드리지 않는다.
+# 만든 직후에는 켜져 있으니 쓰지 않으면 콘솔에서 중지한다. 꺼 둔 동안은 디스크 8GB 요금(한 달 약 0.7달러)만 나간다.
 
 # 최신 Amazon Linux 2023(arm64). SSM 에이전트가 들어 있다.
 data "aws_ssm_parameter" "al2023_arm64" {
@@ -54,8 +51,6 @@ resource "aws_vpc_security_group_ingress_rule" "rds_from_db_relay" {
 
 # 💰 t4g.nano 시간당 1센트 미만. 켜 둔 동안만 요금이 나간다.
 resource "aws_instance" "db_relay" {
-  count = var.db_relay ? 1 : 0
-
   ami                         = data.aws_ssm_parameter.al2023_arm64.value
   instance_type               = "t4g.nano"
   subnet_id                   = local.public_subnet_2c
