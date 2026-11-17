@@ -45,6 +45,7 @@ resource "aws_ecs_task_definition" "datadog_checks" {
       { name = "DD_APM_ENABLED", value = "false" },
       { name = "DD_LOGS_ENABLED", value = "false" },
       { name = "DD_PROCESS_AGENT_ENABLED", value = "false" },
+      { name = "DD_INTEGRATION_CHECK_STATUS_ENABLED", value = "true" },
       { name = "CORE_REDIS_HOST", value = aws_elasticache_replication_group.this["core"].primary_endpoint_address },
       { name = "QUEUE_REDIS_HOST", value = aws_elasticache_replication_group.this["queue"].primary_endpoint_address },
       { name = "DD_PG_HOST", value = data.aws_db_instance.core.address },
