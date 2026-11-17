@@ -7,6 +7,8 @@
 
 - 서버(ECS·RDS)는 평소 꺼 두므로 모든 알림이 `notify_no_data: false`다. 꺼져 있는 동안 울리지 않는다.
   5xx처럼 일이 없으면 시계열 자체가 없는 지표는 `default_zero`로 감싸 "데이터 없음" 대신 정상으로 보이게 한다.
+- 지표 알림은 모두 `timeout_h: 1`이다. 데이터가 끊기면 알림이 마지막 상태에 멈추므로, 끈 뒤 1시간이 지나면 Alert·Warn을 저절로 푼다.
+  2026-11-17 ECS를 11:04에 끈 뒤에도 `[infra] ECS 서버 6시간 넘게 켜짐`·`[ecs] 측정 서버 load 높음`이 계속 울리고 있어서 넣었다.
 - 받는 곳(@핸들)은 아직 없다. 메시지에는 뜻과 먼저 볼 곳만 적었다.
 - 태그는 `service:…`, `env:prod`, `managed-by:ops-datadog`. ALB·Redis·켜짐 알림은 `service:ticket-alb`·`ticket-redis`·`ticket-infra`다.
 - 서버 범위는 호스트 이름이 아니라 이름표(`ecs_cluster:ticket`, `role:measure`)이고 `by {host}`로 서버마다 따로 판정한다.
@@ -97,7 +99,10 @@ ECS 서버는 켤 때마다 인스턴스 ID가 바뀌어 `host:ticket-core-prod`
 
 ## 아직 데이터가 안 들어오는 지표(2026-11-17)
 
-- `aws.natgateway.*`: Datadog AWS 연동에 NAT Gateway가 꺼져 있다(켜진 것은 EC2, EBS, RDS, Lambda, CloudWatch Logs, ALB, ElastiCache, Billing).
-  `default_zero` 때문에 켜기 전까지 `infra-nat-errors`는 늘 정상이다.
+- `aws.natgateway.*`: 2026-11-17 13:30쯤 AWS 연동에 NAT Gateway를 켰다. 그때는 ECS가 꺼져 NAT가 없었으므로, 다음 `on=true` 때
+  지표가 들어오는지 확인한다. 들어오기 전까지 `infra-nat-errors`는 `default_zero` 때문에 정상으로 보인다.
+- `datadog.agent.check_status`: Agent가 이 서비스 체크를 기본으로 보내지 않아 `ecs-agent-check-degraded`가 늘 No Data였다.
+  데몬 Agent와 점검 전용 Agent에 `DD_INTEGRATION_CHECK_STATUS_ENABLED=true`를 넣었고(`ops/terraform/ecs.tf`, `datadog-checks.tf`),
+  다음 `apply` 뒤부터 들어온다.
 - `ticket_queue_api.*`: Core만 재는 동안 queue-api 서비스 개수가 0이다. `queue-api-5xx`는 그동안 정상으로 보인다.
 - `redis.*`·`postgresql.*`: RDS·Redis 점검 전용 에이전트(E-12-5)를 `ops/terraform/datadog-checks.tf`로 더했지만 아직 띄우지 않았다(다음 `on=true`). Redis 알림은 ElastiCache 지표로 바꿨고, 이 지표를 쓰는 알림은 없다.

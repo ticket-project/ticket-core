@@ -14,6 +14,7 @@
       "critical": 0
     },
     "notify_no_data": false,
+    "timeout_h": 1,
     "require_full_window": false,
     "renotify_interval": 0,
     "include_tags": true,
