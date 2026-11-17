@@ -21,6 +21,8 @@ terraform apply -var on=false   # 끈다: NAT·ALB·Redis 삭제, 서비스·서
 - 끈 뒤 30분이 지나도 ECS 서버가 남으면(2026-11-16에 용량 공급자가 0대로 줄이지 않았다) 직접 끈다:
   `aws autoscaling terminate-instance-in-auto-scaling-group --instance-id <id> --should-decrement-desired-capacity`, 이어서 종료 대기 훅을 `complete-lifecycle-action --lifecycle-hook-name ecs-managed-draining-termination-hook --lifecycle-action-result CONTINUE`로 넘긴다.
 - RDS는 멈춘 지 7일이 지나면 AWS가 다시 켠다. 그 전에 `apply -var on=false`를 다시 실행한다.
+- 데몬 Datadog Agent 태스크 정의(`datadog-agent`)는 `ecs.tf`가 등록한다(2026-11-17까지는 콘솔로 등록한 1번 버전).
+  꺼 둘 때도 남고, 켤 때 데몬 서비스가 Terraform이 등록한 버전을 쓴다.
 - RDS·Redis 점검 전용 Datadog 에이전트(`datadog-checks.tf`, E-12-5)는 켤 때 misc 서버에 하나 뜬다. Redis 점검은 바로 돌고,
   postgres 점검은 SSM SecureString `/ticket/prod/datadog/POSTGRES_PASSWORD`(11/12에 만든 읽기 전용 `datadog` DB 계정의 비밀번호)가
   있을 때만 켜진다. 넣는 법: `aws ssm put-parameter --name /ticket/prod/datadog/POSTGRES_PASSWORD --type SecureString --value <비밀번호>`

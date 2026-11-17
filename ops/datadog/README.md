@@ -45,8 +45,10 @@ python ops/datadog/apply.py
   `ops/terraform/datadog-checks.tf`로 더했고 다음 `on=true`부터 뜬다(`redis.*`는 `redis:core`·`redis:queue` 이름표). `postgresql.*`는
   SSM에 `datadog` DB 비밀번호를 넣어야 들어온다([Terraform README](../terraform/README.md)).
 - nginx가 없어져 부하 테스트 대시보드의 nginx 칸을 ALB 칸으로 바꿨다.
-- AWS 연동은 아직 8개다. E-12-8에서 정한 ECS·NAT Gateway·Auto Scaling·Certificate Manager·S3 추가는 하지 않았다. ECS 서비스 지표는 그래도
-  들어오지만, NAT 지표(`aws.natgateway.*`)는 들어오지 않아 `[infra] NAT Gateway` 알림은 켜기 전까지 늘 정상으로 보인다.
+- AWS 연동은 9개다. 2026-11-17에 `[infra] NAT Gateway` 알림이 쓰는 NAT Gateway를 켰다. E-12-8에서 정한 ECS·Auto Scaling·
+  Certificate Manager·S3는 쓰는 알림·대시보드가 없어 켜지 않았다. ECS 서비스 지표(`aws.ecs.service.*`)는 ECS를 켜지 않아도 들어온다.
+- 데몬 Agent 태스크 정의(`datadog-agent`)는 콘솔로 등록했던 것을 `ops/terraform/ecs.tf`로 옮겼다. 체크마다 상태를 보내도록
+  `DD_INTEGRATION_CHECK_STATUS_ENABLED=true`를 더했다(Agent 기본값은 꺼짐).
 
 ## 2026-11-12 정리에서 정한 것
 
@@ -56,6 +58,7 @@ python ops/datadog/apply.py
 - 무료 범위만 쓴다: 인프라·APM 호스트 10, 로그 수집 월 500GB, 컨테이너 50, Lambda 10, API 테스트 1만. DBM·프로파일러·Live Processes는 쓰지 않는다.
   DB 부하는 RDS Performance Insights(7일 무료 보관)와 PostgreSQL 로그(`auto_explain`)로 본다.
 - AWS 연동 지표 수집은 EC2, EBS, RDS, Lambda, CloudWatch Logs, ALB, ElastiCache, Billing 8개만 켰다. 새 서비스 자동 켜기는 껐다.
+  (2026-11-17 NAT Gateway를 더해 9개)
 - 로그 색인 `main`에 nginx 2xx·3xx 제외 규칙을 넣었다(수집은 하되 색인하지 않음).
 - RDS 파라미터 그룹 `ticket-core-pg18`을 만들어 같은 날 연결·재부팅했다(순서서 1단계). 서버 쪽 적용 상태는 순서서 맨 위에 적는다.
 - Core 호스트는 docker 체크를 꺼 두므로(15초 멈춤 원인) `docker.*`·`container.restarts` 지표가 없다. ECS 서버도 같다(E-12-4). 컨테이너 수는 ECS 서비스 지표로 본다.
