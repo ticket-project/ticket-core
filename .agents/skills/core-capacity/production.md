@@ -131,7 +131,8 @@ ECS 환경([ops/terraform](../../../ops/terraform/README.md))의 Core는 비공�
 2. **떴는지 확인.** `aws ecs wait services-stable --cluster ticket --services ticket-be`, 대상 그룹 `ticket-core-tg` 대상이 모두 healthy,
    `nslookup oneticket.site`가 ALB를 가리킴, misc 서버가 `aws ssm describe-instance-information`에 `Online`,
    부하 발생기 IP = `terraform output -json loadgen_ips`의 첫 값, `ssh ubuntu@<IP> true`가 됨.
-3. **측정 계정(처음 한 번).** `/ticket/prod/loadtest/DB_PASSWORD`가 없으면 Claude가 만든다(사용자 결정 2026-11-17).
+3. **측정 계정.** `/ticket/prod/loadtest/DB_PASSWORD`가 없으면 Claude가 만든다(사용자 결정 2026-11-17). 있으면 아래 `GRANT`만 다시 실행해
+   권한을 맞춘다(권한이 늘어난 뒤 이미 만든 계정에도 반영되게. `GRANT`는 여러 번 실행해도 같다).
    misc 서버로 RDS 5432를 SSM 포트 포워딩하고, 앱 계정(`/ticket/prod/core/SPRING_DATASOURCE_PASSWORD`)으로 붙어 아래를 실행한다.
    비밀번호는 무작위로 만들어 메모리·표준 입력으로만 넘기고 화면·명령행·파일에 남기지 않는다. 같은 값을 SecureString으로 저장한다.
 
@@ -139,7 +140,7 @@ ECS 환경([ops/terraform](../../../ops/terraform/README.md))의 Core는 비공�
    CREATE ROLE loadtest_ro LOGIN PASSWORD '<무작위>';
    GRANT CONNECT ON DATABASE ticket_core_db TO loadtest_ro;
    GRANT USAGE ON SCHEMA public TO loadtest_ro;
-   GRANT SELECT ON members, orders, order_seats, performances TO loadtest_ro;
+   GRANT SELECT ON members, orders, order_seats, performances, booking_performance_sales_policies TO loadtest_ro;
    ```
 
 4. **15초 멈춤 확인.** `role=measure` 서버에 `aws ssm send-command`(AWS-RunShellScript)로 무부하 `top -b -d 1 -n 60`을 돌려
