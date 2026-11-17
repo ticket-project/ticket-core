@@ -23,6 +23,7 @@
 | 예매 상태·좌석 점유·판매 정책·동시성 변경 | [booking-change](../../.agents/skills/booking-change/SKILL.md) |
 | 조회 성능 검토 | [query-performance-review](../../.agents/skills/query-performance-review/SKILL.md) |
 | Core 수용량 측정 실행·병목 보고(사용자가 `/core-capacity`로 부를 때만) | [core-capacity](../../.agents/skills/core-capacity/SKILL.md) |
+| Core 수용량 확정: 후보 C로 15분·대기 20만 명 실행(사용자가 `/core-capacity-confirm`으로 부를 때만) | [core-capacity-confirm](../../.agents/skills/core-capacity-confirm/SKILL.md) |
 | 세션 작업을 `blog-drafts/` 블로그 초안으로 정리(사용자가 `/blog`로 부를 때만) | [blog](../../.agents/skills/blog/SKILL.md) |
 
 ## 규칙 hook

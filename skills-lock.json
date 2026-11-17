@@ -23,7 +23,13 @@
       "source": "ticket-core",
       "sourceType": "repo-local",
       "path": ".agents/skills/core-capacity/SKILL.md",
-      "computedHash": "235f3162742026d32ad0196c20ad16587668b23e3b5102c31faf9d806752706a"
+      "computedHash": "0dd4bcab7706533a383e98f5cf1b0439f73da298ad07d7b55ee9d528a287e5db"
+    },
+    "core-capacity-confirm": {
+      "source": "ticket-core",
+      "sourceType": "repo-local",
+      "path": ".agents/skills/core-capacity-confirm/SKILL.md",
+      "computedHash": "b9f933ce3b13593ec1a492048645ed38ba5bf2b0359063c144aeb1bdba62f370"
     },
     "database-change": {
       "source": "ticket-core",
