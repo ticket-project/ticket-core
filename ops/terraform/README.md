@@ -11,7 +11,8 @@ terraform apply -var on=false   # 끈다: NAT·ALB·Redis 삭제, 서비스·서
 ```
 
 - 상태 파일은 S3 `ticket-tfstate-850213989711`에 있다(버전 관리, 잠금 파일).
-- RDS·ACM 인증서·ECR·SSM 비밀값·Cloudflare DNS는 Terraform 밖이다. 켜면 DNS를 ALB 주소(`terraform output alb_dns_name`)로 직접 바꾼다.
+- RDS(생성·삭제)·ACM 인증서·ECR·SSM 비밀값(REDIS_HOST 제외)은 Terraform 밖이다. Cloudflare DNS 세 주소는 `dns.tf`가 켤 때 ALB로,
+  끌 때 원래 A 레코드로 바꾼다.
 - 켤 때 Redis는 새로 만들어져 빈 상태로 시작하고, 주소는 SSM `/ticket/prod/{core,queue}/REDIS_HOST`가 따라간다.
 - 태스크 정의의 내용(이미지·환경 변수)은 Core `ops/ecs/ticket-be.json`, queue `deploy/ecs/*.json`이 원본이고 배포 workflow가 등록한다.
   꺼져 있을 때 workflow는 등록만 하고(ALB가 없으면 AWS가 서비스 갱신을 거절한다), `on=true`로 켜면 Terraform이 서비스를 이름별
@@ -26,3 +27,17 @@ terraform apply -var on=false   # 끈다: NAT·ALB·Redis 삭제, 서비스·서
   있을 때만 켜진다. 넣는 법: `aws ssm put-parameter --name /ticket/prod/datadog/POSTGRES_PASSWORD --type SecureString --value <비밀번호>`
   (셸 기록에 남지 않게 콘솔에서 넣어도 된다). 넣은 뒤 다음 `apply -var on=true`부터 반영된다.
 - 수용량 측정 도구(`run-step.ps1 -Ecs`)는 misc 서버를 거치는 SSM 포트 포워딩으로 Core 지표와 DB를 읽는다. 그래서 RDS가 ECS 서버 보안 그룹의 5432를 받는다(`rds_from_ecs_host`). 절차는 [운영 측정](../../.agents/skills/core-capacity/production.md)의 "ECS 운영".
+
+## 켜고 끄는 순서와 시간
+
+켜기(`on=true`, apply 약 5분 + 서비스 안정까지 약 5분):
+
+1. 동시에 시작: NAT(1~2분), ALB·리스너(2~3분), Redis 두 개(4~5분, 가장 길다), RDS 시작(멈춰 있었으면 수 분), 부하 발생기.
+2. DNS는 ALB가 생기면 바로 바꾼다. 옛 A 레코드는 5분까지 캐시될 수 있어, 서비스보다 먼저 바꿔 두는 편이 낫다.
+3. 위가 모두 끝나면(REDIS_HOST SSM 생성, RDS available 포함) 서비스 개수를 올린다(`ecs.tf`의 `depends_on`).
+   태스크는 시작할 때 SSM 비밀값을 읽고 Core는 DB에 붙으므로, 이 순서가 아니면 시작에 실패하고 ECS가 다시 시도한다(2026-11-17 15:01).
+4. apply가 끝난 뒤에도 서버가 뜨고(약 2분) 태스크가 대상 그룹에서 healthy가 되기까지(Core 최대 약 5분) 걸린다.
+   apply는 이걸 기다리지 않는다. 측정 전에 `aws ecs wait services-stable --cluster ticket --services ticket-be`로 확인한다.
+
+끄기(`on=false`): RDS 정지가 끝난 뒤 서비스가 0이 되고(Core readiness는 DB를 보지 않아 그사이 태스크가 교체되지 않는다),
+그다음 ALB·NAT 경로·REDIS_HOST·Redis를 지운다. RDS 정지와 Redis 삭제가 차례로 걸려 10분 안팎 걸린다.

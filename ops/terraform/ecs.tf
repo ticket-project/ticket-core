@@ -216,9 +216,16 @@ resource "aws_ecs_service" "app" {
     rollback = true
   }
 
-  # 켤 때 NAT 경로와 리스너·규칙이 준비된 뒤 서비스를 바꾼다. 대상 그룹이 ALB에 붙기 전에 바꾸면 AWS가 거절한다.
+  # 켤 때 태스크가 처음부터 뜰 수 있게 된 뒤에 서비스를 바꾼다.
+  # - 리스너·규칙: 대상 그룹이 ALB에 붙기 전에 바꾸면 AWS가 거절한다.
+  # - NAT 경로: 이미지(ECR)·비밀값(SSM)을 받는 길이다. 서버가 ECS에 등록하는 길이기도 하다.
+  # - REDIS_HOST: 태스크가 시작할 때 SSM에서 읽는다. Redis가 다 만들어진 뒤에야 생겨서, 먼저 바꾸면 태스크가
+  #   "invalid parameters"로 시작하지 못한다(2026-11-17 15:01). 실패가 쌓이면 회로 차단기가 옛 버전으로 되돌린다.
+  # - RDS 켜짐: Core는 시작할 때 DB에 붙지 못하면 죽는다. 서비스 하나에만 걸 수 없어 queue·FE도 같이 기다린다.
+  # 끌 때는 RDS 정지가 먼저 끝난 뒤 서비스가 0이 된다. readiness가 DB를 보지 않아 그사이 태스크가 교체되지는 않는다.
   depends_on = [
     aws_lb_listener.https, aws_lb_listener_rule.core_api, aws_lb_listener_rule.queue_host, aws_route.private_internet,
+    aws_ssm_parameter.redis_host, aws_rds_instance_state.core_db,
   ]
 }
 
