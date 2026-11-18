@@ -156,6 +156,28 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
                 .isEmpty();
     }
 
+    @Test
+    void 묶음_만료_조회는_같은_조건으로_id_순서대로_상한만큼만_잠근다() {
+        LocalDateTime now = LocalDateTime.of(2026, 7, 28, 12, 0);
+        Order future = order("batch-future", now.plusSeconds(1), MEMBER_ID + 51);
+        Order first = order("batch-first", now.minusMinutes(3), MEMBER_ID + 52);
+        Order second = order("batch-second", now.minusMinutes(2), MEMBER_ID + 53);
+        Order third = order("batch-third", now, MEMBER_ID + 54);
+        inTransaction(() -> saveAll(List.of(future, first, second, third)));
+
+        List<String> firstBatch =
+                inTransactionWithResult(() -> orderRepository.findExpirableForUpdateSkipLocked(now, 0L, 2).stream()
+                        .map(Order::getOrderKey)
+                        .toList());
+        List<String> afterSecond = inTransactionWithResult(
+                () -> orderRepository.findExpirableForUpdateSkipLocked(now, second.getId(), 2).stream()
+                        .map(Order::getOrderKey)
+                        .toList());
+
+        assertThat(firstBatch).containsExactly("order-batch-first", "order-batch-second");
+        assertThat(afterSecond).containsExactly("order-batch-third");
+    }
+
     /** 다른 인스턴스가 잠근 주문은 기다리지 않고 건너뛴다. 그래야 모든 인스턴스가 함께 청소해도 서로 막지 않는다. */
     @Test
     void 만료_조회는_다른_트랜잭션이_잠근_주문을_기다리지_않고_건너뛴다() throws Exception {
