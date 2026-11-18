@@ -45,7 +45,23 @@
           "value": "true"
         },
         {
+          "name": "DD_PROFILING_DDPROF_ALLOC_ENABLED",
+          "value": "true"
+        },
+        {
+          "name": "DD_PROFILING_DDPROF_CPU_ENABLED",
+          "value": "true"
+        },
+        {
+          "name": "DD_PROFILING_DDPROF_WALL_ENABLED",
+          "value": "false"
+        },
+        {
           "name": "DD_PROFILING_ENABLED",
+          "value": "true"
+        },
+        {
+          "name": "DD_PROFILING_HEAP_ENABLED",
           "value": "false"
         },
         {

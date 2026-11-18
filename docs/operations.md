@@ -157,6 +157,22 @@ capacity-log P-015). 이 스레드는 요청과 같은 Hikari 풀에서 연결�
 `DD_ENV=prod`, `DD_VERSION=<배포버전>`을 동일하게 주입해야 task별 비교와 배포 전후 비교가 가능하다. 운영은 `ticket-be`이고,
 `DD_SERVICE`가 없을 때의 기본값(`application.yml`)도 `ticket-be`다.
 
+**운영 프로파일러는 CPU 표본과 메모리 할당만 켠다**(2026-11-18 결정, `ops/ecs/ticket-be.json`). 어느 코드가 CPU를 쓰고
+메모리를 만드는지는 지표·트레이스로 알 수 없다. 트레이스 시간은 DB·연결·CPU 차례 기다림이 섞여, 운영 03-3에서 같은 구간 Core CPU의
+약 다섯 배였다(gatling-test capacity-log 2026-11-18). Datadog 프로파일러 화면의 CPU 플레임 그래프와 엔드포인트 보기로 본다.
+
+| 변수 | 값 | 이유 |
+| --- | --- | --- |
+| `DD_PROFILING_ENABLED` | `true` | 프로파일러 켜기 |
+| `DD_PROFILING_DDPROF_CPU_ENABLED` | `true` | CPU 표본. 가장 가볍다 |
+| `DD_PROFILING_DDPROF_ALLOC_ENABLED` | `true` | 메모리를 만드는 코드. 사용자당 할당(약 1.5~1.8MB)과 GC의 원인을 본다 |
+| `DD_PROFILING_DDPROF_WALL_ENABLED` | `false` | 기다림 포함 표본. 스레드 수에 비례해 무겁고, 기다림은 트레이스로 본다 |
+| `DD_PROFILING_HEAP_ENABLED` | `false` | 살아 있는 힙(누수 찾기). 누수 증상이 없다 |
+
+2026-11-03에는 모든 기록을 켠 프로파일러가 2 vCPU 서버에서 사용자당 CPU를 약 35% 늘려 껐다(capacity-log 2026-11-03).
+위 설정의 부담은 다음 운영 측정에서 끈 상태와 같은 부하로 재고, 수용량 확정 실행에서 켜 둘지 정한다. 측정 숫자는 프로파일러를
+켠 실행과 끈 실행끼리 섞어 비교하지 않는다. 끄려면 `DD_PROFILING_ENABLED`를 `false`로 바꿔 배포한다.
+
 ```promql
 histogram_quantile(0.99, sum by (le, uri, method) (rate(http_server_requests_seconds_bucket{service="ticket-be"}[1m])))
 sum(rate(http_server_requests_seconds_count{service="ticket-be",status=~"5.."}[1m]))
