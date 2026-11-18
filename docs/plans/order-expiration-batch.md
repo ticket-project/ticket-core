@@ -1,6 +1,6 @@
 # 주문 만료 청소를 묶음으로 바꾸기
 
-상태: D1~D4 정함(2026-11-18), 미구현. 코드 위치는 master `4645880e` 기준이다.
+상태: D1~D4 정함(2026-11-18), D1·D2 구현함(2026-11-18, `perf/order-expiration-batch`). 운영 측정 전이다. 코드 위치는 master `4645880e` 기준이다.
 주문 만료 스케줄러의 문제를 모두 찾은 뒤(2026-11-18) 성능·규모 문제(B)부터 한 결정씩 사용자가 정했다.
 
 ## 쉬운 말 요약
@@ -111,7 +111,10 @@ V6 `idx_orders_pending_id ON orders (id) WHERE status='PENDING'`과 id 순서를
   이것을 고쳤다.
 - 만료 조회가 DB 부하의 약 53%였다(같은 일지 P-032, 인덱스 전).
 
-## 5. 구현할 것
+## 5. 구현
+
+아래를 구현했다. 설계와 다른 점: 묶음이 100건보다 적게 잡히면 더 잡을 주문이 없으므로 순회 끝 빈 조회를 하지 않는다(B4가 대부분의
+순회에서 사라진다). 조회 개수는 `Limit` 인자로 넘기고 상수는 `ExpireOrderUseCase.BATCH_SIZE`다.
 
 1. `OrderRepository`: 100건 조회 메서드, `void flush();`
 2. `Order.orderSeats`에 `@BatchSize(size = 100)`, `application.yml`에 `hibernate.jdbc.batch_size: 100`

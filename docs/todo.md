@@ -62,7 +62,8 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   큰 만료 주문 전부가 `EXPIRED`·`RELEASED` 알림을 못 받는다. 2026-11-09 `6c0bcec9`가 주문 생성 전 만료 즉시 정리를
   빼서, 청소 안 된 만료 PENDING이 유일 인덱스로 `E5004`를 내므로 그 주문들의 회원은 그 회차를 다시 주문하지 못한다.
   후보: `ExpireOrderUseCase.expireNext`의 try 안에서 `flush()`해 주문 id가 붙은 예외로 건너뛰기,
-  `serialized_event`를 TEXT로.
+  `serialized_event`를 TEXT로. 2026-11-18 앞의 것을 `perf/order-expiration-batch`에 구현했다(미병합,
+  [만료 청소 묶음](plans/order-expiration-batch.md) D2). 병합하면 이 항목을 지운다.
 - **주문 청소 쿼리용 인덱스 없음(2026-11-09 리뷰 R2).** 청소는 서버마다 5초마다
   `status=PENDING AND expires_at<=now AND id>? ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED`로 찾는데, `orders`에는
   pk와 `(member_id, performance_id) WHERE status='PENDING'` 유일 인덱스뿐이다(전용 인덱스는 10/26 revert로 사라졌다).

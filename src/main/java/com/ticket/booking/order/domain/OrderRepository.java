@@ -1,11 +1,13 @@
 package com.ticket.booking.order.domain;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
@@ -73,4 +75,19 @@ public interface OrderRepository extends Repository<Order, Long> {
     @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
     Optional<Order> findFirstByStatusAndExpiresAtLessThanEqualAndIdGreaterThanOrderByIdAsc(
             OrderState status, LocalDateTime expiresAt, Long afterOrderId);
+
+    /** {@link #findNextExpirableForUpdateSkipLocked}의 묶음판이다. 같은 조건·순서로 최대 {@code limit}건을 잠근다. */
+    default List<Order> findExpirableForUpdateSkipLocked(
+            final LocalDateTime now, final long afterOrderId, final int limit) {
+        return findByStatusAndExpiresAtLessThanEqualAndIdGreaterThanOrderByIdAsc(
+                OrderState.PENDING, now, afterOrderId, Limit.of(limit));
+    }
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
+    List<Order> findByStatusAndExpiresAtLessThanEqualAndIdGreaterThanOrderByIdAsc(
+            OrderState status, LocalDateTime expiresAt, Long afterOrderId, Limit limit);
+
+    /** 커밋 전에 쓰기를 DB로 보낸다. 커밋 때 날 실패를 어느 주문의 실패인지 아는 지점에서 내기 위해 쓴다. */
+    void flush();
 }

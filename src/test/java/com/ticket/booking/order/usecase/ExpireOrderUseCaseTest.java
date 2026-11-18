@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,37 @@ class ExpireOrderUseCaseTest {
 
         assertThat(useCase.expireNext(NOW, 3L)).contains(new ExpireOrderUseCase.ExpiredOrder(10L, NOW.minusSeconds(1)));
         verify(orderTerminationService).expire(order, NOW);
+        verify(orderRepository).flush();
+    }
+
+    /** 커밋 때 날 실패(예: serialized_event 길이 초과)를 flush로 앞당겨, 어느 주문인지 아는 예외로 바꾼다. */
+    @Test
+    void flush가_실패해도_주문_id를_실은_예외를_던진다() {
+        final Order order = order(10L, NOW.minusSeconds(1));
+        when(orderRepository.findNextExpirableForUpdateSkipLocked(NOW, 0L)).thenReturn(Optional.of(order));
+        doThrow(new IllegalStateException("value too long"))
+                .when(orderRepository)
+                .flush();
+
+        assertThatThrownBy(() -> useCase.expireNext(NOW, 0L))
+                .isInstanceOfSatisfying(
+                        OrderExpirationFailedException.class,
+                        e -> assertThat(e.orderId()).isEqualTo(10L));
+    }
+
+    @Test
+    void 묶음은_잠근_만료_주문을_모두_만료하고_id_순으로_돌려준다() {
+        final Order first = order(10L, NOW.minusSeconds(2));
+        final Order second = order(11L, NOW.minusSeconds(1));
+        when(orderRepository.findExpirableForUpdateSkipLocked(NOW, 3L, ExpireOrderUseCase.BATCH_SIZE))
+                .thenReturn(List.of(first, second));
+
+        assertThat(useCase.expireBatch(NOW, 3L))
+                .containsExactly(
+                        new ExpireOrderUseCase.ExpiredOrder(10L, NOW.minusSeconds(2)),
+                        new ExpireOrderUseCase.ExpiredOrder(11L, NOW.minusSeconds(1)));
+        verify(orderTerminationService).expire(first, NOW);
+        verify(orderTerminationService).expire(second, NOW);
     }
 
     /** 실패한 주문의 id가 있어야 청소가 그 주문을 지나 뒤로 넘어간다. */

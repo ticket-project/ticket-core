@@ -18,6 +18,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
+import org.hibernate.annotations.BatchSize;
 import org.jspecify.annotations.Nullable;
 
 import com.ticket.shared.jpa.AuditedEntity;
@@ -81,10 +82,13 @@ public class Order extends AuditedEntity {
      *
      * <p>{@code @OrderBy}는 옛 {@code findAllByOrderIdOrderByIdAsc}의 정렬을 그대로 유지한다 — 주문 종료 후처리({@code OrderHoldSnapshot})가
      * 이 순서의 seatId 목록을 그대로 쓴다.
+     *
+     * <p>{@code @BatchSize}는 주문 만료 청소가 잠근 주문 최대 100건의 좌석을 IN 조회 한 번으로 채우게 한다. 주문 한 건만 읽는 경로에는 영향이 없다.
      */
     @Getter(AccessLevel.NONE)
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
+    @BatchSize(size = 100)
     private List<OrderSeat> orderSeats = new ArrayList<>();
 
     /**
