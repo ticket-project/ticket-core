@@ -50,7 +50,7 @@ class ExpireOrderUseCaseTest {
         when(orderRepository.findNextExpirableForUpdateSkipLocked(NOW, 3L)).thenReturn(Optional.of(order));
 
         assertThat(useCase.expireNext(NOW, 3L)).contains(new ExpireOrderUseCase.ExpiredOrder(10L, NOW.minusSeconds(1)));
-        verify(orderTerminationService).expire(order, NOW);
+        verify(orderTerminationService).expireAll(List.of(order), NOW);
         verify(orderRepository).flush();
     }
 
@@ -80,8 +80,8 @@ class ExpireOrderUseCaseTest {
                 .containsExactly(
                         new ExpireOrderUseCase.ExpiredOrder(10L, NOW.minusSeconds(2)),
                         new ExpireOrderUseCase.ExpiredOrder(11L, NOW.minusSeconds(1)));
-        verify(orderTerminationService).expire(first, NOW);
-        verify(orderTerminationService).expire(second, NOW);
+        // 묶음 전체를 한 번에 만료해 후처리 이벤트도 하나다.
+        verify(orderTerminationService).expireAll(List.of(first, second), NOW);
     }
 
     /** 실패한 주문의 id가 있어야 청소가 그 주문을 지나 뒤로 넘어간다. */
@@ -89,7 +89,7 @@ class ExpireOrderUseCaseTest {
     void 만료가_실패하면_주문_id를_실은_예외를_던진다() {
         final Order order = order(10L, NOW.minusSeconds(1));
         when(orderRepository.findNextExpirableForUpdateSkipLocked(NOW, 0L)).thenReturn(Optional.of(order));
-        doThrow(new IllegalStateException("boom")).when(orderTerminationService).expire(order, NOW);
+        doThrow(new IllegalStateException("boom")).when(orderTerminationService).expireAll(List.of(order), NOW);
 
         assertThatThrownBy(() -> useCase.expireNext(NOW, 0L))
                 .isInstanceOfSatisfying(

@@ -26,16 +26,29 @@ public class OrderHoldSnapshotReader {
 
     @Transactional(readOnly = true)
     public Optional<OrderHoldSnapshot> read(final Long orderId) {
-        return orderRepository
-                .findById(orderId)
-                .map(order -> new OrderHoldSnapshot(
-                        order.getPerformanceId(),
-                        seatIdsOf(order),
-                        order.getOrderSeats().stream()
-                                .collect(Collectors.toMap(OrderSeat::getSeatId, OrderSeat::getPerformanceSeatId))));
+        return orderRepository.findById(orderId).map(OrderHoldSnapshotReader::snapshotOf);
     }
 
-    private List<Long> seatIdsOf(final Order order) {
+    /**
+     * 주문 여러 건을 한 번에 읽는다. 주문은 IN 조회 한 번, 좌석은 {@code Order.orderSeats}의 {@code @BatchSize}로 IN 조회 한 번이다. 없는 주문은 결과에서 빠진다.
+     */
+    @Transactional(readOnly = true)
+    public List<OrderHoldSnapshot> readAll(final List<Long> orderIds) {
+        return orderRepository.findByIdIn(orderIds).stream()
+                .map(OrderHoldSnapshotReader::snapshotOf)
+                .toList();
+    }
+
+    private static OrderHoldSnapshot snapshotOf(final Order order) {
+        return new OrderHoldSnapshot(
+                order.getPerformanceId(),
+                order.getHoldKey(),
+                seatIdsOf(order),
+                order.getOrderSeats().stream()
+                        .collect(Collectors.toMap(OrderSeat::getSeatId, OrderSeat::getPerformanceSeatId)));
+    }
+
+    private static List<Long> seatIdsOf(final Order order) {
         return order.getOrderSeats().stream().map(OrderSeat::getSeatId).toList();
     }
 }

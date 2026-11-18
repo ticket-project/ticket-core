@@ -1,10 +1,12 @@
 package com.ticket.booking.order.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -40,6 +42,20 @@ class OrderHoldSnapshotReaderTest {
         assertThat(snapshot.seatIds()).containsExactly(20L, 10L);
         assertThat(snapshot.performanceSeatIdBySeatId())
                 .containsExactlyInAnyOrderEntriesOf(Map.of(20L, 902L, 10L, 901L));
+    }
+
+    @Test
+    void 여러_주문을_한_번에_읽어_hold_key와_함께_돌려준다() {
+        final LocalDateTime expiresAt = LocalDateTime.of(2026, 10, 1, 10, 10);
+        final Order first = new Order(1L, 10L, "order-1", "hold-1", expiresAt, "공연", expiresAt, "공연장");
+        first.addOrderSeat(901L, 10L, BigDecimal.TEN, "R", "R석", "10번");
+        final Order second = new Order(2L, 11L, "order-2", "hold-2", expiresAt, "공연", expiresAt, "공연장");
+        second.addOrderSeat(902L, 20L, BigDecimal.TEN, "R", "R석", "20번");
+        when(orderRepository.findByIdIn(List.of(1L, 2L, 3L))).thenReturn(List.of(first, second));
+
+        assertThat(reader.readAll(List.of(1L, 2L, 3L)))
+                .extracting(OrderHoldSnapshot::performanceId, OrderHoldSnapshot::holdKey, OrderHoldSnapshot::seatIds)
+                .containsExactly(tuple(10L, "hold-1", List.of(10L)), tuple(11L, "hold-2", List.of(20L)));
     }
 
     @Test

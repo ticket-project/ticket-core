@@ -76,7 +76,7 @@ class TwoInstanceE2ETest {
     private static final long PERFORMANCE_ID = 920000001L;
     private static final List<Long> SEAT_IDS = List.of(920000001L, 920000002L, 920000003L, 920000004L);
     private static final String FRONTEND_ORIGIN = "http://localhost:3000";
-    private static final String ORDER_TERMINATED = "com.ticket.booking.OrderTerminated";
+    private static final String ORDERS_EXPIRED = "com.ticket.booking.OrdersExpired";
     private static final Duration ASYNC_TIMEOUT = Duration.ofSeconds(15);
     /** 요청을 만들 때는 서버를 정하지 않는다. {@link #send}가 보낼 서버 주소로 바꾼다. */
     private static final String PLACEHOLDER = "http://server";
@@ -302,14 +302,23 @@ class TwoInstanceE2ETest {
                         Integer.class,
                         orderKeys.toArray()))
                 .isEqualTo(orderKeys.size());
-        assertThat(jdbc.queryForObject(
-                        "SELECT (SELECT COUNT(*) FROM event_publication WHERE event_type = ?)"
-                                + " + (SELECT COUNT(*) FROM event_publication_archive WHERE event_type = ?)",
-                        Integer.class,
-                        ORDER_TERMINATED,
-                        ORDER_TERMINATED))
-                .as("같은 주문의 종료 이벤트가 두 번 나갔다")
-                .isEqualTo(orderKeys.size());
+        // 만료는 묶음마다 OrdersExpired 하나다. 모든 이벤트의 주문 id를 모으면 만료한 주문이 정확히 한 번씩 있어야 한다.
+        final List<Long> expiredOrderIds = jdbc.queryForList(
+                "SELECT id FROM orders WHERE order_key IN (?, ?, ?, ?)", Long.class, orderKeys.toArray());
+        final List<Long> publishedOrderIds = jdbc
+                .queryForList(
+                        "SELECT serialized_event FROM event_publication WHERE event_type = ?"
+                                + " UNION ALL SELECT serialized_event FROM event_publication_archive WHERE event_type = ?",
+                        String.class,
+                        ORDERS_EXPIRED,
+                        ORDERS_EXPIRED)
+                .stream()
+                .flatMap(json -> JSON.readTree(json).get("orderIds").valueStream())
+                .map(JsonNode::asLong)
+                .toList();
+        assertThat(publishedOrderIds)
+                .as("같은 주문의 만료 이벤트가 두 번 나갔거나 빠졌다")
+                .containsExactlyInAnyOrderElementsOf(expiredOrderIds);
     }
 
     // 기동 ------------------------------------------------------------------

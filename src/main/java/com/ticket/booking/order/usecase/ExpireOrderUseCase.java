@@ -28,15 +28,17 @@ public class ExpireOrderUseCase {
     private final OrderTerminationService orderTerminationService;
 
     /**
-     * 다른 인스턴스가 잠그지 않은 만료 주문을 id 순으로 최대 {@value #BATCH_SIZE}건 잠가 모두 {@code EXPIRED}로 바꾸고 한 번에 커밋한다. 결과가
-     * {@value #BATCH_SIZE}건보다 적으면 이번 순회에서 더 잡을 주문이 없다.
+     * 다른 인스턴스가 잠그지 않은 만료 주문을 id 순으로 최대 {@value #BATCH_SIZE}건 잠가 모두 {@code EXPIRED}로 바꾸고, 후처리 이벤트 {@code OrdersExpired}
+     * 하나와 함께 한 번에 커밋한다. 결과가 {@value #BATCH_SIZE}건보다 적으면 이번 순회에서 더 잡을 주문이 없다.
      *
      * <p>한 건이라도 실패하면(커밋 실패 포함) 묶음 전체가 롤백되고 예외가 그대로 나간다. 어느 주문 때문인지는 모르므로 호출자가 {@link #expireNext}로 다시 처리한다.
      */
     @Transactional
     public List<ExpiredOrder> expireBatch(final LocalDateTime now, final long afterOrderId) {
         final List<Order> orders = orderRepository.findExpirableForUpdateSkipLocked(now, afterOrderId, BATCH_SIZE);
-        orders.forEach(order -> orderTerminationService.expire(order, now));
+        if (!orders.isEmpty()) {
+            orderTerminationService.expireAll(orders, now);
+        }
         return orders.stream().map(ExpireOrderUseCase::expired).toList();
     }
 
@@ -53,7 +55,7 @@ public class ExpireOrderUseCase {
         final Optional<Order> next = orderRepository.findNextExpirableForUpdateSkipLocked(now, afterOrderId);
         next.ifPresent(order -> {
             try {
-                orderTerminationService.expire(order, now);
+                orderTerminationService.expireAll(List.of(order), now);
                 orderRepository.flush();
             } catch (final RuntimeException e) {
                 throw new OrderExpirationFailedException(order.getId(), e);

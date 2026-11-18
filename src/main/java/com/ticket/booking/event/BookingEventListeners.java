@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 
 import com.ticket.booking.OrderTerminated;
+import com.ticket.booking.OrdersExpired;
 import com.ticket.booking.hold.domain.HoldStore;
 import com.ticket.booking.order.usecase.OrderHoldSnapshot;
 import com.ticket.booking.order.usecase.OrderHoldSnapshotReader;
@@ -18,8 +19,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 주문 종료 후속 처리(Redis hold 해제, WebSocket 발행)를 맡는 listener다. 주문 생성 후처리는 이벤트 없이 커밋 뒤 {@code CreateOrderUseCase}가 바로
- * 한다(2026-11-06).
+ * 주문 종료 후속 처리(Redis hold 해제, WebSocket 발행)를 맡는 listener다. 취소는 주문마다 {@link OrderTerminated}, 만료는 청소 묶음마다
+ * {@link OrdersExpired}로 온다(2026-11-18). 주문 생성 후처리는 이벤트 없이 커밋 뒤 {@code CreateOrderUseCase}가 바로 한다(2026-11-06).
  *
  * <p>Spring Modulith의 JPA event publication registry가 커밋 뒤 최소 한 번 전달을 보장한다. 여기서 실패를 catch-and-log로 삼키지 않고 그대로 던져
  * registry가 FAILED로 기록하게 하고, {@code com.ticket.shared.config.EventPublicationMaintenance}가 재시도한다.
@@ -53,6 +54,10 @@ class BookingEventListeners {
     static final String ORDER_TERMINATED_LISTENER_ID =
             "com.ticket.booking.application.BookingEventListeners.on(com.ticket.booking.OrderTerminated)";
 
+    /** 만료 묶음 listener의 id다. 기본 id와 같지만 클래스를 옮겨도 저장된 publication과 맞도록 명시해 고정한다. */
+    static final String ORDERS_EXPIRED_LISTENER_ID =
+            "com.ticket.booking.event.BookingEventListeners.on(com.ticket.booking.OrdersExpired)";
+
     private final OrderHoldSnapshotReader orderHoldSnapshotReader;
     private final HoldStore holdStore;
     private final Clock clock;
@@ -65,10 +70,38 @@ class BookingEventListeners {
             log.debug("hold 해제 후처리를 건너뜁니다. 주문을 찾을 수 없습니다. orderId={}", event.orderId());
             return;
         }
+        release(snapshot, event.holdKey(), LocalDateTime.now(clock));
+    }
+
+    /**
+     * 만료 묶음의 주문을 한 번에 읽어 주문마다 hold를 해제한다. 한 주문의 해제가 실패해도 나머지를 끝까지 처리한 뒤 첫 예외를 던진다 — publication은 FAILED로 남아 묶음 전체를 다시
+     * 처리하고, 해제는 compare-and-delete라 이미 끝난 주문을 다시 해도 결과가 같다.
+     */
+    @ApplicationModuleListener(id = ORDERS_EXPIRED_LISTENER_ID, propagation = Propagation.NOT_SUPPORTED)
+    void on(final OrdersExpired event) {
         final LocalDateTime now = LocalDateTime.now(clock);
+        RuntimeException failure = null;
+        for (final OrderHoldSnapshot snapshot : orderHoldSnapshotReader.readAll(event.orderIds())) {
+            try {
+                release(snapshot, snapshot.holdKey(), now);
+            } catch (final RuntimeException e) {
+                log.warn("만료 주문의 hold 해제에 실패했습니다. holdKey={}", snapshot.holdKey(), e);
+                if (failure == null) {
+                    failure = e;
+                } else {
+                    failure.addSuppressed(e);
+                }
+            }
+        }
+        if (failure != null) {
+            throw failure;
+        }
+    }
+
+    private void release(final OrderHoldSnapshot snapshot, final String holdKey, final LocalDateTime now) {
         holdStore.release(
                 snapshot.performanceId(),
-                event.holdKey(),
+                holdKey,
                 snapshot.seatIds().stream()
                         .map(seatId -> new SeatStatusEvent(
                                 snapshot.performanceId(),

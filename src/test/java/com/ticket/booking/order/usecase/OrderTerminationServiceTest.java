@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.ticket.booking.OrderTerminated;
+import com.ticket.booking.OrdersExpired;
 import com.ticket.booking.order.domain.Order;
 import com.ticket.booking.order.domain.OrderSeat;
 import com.ticket.booking.order.domain.OrderState;
@@ -59,18 +61,22 @@ class OrderTerminationServiceTest {
                 .isEqualTo(FIXED_NOW.atZone(ZoneId.of("Asia/Seoul")).toInstant());
     }
 
+    /** 만료는 주문마다 OrderTerminated를 내지 않고 묶음 하나에 OrdersExpired 하나를 낸다. 후처리가 묶음당 한 번 돌게 하려는 것이다. */
     @Test
-    void expire_changes_state_and_publishes_order_terminated() {
-        // 만료는 만료 시각이 지난 뒤에만 가능하다. 이 주문은 FIXED_NOW에 이미 만료 시각을 지났다.
-        final Order order = expiredOrder(10L, "hold-key");
-        final OrderSeat orderSeat = order.addOrderSeat(501L, 42L, BigDecimal.TEN, "R", "R석", "1F 가구역 A열 1번");
+    void expireAll_changes_state_and_publishes_one_orders_expired() {
+        // 만료는 만료 시각이 지난 뒤에만 가능하다. 이 주문들은 FIXED_NOW에 이미 만료 시각을 지났다.
+        final Order first = expiredOrder(10L, "hold-key-1");
+        final Order second = expiredOrder(11L, "hold-key-2");
 
-        service().expire(order, FIXED_NOW);
+        service().expireAll(List.of(first, second), FIXED_NOW);
 
-        assertThat(order.getStatus()).isEqualTo(OrderState.EXPIRED);
-        assertThat(order.getOrderSeats()).containsExactly(orderSeat);
-        final OrderTerminated event = capturedEvent();
-        assertThat(event.reason()).isEqualTo("EXPIRED");
+        assertThat(first.getStatus()).isEqualTo(OrderState.EXPIRED);
+        assertThat(second.getStatus()).isEqualTo(OrderState.EXPIRED);
+        final ArgumentCaptor<OrdersExpired> captor = ArgumentCaptor.forClass(OrdersExpired.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        assertThat(captor.getValue().orderIds()).containsExactly(10L, 11L);
+        assertThat(captor.getValue().occurredAt())
+                .isEqualTo(FIXED_NOW.atZone(ZoneId.of("Asia/Seoul")).toInstant());
         // 만료된 주문의 임대는 기한이 이미 지났다. 풀 것이 없다.
         verify(performanceSeatRepository, never()).endLease(any(), any(), any());
     }
