@@ -110,6 +110,30 @@ resource "aws_autoscaling_group" "this" {
   }
 }
 
+# 끌 때 NAT 경로를 지우기 전에 ECS 서버를 비우고 0대로 줄인다(`ecs-drain.ps1`).
+# Terraform은 NAT 경로·NAT를 서비스 개수 변경보다 먼저 지웠다(2026-11-18 끄기 로그). NAT가 없으면 ECS 에이전트가 ECS API와
+# 끊겨(agentConnected=false) ECS가 서버를 비우지도, 축소 보호를 풀지도 못해 서버가 남았다(11-16·17·18 세 번, 학습 기록 L-15).
+# 이 리소스는 NAT 경로에 기대므로 끌 때 NAT 경로보다 먼저 지워지고, 지우기 직전에 스크립트를 돌린다.
+# 스크립트는 Windows PowerShell로 돈다(Terraform을 이 PC에서 돌린다, README).
+resource "terraform_data" "ecs_drain" {
+  count = local.on
+
+  input = {
+    script   = "${path.module}/ecs-drain.ps1"
+    region   = local.region
+    cluster  = aws_ecs_cluster.this.name
+    services = join(",", concat([for s in local.services : s.name], ["datadog-checks"]))
+    asgs     = join(",", [for g in local.asgs : g.name])
+  }
+
+  depends_on = [aws_route.private_internet]
+
+  provisioner "local-exec" {
+    when    = destroy
+    command = "powershell -NoProfile -ExecutionPolicy Bypass -File ${self.input.script} -Region ${self.input.region} -Cluster ${self.input.cluster} -Services ${self.input.services} -Asgs ${self.input.asgs}"
+  }
+}
+
 resource "aws_ecs_capacity_provider" "this" {
   for_each = local.capacity_providers
 
