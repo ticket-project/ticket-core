@@ -65,7 +65,8 @@ resource "aws_instance" "db_relay" {
   tags = { Name = "ticket-db-relay" }
 
   # 최신 AMI가 나올 때마다 서버를 다시 만들지 않는다. 지웠다 만들 때 새 AMI를 쓴다.
+  # 중지하면 자동 공인 IP가 풀려 false로 읽히므로, 그때마다 교체하지 않게 무시한다(2026-11-18).
   lifecycle {
-    ignore_changes = [ami]
+    ignore_changes = [ami, associate_public_ip_address]
   }
 }
