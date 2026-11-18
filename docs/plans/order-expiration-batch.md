@@ -1,6 +1,6 @@
 # 주문 만료 청소를 묶음으로 바꾸기
 
-상태: D1~D4 정함(2026-11-18), D1·D2 구현함(2026-11-18, `perf/order-expiration-batch`). 운영 측정 전이다. 코드 위치는 master `4645880e` 기준이다.
+상태: D1~D4 정함(2026-11-18), D1·D2 구현함(2026-11-18, `perf/order-expiration-batch`). 로컬 측정에서 후처리 스레드 상한이 없음이 드러나 D4를 다시 정한다(6장). 운영 측정 전이다. 코드 위치는 master `4645880e` 기준이다.
 주문 만료 스케줄러의 문제를 모두 찾은 뒤(2026-11-18) 성능·규모 문제(B)부터 한 결정씩 사용자가 정했다.
 
 ## 쉬운 말 요약
@@ -80,9 +80,9 @@ V6 `idx_orders_pending_id ON orders (id) WHERE status='PENDING'`과 id 순서를
 3. Redis Lua 해제(DB 아님)
 4. 리스너가 성공하면 `markCompleted` → 보관 모드에서 `SELECT`, `DELETE event_publication`, `INSERT event_publication_archive`
 
-지금은 청소가 한 건씩 커밋해 후처리 작업도 하나씩 생기므로, 비동기 스레드 8개 중 1~2개만 바쁘다(추정). D1 뒤에는
-커밋 한 번에 100건이 생겨 스레드 8개가 모두 바쁘고 DB 연결 10개 중 8개를 쓸 수 있다. 15,000건이 한꺼번에 만료되면
-약 13만 5천 번 오감, 스레드 8개로 약 17초 걸린다(전부 추정). 그동안 사용자 요청은 남은 연결을 기다리고 RELEASED가 늦는다.
+지금은 청소가 한 건씩 커밋해 후처리 작업도 하나씩 생기므로 동시에 도는 후처리가 적다. D1 뒤에는 커밋 한 번에 100건이
+생긴다. 처음에는 후처리가 스레드 8개(Boot 기본)에서 돈다고 보고 "연결 10개 중 최대 8개"로 계산했는데, 측정(6장)에서
+**스레드 상한이 없다**는 것이 드러났다. 그래서 묶음 뒤에는 연결 10개를 후처리가 모두 차지하고 수백 개가 줄을 선다.
 
 측정에서 아래를 보고 문제면 다음 후보를 고른다.
 
@@ -123,3 +123,50 @@ V6 `idx_orders_pending_id ON orders (id) WHERE status='PENDING'`과 id 순서를
 5. `application.yml`의 "간격은 정확성과 무관" 주석 고치기
 6. 테스트: 묶음 정상 처리, 묶음 중 한 건이 flush에서 실패할 때 나머지 처리·실패 건 건너뜀, 다른 서버가 잡은 행은
    건너뜀(`SKIP LOCKED`). 기존 `ExpireOrderUseCaseTest`·`ExpirePendingOrdersUseCaseTest`를 고친다.
+
+## 6. 로컬 측정(2026-11-18)
+
+### 조건
+
+- 로컬 compose PG 18·Redis 7.4·Core 컨테이너 1대(Hikari 10). DB는 seed 데이터(주문 약 576만 건) 그대로다.
+- 이미 만료된 PENDING 주문 20,000건(주문당 좌석 2개, 회차 920000001)을 한 트랜잭션으로 넣고, 켜 둔 Core의 청소가 다 치울
+  때까지 1초마다 남은 PENDING·끝나지 않은 후처리·Hikari 대기 스레드 수를 봤다. 사용자 요청 부하는 없다.
+- master `4645880e`와 이 브랜치 `9023d32f`를 같은 조건으로 한 번씩 쟀다. 넣은 행은 측정 뒤 지웠다.
+
+### 결과
+
+| | master(한 건씩) | 묶음(100건) |
+| --- | --- | --- |
+| 20,000건 청소 시간(`orders.updated_at` 처음~끝) | 66.4초 | 18.8초 |
+| 초당 처리 | 301건 | 1,062건(3.5배) |
+| 후처리 지연 p50·p95·최대(`event_publication_archive`) | 0.00·0.01·0.09초 | 0.14·0.29·0.63초 |
+| 후처리까지 모두 끝난 시각(첫 publication부터) | 66.4초 | 19.0초 |
+| DB 연결 빌린 횟수 | 80,015(주문당 4) | 60,210(주문당 3) |
+| Hikari 대기 스레드 최대(1초 간격 표본) | 0 | 276 |
+| 연결 대기 합·최대(`hikaricp_connections_acquire_seconds`) | 0.05초·0.8ms | 2,338초·0.49초 |
+| Core ERROR 로그 | 0 | 0 |
+
+- 청소는 3.5배 빨라졌고 후처리도 청소가 끝날 때 같이 끝났다. 후처리가 밀려 쌓이지는 않았다.
+- 대신 묶음 동안 DB 연결을 기다리는 스레드가 수백 개였다. 이때 사용자 요청이 들어왔다면 연결을 얻는 데 최대 약 0.5초를
+  기다렸을 것이다(추정, 사용자 부하와 함께 재지 않았다).
+
+### 원인: 후처리 스레드 상한이 없다
+
+- 후처리 리스너(`@ApplicationModuleListener`는 `@Async`를 포함한다)가 Spring의 `SimpleAsyncTaskExecutor`에서 돈다.
+  이 executor는 작업마다 새 스레드를 만들고 상한이 없다. 묶음 중 스레드 덤프(`docker exec ticket-core kill -3 1`)에
+  `SimpleAsyncTaskExecutor-N` 스레드가 161개 있었다.
+- Boot는 `Executor` 빈이 하나도 없을 때만 `applicationTaskExecutor`(기본 8스레드, `spring.task.execution.*` 설정을 씀)를
+  만든다. `SeatStatusRelayConfig`의 `ThreadPoolTaskExecutor` 빈 둘과 WebSocket 채널 executor가 있어 만들어지지 않았다.
+  `/actuator/prometheus`의 `executor_*` 지표 이름 목록에 `applicationTaskExecutor`가 없다. 그러면 `@Async`는 기본 executor를
+  못 찾아 `SimpleAsyncTaskExecutor`로 간다.
+- 같은 이유로 `application.yml`의 `spring.task.execution.shutdown`(종료 때 후처리 10초 기다림)도 지금은 적용되지 않는다(추정,
+  종료 동작은 확인하지 않았다).
+- master에서도 같은 구성이지만, 한 건씩 커밋해 후처리가 하나씩 생기므로 드러나지 않았다.
+
+### 선택지(D4 다시 정하기)
+
+| 안 | 하는 일 | 비용·위험 |
+| --- | --- | --- |
+| a. 후처리 executor에 상한 | `taskExecutor` 이름의 `ThreadPoolTaskExecutor` 빈을 Boot의 `ThreadPoolTaskExecutorBuilder`로 만든다. `spring.task.execution.*`(기본 8스레드, 큐 상한 없음)과 종료 대기가 다시 적용된다 | 빈 하나. 후처리가 연결 최대 8개를 쓰고 나머지는 메모리 큐에서 기다린다. 후처리 지연은 길어진다 |
+| b. 묶음당 이벤트 1개 | 4장 표의 첫 후보 | 반나절, 이벤트 모양 변경 |
+| c. 그대로 | 운영 측정에서 사용자 요청과 함께 본다 | 연결을 후처리가 다 차지하는 동안 사용자 요청이 기다린다 |
