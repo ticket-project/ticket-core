@@ -65,7 +65,8 @@ ECS를 켜 둔 동안은 misc 서버로도 되지만, ECS를 끈 채 DB만 볼 �
 끄기(`on=false`): RDS 정지를 요청한 뒤 서비스가 0이 되고(정지가 끝나기를 기다리지 않는다. Core readiness는 DB를 보지 않아 그사이
 태스크가 교체되지 않는다), 그다음 ALB·NAT 경로·REDIS_HOST·Redis를 지운다. Redis 삭제가 가장 길어 10분 안팎 걸린다.
 
-NAT 경로를 지우기 전에 `terraform_data.ecs_drain`이 `ecs-drain.ps1`을 돌린다: 서비스를 0으로 → 태스크가 멈출 때까지 기다림 →
-ECS 서버의 축소 보호를 풀고 ASG 원하는 수를 0으로 → 서버가 다 빠질 때까지 기다림(최대 15분). Terraform은 NAT 경로를 서비스 개수
-변경보다 먼저 지우는데, NAT가 없으면 ECS 에이전트가 끊겨(`agentConnected=false`) ECS가 서버를 비우지도 축소 보호를 풀지도 못한다
-(2026-11-18 끄기 로그·관찰, 용량 지표가 22분 동안 100). 스크립트가 실패하면 apply가 멈추고 NAT가 남으니, 원인을 보고 다시 apply한다.
+끌 때 `terraform_data.ecs_drain`이 지워지며 `ecs-drain.ps1`을 돌린다: 서비스를 0으로(기다리지 않음) → ECS 서버의 축소 보호를
+풀고 ASG 원하는 수를 0으로 → 종료 대기 훅(`ecs-managed-draining-termination-hook`)을 스크립트가 직접 CONTINUE로 넘기며 서버가 다
+빠질 때까지 기다린다(보통 1~2분, 최대 10분). 끌 때는 태스크를 옮길 곳이 없어 ECS 드레인을 기다리지 않는다. ECS 드레인은 에이전트가
+NAT로 ECS API에 닿아야 하는데 Terraform은 NAT를 서비스보다 먼저 지워(2026-11-18 끄기 로그) 서버가 남았다(용량 지표가 22분 동안 100).
+스크립트는 ECS와 통신하지 않으므로 NAT와 순서를 맞추지 않는다. 실패하면 apply가 멈추니 원인을 보고 다시 apply한다.
