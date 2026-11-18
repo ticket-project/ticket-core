@@ -40,7 +40,7 @@ ECS를 켜 둔 동안은 misc 서버로도 되지만, ECS를 끈 채 DB만 볼 �
   최신 태스크 정의로 맞춘다. 꺼 둘 때는 서비스의 지금 버전을 그대로 둔다.
 - GitHub 배포 역할(`ticket-core-deploy`, `ticket-queue-deploy`)과 OIDC 공급자는 `github.tf`에 있고 꺼 둘 때도 남는다. 두 저장소의 배포
   workflow는 저장소 secret `AWS_ACCOUNT_ID`로 역할 ARN을 만든다.
-- 끈 뒤 30분이 지나도 ECS 서버가 남으면(2026-11-16에 용량 공급자가 0대로 줄이지 않았다) 직접 끈다:
+- 끈 뒤에도 ECS 서버가 남으면 직접 끈다. 11-16~18에는 NAT가 먼저 지워져 ECS 에이전트가 끊긴 탓에 서버가 남았고, 지금은 `ecs-drain.ps1`이 막는다(아래 끄기):
   `aws autoscaling terminate-instance-in-auto-scaling-group --instance-id <id> --should-decrement-desired-capacity`, 이어서 종료 대기 훅을 `complete-lifecycle-action --lifecycle-hook-name ecs-managed-draining-termination-hook --lifecycle-action-result CONTINUE`로 넘긴다.
 - RDS는 멈춘 지 7일이 지나면 AWS가 다시 켠다. 그 전에 `apply -var on=false`를 다시 실행한다.
 - 데몬 Datadog Agent 태스크 정의(`datadog-agent`)는 `ecs.tf`가 등록한다(2026-11-17까지는 콘솔로 등록한 1번 버전).
@@ -64,3 +64,8 @@ ECS를 켜 둔 동안은 misc 서버로도 되지만, ECS를 끈 채 DB만 볼 �
 
 끄기(`on=false`): RDS 정지를 요청한 뒤 서비스가 0이 되고(정지가 끝나기를 기다리지 않는다. Core readiness는 DB를 보지 않아 그사이
 태스크가 교체되지 않는다), 그다음 ALB·NAT 경로·REDIS_HOST·Redis를 지운다. Redis 삭제가 가장 길어 10분 안팎 걸린다.
+
+NAT 경로를 지우기 전에 `terraform_data.ecs_drain`이 `ecs-drain.ps1`을 돌린다: 서비스를 0으로 → 태스크가 멈출 때까지 기다림 →
+ECS 서버의 축소 보호를 풀고 ASG 원하는 수를 0으로 → 서버가 다 빠질 때까지 기다림(최대 15분). Terraform은 NAT 경로를 서비스 개수
+변경보다 먼저 지우는데, NAT가 없으면 ECS 에이전트가 끊겨(`agentConnected=false`) ECS가 서버를 비우지도 축소 보호를 풀지도 못한다
+(2026-11-18 끄기 로그·관찰, 용량 지표가 22분 동안 100). 스크립트가 실패하면 apply가 멈추고 NAT가 남으니, 원인을 보고 다시 apply한다.
