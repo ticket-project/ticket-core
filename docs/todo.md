@@ -56,14 +56,6 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   쓴다. Modulith 2.1.1은 최대 4건을 `publicationDate asc`로 읽은 뒤 필터를 메모리에서 적용하므로, 재시도 상한을 넘긴
   오래된 FAILED 4건이 생기면 이후 실패 publication은 재처리되지 않는다(바이트코드로 확인). 후보: 상한 초과 건을 FAILED
   집합에서 빼기, `maxInFlight` 조정, "poison 5건 + 정상 1건" 테스트.
-- **청소가 커밋 실패 주문에서 멈춤(2026-11-09 리뷰 R3).** `ExpirePendingOrdersUseCase`는 어느 주문인지 모르는 실패를
-  만나면 순회를 `break`하고, 다음 순회도 커서 0부터 같은 주문에서 멈춘다. 커밋 flush에서 실패하는 주문(예: 좌석 수가
-  많아 `OrderTerminated`가 `serialized_event VARCHAR(4000)`을 넘음, 아래 "주문 좌석 수 상한")이 하나 있으면 그보다 id가
-  큰 만료 주문 전부가 `EXPIRED`·`RELEASED` 알림을 못 받는다. 2026-11-09 `6c0bcec9`가 주문 생성 전 만료 즉시 정리를
-  빼서, 청소 안 된 만료 PENDING이 유일 인덱스로 `E5004`를 내므로 그 주문들의 회원은 그 회차를 다시 주문하지 못한다.
-  후보: `ExpireOrderUseCase.expireNext`의 try 안에서 `flush()`해 주문 id가 붙은 예외로 건너뛰기,
-  `serialized_event`를 TEXT로. 2026-11-18 앞의 것을 `perf/order-expiration-batch`에 구현했다(미병합,
-  [만료 청소 묶음](plans/order-expiration-batch.md) D2). 병합하면 이 항목을 지운다.
 - **주문 청소 쿼리용 인덱스 없음(2026-11-09 리뷰 R2).** 청소는 서버마다 5초마다
   `status=PENDING AND expires_at<=now AND id>? ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED`로 찾는데, `orders`에는
   pk와 `(member_id, performance_id) WHERE status='PENDING'` 유일 인덱스뿐이다(전용 인덱스는 10/26 revert로 사라졌다).
@@ -74,8 +66,9 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
 - **판매 표시 기간 NULL(18).** `Show`의 `@Embedded DisplaySaleWindow`는 두 컬럼이 모두 NULL이면 `null`로 읽히고,
   `saleDisplayStatusAt` 등 getter가 NPE를 내 공연 상세와 목록 페이지가 500이 된다.
 - **주문 좌석 수 상한(13).** `CreateOrderRequest.seatIds`에 `@Size`가 없고 `max_hold_seat_count`는 NULL을 허용한다.
-  좌석이 많으면 `OrderTerminated`가 `serialized_event VARCHAR(4000)`을 넘어 주문 취소·만료가 500으로 롤백된다(만료는
-  위 R3처럼 청소 전체를 멈춘다).
+  좌석이 많으면(약 340석 이상, 추정) 취소의 `OrderTerminated`가 `serialized_event VARCHAR(4000)`을 넘어 취소가 500으로
+  롤백된다. 만료는 2026-11-18부터 주문 id만 담는 `OrdersExpired`를 내서 해당 없다. `OrderTerminated` 필드 축소 대신 이
+  상한으로 막기로 했다(2026-11-18).
 - **찜 개수 인덱스(17).** `LikeRepository.countByLikeTypeAndTargetId`는 `(like_type, target_id)`로 거르지만 인덱스는
   `member_id`로 시작한다. show 스키마에도 `performances.show_id`·`show_genres(show_id)` 보조 인덱스가 없어 공연 상세
   한 번에 인덱스 없는 조회가 4~5번이다(2026-11-09 리뷰 Q3, 엔티티 `@Index`를 지울 때 migration으로 옮기지 않았다).
@@ -84,7 +77,7 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
 - **지운 이벤트 클래스의 미완료 기록(2026-11-09 리뷰 R1).** Modulith는 publication에 이벤트 클래스(`Class<?>`)를 저장하고,
   Hibernate는 그 클래스를 찾지 못하면 조회 전체를 실패시킨다. 지금은 `OrderCreated`를 지웠으므로 운영
   `event_publication`에 그 미완료 행이 하나라도 있으면 이벤트 재처리 전체가 멈춘다. 후보: 운영 행 수 확인(사용자 승인
-  필요), 있으면 정리 migration. `OrderTerminated` 필드 축소(아래 "정해야 할 것")도 같은 확인을 기다린다.
+  필요), 있으면 정리 migration.
 - **스케줄 작업이 WebSocket 브로커 스케줄러에서 돈다(10-28 B2).** WebSocket이 `TaskScheduler` 빈을 등록해 Boot 스케줄러
   풀 설정이 무시되고, 주문 청소·이벤트 재처리·`SeatStatusRelay` 묶음 전송이 그 스케줄러를 같이 쓴다. [스케일 아웃 결정
   목록](plans/scale-out-decisions.md)의 대응 "`spring.task.scheduling.pool.size`를 2로"는 효과가 없다. 후보: `taskScheduler`
@@ -370,9 +363,6 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
   새로 생기면 리뷰에서 보이게 하는 장치다).
 - **OAuth 성공·실패 리다이렉트 설정 합치기.** `application-prod.yml`의 두 URL을 base URL 하나로 합칠 수 있는지는 운영
   `.env` 값을 먼저 봐야 한다.
-- **`OrderTerminated` 필드 축소.** 6개 필드를 `orderId`·`holdKey` 둘로 줄인 커밋이 로컬 브랜치
-  `refactor/order-terminated-fields`에 있다. 직렬화 형식이 바뀌므로 운영 `event_publication`의 미완료 행을 확인한 뒤
-  배포한다(위 R1). 들어가면 R3의 `VARCHAR(4000)` 초과 위험도 사라진다.
 - **seed·KOPIS README 중복.** `seed/README.md`와 KOPIS 도구 README가 같은 절차를 적는다. 추천은 그대로 두기(읽는 사람이 다르다).
 - **하지 않기로 한 단순화.** 감사가 제안했다가 철회한 것은 다시 제안하지 않는다. 15,000석 배치도 응답 클래스 합치기(응답
   +35%), `JwtAccessTokenCodec`을 Nimbus verifier로(만료 경계·오차가 다름), `SeatStatusRelay`를 `@Scheduled`로(스케줄러
