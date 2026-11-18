@@ -170,22 +170,25 @@ pub/sub은 최대 한 번 전달이라 구독이 끊긴 동안의 알림은 다�
 
 ~~~text
 CancelOrderUseCase / ExpireOrderUseCase
-  -> PENDING 주문 row lock
+  -> PENDING 주문 row lock (만료는 최대 100건 묶음)
   -> OrderTerminationService
        -> CANCELED 또는 EXPIRED 전이
        -> 취소면 좌석 임대 기한을 지금으로 당긴다(만료는 기한이 이미 지났다)
           (hold history는 2026-11-09부터 쓰지 않는다)
-       -> 같은 트랜잭션 안에서 OrderTerminated 이벤트 발행
+       -> 같은 트랜잭션 안에서 이벤트 발행: 취소는 주문마다 OrderTerminated,
+          만료는 묶음마다 OrdersExpired(orderIds) 하나(2026-11-18)
   -> DB 커밋 및 connection 반환
-  -> BookingEventListeners.on(OrderTerminated) (@ApplicationModuleListener, 커밋 후, 트랜잭션 없음)
-       -> OrderHoldSnapshotReader: orderId로 필요한 값만 짧은 읽기 트랜잭션에서 완성
-          (seatId→performanceSeatId 매핑도 담아 Redis 작업에서 DB를 재조회하지 않는다)
+  -> BookingEventListeners.on(...) (@ApplicationModuleListener, 커밋 후, 트랜잭션 없음)
+       -> OrderHoldSnapshotReader: 필요한 값만 짧은 읽기 트랜잭션에서 완성
+          (만료 묶음은 주문·좌석을 IN 조회로 한 번에 읽고 hold key도 DB에서 얻는다.
+           seatId→performanceSeatId 매핑도 담아 Redis 작업에서 DB를 재조회하지 않는다)
+       -> 주문마다 아래 해제. 만료 묶음은 한 주문이 실패해도 나머지를 끝내고 마지막에 실패를 던진다
        -> holdStore.release → Lua 한 번:
             -> 좌석별 현재 holdKey가 일치하는 hold만 해제(compare-and-delete), meta 삭제
             -> 현재 hold/selection이 없는 좌석만 RELEASED를 relay 채널에 PUBLISH
 ~~~
 
-같은 `OrderTerminated` publication이 재시도로 다시 전달되면 Redis 해제도 다시 수행한다. 해제는
+같은 publication(`OrderTerminated`, 만료 묶음이면 `OrdersExpired`의 주문 전부)이 재시도로 다시 전달되면 Redis 해제도 다시 수행한다. 해제는
 좌석별 현재 holdKey를 확인하고 일치할 때만 지우므로, 이미 풀린 좌석은 그대로 지나가고 그사이
 다른 사용자가 잡은 선점도 건드리지 않는다. 그래서 해제 완료 여부를 따로 기록하지 않는다.
 해제 호출자는 hold의 전체 좌석을 넘긴다. meta key(`hold:key:%s`)는 값으로 선점한 회원 ID를 저장한다. 선점 Lua가 이 값을 읽어 충돌한 hold가 같은 회원 것인지(`E5004`) 판정한다. 좌석 해제 후 해당 meta를 항상 삭제한다.

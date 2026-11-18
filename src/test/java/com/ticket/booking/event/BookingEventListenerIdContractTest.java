@@ -19,6 +19,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.ticket.booking.OrderTerminated;
+import com.ticket.booking.OrdersExpired;
 import com.ticket.bootstrap.support.BookingE2ETestSupport;
 
 /**
@@ -67,6 +68,29 @@ class BookingEventListenerIdContractTest extends BookingE2ETestSupport {
         assertThat(listenerIdsFor(holdKey))
                 .as("이동 전에 저장된 publication과 매칭되려면 옛 package 문자열이어야 한다")
                 .containsExactly(BookingEventListeners.ORDER_TERMINATED_LISTENER_ID);
+    }
+
+    @Test
+    void OrdersExpired_publication은_고정한_listener_id로_저장되고_완료된다() {
+        // 없는 주문이다. listener는 읽을 주문이 없으면 해제 없이 완료한다 — 여기서는 id 고정과 완료만 본다.
+        final long orderId = MISSING_ORDER_ID + System.nanoTime() % 1_000_000L;
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(status -> eventPublisher.publishEvent(new OrdersExpired(
+                        UUID.randomUUID(), OrdersExpired.SCHEMA_VERSION, List.of(orderId), Instant.now())));
+
+        final String marker = String.valueOf(orderId);
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(5))
+                .until(() -> !listenerIdsFor(marker).isEmpty() && completedCountFor(marker) > 0);
+        assertThat(listenerIdsFor(marker)).containsExactly(BookingEventListeners.ORDERS_EXPIRED_LISTENER_ID);
+    }
+
+    private long completedCountFor(final String marker) {
+        final Number count = new TransactionTemplate(transactionManager).execute(status -> (Number) entityManager
+                .createNativeQuery("select count(*) from event_publication_archive where serialized_event like ?1")
+                .setParameter(1, "%" + marker + "%")
+                .getSingleResult());
+        return count.longValue();
     }
 
     @Test
