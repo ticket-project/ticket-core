@@ -1,6 +1,7 @@
 package com.ticket.booking.order.domain;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -189,6 +190,13 @@ public class Order extends AuditedEntity {
     /** 결제·취소·조회가 다뤄야 할 상태. PENDING이어도 만료 시각이 지났으면 {@code EXPIRED}로 본다. DB 상태는 바꾸지 않는다. */
     public OrderState effectiveStatus(final LocalDateTime now) {
         return isPending() && isExpiredAt(now) ? OrderState.EXPIRED : status;
+    }
+
+    /** 결제까지 남은 시간(초, 1초 미만 버림). 유효한 PENDING일 때만 양수이고, 만료 시각이 지났거나 종료된 주문은 0이다. */
+    public long remainingSeconds(final LocalDateTime now) {
+        return effectiveStatus(now) == OrderState.PENDING
+                ? Duration.between(now, expiresAt).getSeconds()
+                : 0L;
     }
 
     private void validatePending(final String action) {
