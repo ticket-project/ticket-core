@@ -53,7 +53,7 @@ public class JwtAccessTokenCodec implements AccessTokenAuthenticationApi {
     public JwtAccessTokenCodec(final JwtProperties jwtProperties, final Clock clock) {
         this.jwtProperties = Objects.requireNonNull(jwtProperties, "jwtProperties must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
-        final byte[] secret = jwtProperties.getSecretKey().getBytes(StandardCharsets.UTF_8);
+        final byte[] secret = jwtProperties.secretKey().getBytes(StandardCharsets.UTF_8);
         this.acceptedAlgorithms = MACSigner.getCompatibleAlgorithms(secret.length * 8);
         this.signingAlgorithm = strongest(acceptedAlgorithms);
         try {
@@ -67,10 +67,10 @@ public class JwtAccessTokenCodec implements AccessTokenAuthenticationApi {
 
     public String createAccessToken(final Long memberId, final String role) {
         Instant issuedAt = clock.instant();
-        Instant expiresAt = issuedAt.plusSeconds(jwtProperties.getAccessTokenExpirationSeconds());
+        Instant expiresAt = issuedAt.plusSeconds(jwtProperties.accessTokenExpirationSeconds());
 
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                .issuer(jwtProperties.getIssuer())
+                .issuer(jwtProperties.issuer())
                 .subject(String.valueOf(memberId))
                 .claim(ROLE_CLAIM, role)
                 .issueTime(Date.from(issuedAt))
@@ -117,7 +117,7 @@ public class JwtAccessTokenCodec implements AccessTokenAuthenticationApi {
         if (claims.getNotBeforeTime() != null && now.before(claims.getNotBeforeTime())) {
             throw new IllegalArgumentException("JWT is not yet valid");
         }
-        if (!jwtProperties.getIssuer().equals(claims.getIssuer())) {
+        if (!jwtProperties.issuer().equals(claims.getIssuer())) {
             throw new IllegalArgumentException("JWT issuer mismatch");
         }
         String subject = claims.getSubject();

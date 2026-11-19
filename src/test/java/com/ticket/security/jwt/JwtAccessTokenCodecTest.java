@@ -204,11 +204,8 @@ class JwtAccessTokenCodecTest {
     }
 
     private static JwtAccessTokenCodec codec(final String secretKey, final Instant now) {
-        JwtProperties properties = new JwtProperties();
-        properties.setIssuer(ISSUER);
-        properties.setSecretKey(secretKey);
-        properties.setAccessTokenExpirationSeconds(1800L);
-        return new JwtAccessTokenCodec(properties, Clock.fixed(now, ZoneOffset.UTC));
+        return new JwtAccessTokenCodec(
+                new JwtProperties(ISSUER, secretKey, 1800L, 1209600L), Clock.fixed(now, ZoneOffset.UTC));
     }
 
     private static String claims(final String issuer, final String subject, final String role, final String extra) {

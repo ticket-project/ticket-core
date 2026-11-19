@@ -15,14 +15,14 @@ public class JwtAuthTokenIssuer {
     private final RedisRefreshTokenStore refreshTokenStore;
 
     public IssuedAuthTokens issueTokens(final Long memberId, final String role) {
-        final long refreshTokenExpiresIn = jwtProperties.getRefreshTokenExpirationSeconds();
+        final long refreshTokenExpiresIn = jwtProperties.refreshTokenExpirationSeconds();
         final String accessToken = jwtAccessTokenCodec.createAccessToken(memberId, role);
         final String refreshToken = refreshTokenStore.createRefreshToken(memberId, refreshTokenExpiresIn);
 
         return new IssuedAuthTokens(
                 accessToken,
                 refreshToken,
-                jwtProperties.getAccessTokenExpirationSeconds(),
+                jwtProperties.accessTokenExpirationSeconds(),
                 refreshTokenExpiresIn,
                 memberId);
     }
