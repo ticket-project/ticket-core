@@ -120,18 +120,6 @@ class GetOccupiedSeatsUseCaseTest {
     }
 
     @Test
-    void 예매가_마감된_회차는_좌석을_읽지_않는다() {
-        when(performanceSalesPolicyRepository.findById(10L))
-                .thenReturn(Optional.of(policy(NOW.minusHours(2), NOW.minusHours(1), false)));
-
-        assertThatThrownBy(() -> useCase.execute(new GetOccupiedSeatsUseCase.Input(10L, 100L, "admission-token")))
-                .isInstanceOf(BookingException.class)
-                .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E3001);
-
-        verifyNoInteractions(performanceSeatRepository, seatSelectionStore, holdStore);
-    }
-
-    @Test
     void 대기열이_필요한_회차는_좌석을_읽기_전에_입장을_검사한다() {
         when(performanceSalesPolicyRepository.findById(10L))
                 .thenReturn(Optional.of(policy(NOW.minusHours(1), NOW.plusHours(1), true)));

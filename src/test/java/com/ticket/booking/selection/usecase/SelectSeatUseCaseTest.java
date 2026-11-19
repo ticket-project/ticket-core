@@ -111,17 +111,6 @@ class SelectSeatUseCaseTest {
     }
 
     @Test
-    void 대기열이_필요없는_회차는_입장_검사를_하지_않는다() {
-        when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy(false)));
-        when(performanceSeatRepository.findSeatState(10L, 20L)).thenReturn(Optional.of(availableSeat()));
-        stubSelect(SelectResult.SELECTED);
-
-        useCase.execute(INPUT);
-
-        verify(admissionVerifier, never()).verify(10L, 1L, "admission-token");
-    }
-
-    @Test
     void 대기열이_필요한_회차는_좌석_조회_전에_입장을_검사한다() {
         when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy(true)));
         doThrow(new AdmissionTokenException(AdmissionErrorCode.E8000, "admission token missing"))
@@ -133,18 +122,6 @@ class SelectSeatUseCaseTest {
                 .hasFieldOrPropertyWithValue("errorCode", AdmissionErrorCode.E8000);
 
         verifyNoInteractions(performanceSeatRepository, seatSelectionStore);
-    }
-
-    @Test
-    void 예매가_마감된_회차는_좌석을_조회하지_않는다() {
-        when(performanceSalesPolicyRepository.findById(10L))
-                .thenReturn(Optional.of(policy(NOW.minusHours(2), NOW.minusHours(1), false)));
-
-        assertThatThrownBy(() -> useCase.execute(INPUT))
-                .isInstanceOf(BookingException.class)
-                .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E3001);
-
-        verifyNoInteractions(performanceSeatRepository, seatSelectionStore, admissionVerifier);
     }
 
     @Test

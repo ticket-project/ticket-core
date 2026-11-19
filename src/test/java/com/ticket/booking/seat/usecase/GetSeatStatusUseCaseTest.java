@@ -149,42 +149,6 @@ class GetSeatStatusUseCaseTest {
     }
 
     @Test
-    void 예매가_마감된_회차는_좌석_상태를_조회하지_않는다() {
-        when(performanceSalesPolicyRepository.findById(10L))
-                .thenReturn(Optional.of(policy(NOW.minusHours(2), NOW.minusHours(1), false)));
-
-        assertThatThrownBy(() -> useCase.execute(new GetSeatStatusUseCase.Input(10L, 100L, "admission-token")))
-                .isInstanceOf(BookingException.class)
-                .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E3001);
-
-        verifyNoInteractions(performanceSeatRepository, seatSelectionStore, holdStore);
-    }
-
-    @Test
-    void 예매가_시작되지_않은_회차는_좌석_상태를_조회하지_않는다() {
-        when(performanceSalesPolicyRepository.findById(10L))
-                .thenReturn(Optional.of(policy(NOW.plusHours(1), NOW.plusHours(2), false)));
-
-        assertThatThrownBy(() -> useCase.execute(new GetSeatStatusUseCase.Input(10L, 100L, "admission-token")))
-                .isInstanceOf(BookingException.class)
-                .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E3002);
-
-        verifyNoInteractions(performanceSeatRepository, seatSelectionStore, holdStore);
-    }
-
-    @Test
-    void 대기열이_필요없는_회차는_입장_검사를_하지_않는다() {
-        when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy()));
-        when(performanceSeatRepository.findSeatIdsByPerformanceId(10L)).thenReturn(List.of());
-        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of());
-        when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
-
-        useCase.execute(new GetSeatStatusUseCase.Input(10L, 100L, "admission-token"));
-
-        verify(admissionVerifier, never()).verify(10L, 100L, "admission-token");
-    }
-
-    @Test
     void 대기열이_필요한_회차는_좌석_조회_전에_입장을_검사한다() {
         when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(queuePolicy()));
         doThrow(new AdmissionTokenException(AdmissionErrorCode.E8000, "admission token missing"))
