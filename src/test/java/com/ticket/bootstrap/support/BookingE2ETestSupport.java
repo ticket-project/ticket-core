@@ -2,10 +2,7 @@ package com.ticket.bootstrap.support;
 
 import static org.assertj.core.api.Assertions.fail;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -147,28 +144,5 @@ public abstract class BookingE2ETestSupport extends CoreApplicationTestSupport {
 
     protected String createOrderBody(final long seatId) {
         return "{\"performanceId\":" + PERFORMANCE_ID + ",\"seatIds\":[" + seatId + "]}";
-    }
-
-    // 비동기 대기 -----------------------------------------------------------
-
-    /** 커밋 후 처리는 요청 스레드 밖에서 끝난다. 고정 sleep은 느리거나 불안정하므로 조건을 폴링한다. */
-    protected void pollUntil(final String what, final Duration timeout, final BooleanSupplier condition) {
-        final Instant deadline = Instant.now().plus(timeout);
-        while (Instant.now().isBefore(deadline)) {
-            if (condition.getAsBoolean()) {
-                return;
-            }
-            sleepBriefly();
-        }
-        fail(what + " 조건이 " + timeout + " 안에 만족되지 않았다");
-    }
-
-    private void sleepBriefly() {
-        try {
-            Thread.sleep(50L);
-        } catch (final InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("대기 중 인터럽트", interrupted);
-        }
     }
 }
