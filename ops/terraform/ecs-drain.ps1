@@ -47,8 +47,13 @@ while ($true) {
     foreach ($asg in $asgList) {
         foreach ($id in (Get-Instances $asg "?LifecycleState=='Terminating:Wait'")) {
             # ECS may finish the same hook first; a second CONTINUE then fails and is fine to ignore.
-            & aws autoscaling complete-lifecycle-action --region $Region --auto-scaling-group-name $asg --lifecycle-hook-name $Hook `
-                --instance-id $id --lifecycle-action-result CONTINUE 2>$null
+            # PowerShell 5.1 turns native stderr into a terminating error under "Stop" even with 2>$null
+            # (2026-11-19 off apply failed here), so this one call runs in a child scope with "Continue".
+            & {
+                $ErrorActionPreference = "Continue"
+                & aws autoscaling complete-lifecycle-action --region $Region --auto-scaling-group-name $asg --lifecycle-hook-name $Hook `
+                    --instance-id $id --lifecycle-action-result CONTINUE 2>$null
+            }
             "$(Get-Date -Format HH:mm:ss) $id hook CONTINUE (exit $LASTEXITCODE)"
         }
         $left += (Get-Instances $asg "").Count
