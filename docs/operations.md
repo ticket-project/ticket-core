@@ -137,7 +137,7 @@ capacity-log P-015). 이 스레드는 요청과 같은 Hikari 풀에서 연결�
 | `performanceSeatIds` | booking 회차 판매 편성 좌석 ID(`PerformanceSeatIdsReader`) | 쓴 뒤 10분 | 좌석 150,000개(무게) | 편성에 더한 좌석이 좌석 상태 응답에 최대 10분 없다 |
 | `seatAvailabilityBits` | booking 회차 좌석 가용 비트(`SeatAvailabilityBitsReader`) | 쓴 뒤 1초 | 64개 | 좌석 화면 표시가 최대 1초 늦다. 판정에는 쓰지 않는다 |
 | `occupiedSeats` | booking 회차 점유 좌석 번호 목록(`OccupiedSeatsReader`) | 쓴 뒤 1초 | 64개 | 좌석 화면 표시가 최대 1초 늦다. 판정에는 쓰지 않는다 |
-| `showVenueLayout` | show 공연장 이름·좌석 그림 크기(`ShowVenueLayoutReader`) | 쓴 뒤 10분 | 100개 | 화면에 최대 10분 옛 값이 보인다 |
+| `showVenueLayout` | show 공연장 이름·좌석 그림 크기(`GetShowVenueLayoutUseCase`) | 쓴 뒤 10분 | 100개 | 화면에 최대 10분 옛 값이 보인다 |
 
 모든 캐시가 `recordStats()`를 켰지만 `/actuator/prometheus`에 `cache_*` 지표가 나오는지는 실행으로 확인하지 않았다.
 운영 측정에서 판매 정책 캐시(`sync = true`)가 채워지기를 기다리는 주문 스레드가 연결을 쥐고, 캐시를 채우는 스레드는 연결을
