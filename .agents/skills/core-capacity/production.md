@@ -164,7 +164,19 @@ ECS 환경([ops/terraform](../../../ops/terraform/README.md))의 Core는 비공�
 | 첫 FAIL의 원인이 Core CPU 포화가 아님(오류 응답, DB·Redis 대기, 멈춤 등) | 한계가 아니라 고칠 병목일 수 있어 사용자가 정한다(SKILL.md의 역할 분담) |
 | 켜기·확인(1~5)이 실패 | 환경이 측정 조건과 다르다 |
 
-첫 FAIL의 원인이 Core CPU 포화(사용자당 CPU가 앞 부하와 비슷하고 Core CPU가 90% 이상)면 그 값을 한계로 보고 멈추지 않고 좁히기로 간다.
+첫 FAIL의 원인이 Core CPU 포화(사용자당 CPU가 앞 부하와 비슷하고 아래 "포화 판단"에서 포화)면 그 값을 한계로 보고 멈추지 않고 좁히기로 간다.
+포화가 아니면(짧은 멈춤) 한계로 치지 않고 재현으로 가른다.
+
+**포화 판단**은 Datadog 컨테이너 지표로 한다. `core-metrics.tsv`·`summary.json`의 `processCpuMax`는 Core 안의 actuator를 긁어서,
+요청 스레드가 다 찬 포화 구간에는 늦은 값·`TIMEOUT`을 남긴다(gatling P-046). 포화 전 구간에만 쓴다.
+
+- 창: `summary.json`의 `client.injectionWindowUtc`(첫 입장~마지막 입장). 표본은 15초마다 찍히고 시각 T의 값은 T 앞 15초를 덮으므로
+  T가 `시작+12초 ~ 끝+12초`인 표본을 평균한다(30초 실행이면 2~3개).
+- CPU 대기: `avg:container.cpu.partial_stall{ecs_container_name:ticket-be} by {host}`(ns/초, 1e7로 나누면 %). 가장 바쁜 태스크 값으로 본다.
+- CPU 사용: `avg:container.cpu.usage{ecs_container_name:ticket-be} by {host}`(나노코어, 1e9로 나누면 코어. 서버는 2 vCPU).
+- 판정: CPU 대기 70% 이상이면 **포화**, 40% 미만이면 **포화 아님**(짧은 멈춤), 그 사이는 **애매**해 재현·3분 실행으로 가른다.
+  근거는 11-17~19 30초 실행의 FAIL 24개다. 포화 16개는 CPU 대기 71~95%·CPU 1.44~1.75코어, 포화 아님 4개는 28~37%, 애매 4개는 52~69%였다(gatling P-053).
+- 직접 보려면: Datadog Metrics Explorer에 위 두 쿼리를 넣고 시간을 실행 창(+15초)으로 맞춘다.
 
 **끄기**(사용자 지시 때): `terraform apply -auto-approve -input=false -var on=false`. DNS가 원래 A 레코드로 돌아가고 부하 발생기도 꺼진다.
 30분 뒤에도 ECS 서버가 남으면 [ops/terraform README](../../../ops/terraform/README.md)대로 직접 끈다.

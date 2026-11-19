@@ -134,7 +134,7 @@ capacity-log README의 문제 목록, 가장 최근 일지, `../gatling-test/dis
 | 무엇 | 어디서 |
 | --- | --- |
 | 사용자가 겪은 응답 시간 | 결과 폴더의 summary.md, Gatling 리포트 `coreadmissioncapacitysimulation-*/index.html`의 "Response Time Percentiles over Time" |
-| 초마다 연결·스레드·CPU | `core-metrics.tsv`(엑셀로 연다). `hikari_pending` > 0이면 연결 줄, `tomcat_busy` 200이면 요청 스레드가 다 찼다 |
+| 초마다 연결·스레드·CPU | `core-metrics.tsv`(엑셀로 연다). `hikari_pending` > 0이면 연결 줄, `tomcat_busy` 200이면 요청 스레드가 다 찼다. 포화 구간 값은 늦거나 빠지니 포화 여부는 Datadog으로 본다([production.md](production.md) "포화 판단") |
 | 구간 평균(연결 사용·대기, 저장소 메서드) | `prometheus-before.txt`와 `-after.txt`에서 지표 이름을 검색해 `_sum`·`_count`를 after − before로 뺀다 |
 | 스레드가 무엇을 기다리나 | 진단 실행의 `thread-dump-<n>.txt`. `HikariPool.getConnection`(연결 대기), `org.redisson`(Redis) 등을 검색해 세고, 바로 아래 `com.ticket` 줄이 코드 위치다 |
 | Redis | 결과 폴더의 `redis/` 전후 INFO, `docker exec ticket-redis redis-cli SLOWLOG GET 10` |
