@@ -45,10 +45,10 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   용도 토큰이 통과할 수 있다(queue 쪽 키 공유 여부는 확인하지 못함). 후보: `aud` 발급·검증.
 - **운영 노출.** `/actuator/prometheus`와 Swagger가 permitAll이고 management 포트가 앱 포트와 같다. nginx 차단 여부는
   확인하지 못했다.
-- **CI/CD.** `deploy.yml`이 태그로만 고정한 `appleboy/ssh-action`에 `SSH_KEY`를 넘기고 호스트 fingerprint를 검증하지
-  않는다. 서버에는 push 권한이 있는 Docker Hub 자격 증명으로 로그인한다. 배포 secret에 environment 보호가 없어 아무
-  브랜치에서나 운영 배포를 부를 수 있다(2026-11-09 리뷰 D1). Dependabot, Gradle wrapper 검증, `distributionSha256Sum`도
-  없다(10-28 P2-7). 후보: 액션 커밋 SHA 고정, fingerprint, 읽기 전용 토큰, digest 배포, environment `production`(master만).
+- **CI/CD.** 배포 workflow에 environment 보호가 없어 아무 브랜치에서나 운영 배포를 부를 수 있다(2026-11-09 리뷰 D1, ECR·OIDC
+  전환 뒤 OIDC 역할의 브랜치 제한은 다시 확인하지 않음). Dependabot, Gradle wrapper 검증, `distributionSha256Sum`도
+  없다(10-28 P2-7). 옛 EC2 SSH 배포(`appleboy/ssh-action`, Docker Hub 자격 증명)는 2026-11-19에 지웠다. 후보: 액션 커밋
+  SHA 고정, environment `production`(master만).
 
 ### 바로 고칠 결함
 
@@ -119,7 +119,6 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   ([운영](operations.md)의 종료 설명도 같다). 후보: 리스너가 Boot의 `applicationTaskExecutor`를 쓰게 하거나 주석을 고친다.
 - **공연 조회 상한(10-28 Q3-5, 2026-11-09 리뷰 N8).** 공연 상세(`GetShowDetailUseCase`)가 지난 회차까지 개수 상한 없이
   돌려주고, 공연 검색어(`ShowSearchRequest`)에 길이 상한이 없다.
-- **공연 목록 장르 조인(10-12 M16).** `ShowQuerydslRepository`의 목록 조회가 장르 필터가 없어도 장르 3중 조인 + `GROUP BY`를 한다.
 - **이벤트 archive 정리(10-28 Q3-6).** `EventPublicationMaintenance`의 매일 03시 archive 삭제가 `completion_date` 인덱스 없이
   모든 인스턴스에서 동시에 돈다.
 - **캐시 상한(2026-11-09 리뷰 Q4, 다시 확인 안 함).** 공연장 좌석 등 새 Caffeine 캐시 상한이 대형 공연장 4개·회차 10개
@@ -167,15 +166,6 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   `DD_INTEGRATION_CHECK_STATUS_ENABLED=true`를 넣었다. 아직 `apply`하지 않았다.
 - 남은 일: 다음 `apply -var on=true` 뒤 알림 상태가 No Data에서 OK로 바뀌고 그룹(`host`·`check`)이 생기는지 확인한 뒤 이 항목을 지운다.
 
-### `architectureTest`가 `ArchitectureRulesTest`의 규칙을 돌리지 않는다
-
-- 사실: `src/test/java/com/ticket/ArchitectureRulesTest.java`에 JUnit `@Tag("architecture")`만 있고 ArchUnit
-  `@ArchTag`가 없다. ArchUnit JUnit 엔진은 `@ArchTag`만 읽으므로 `architectureTest`(`includeTags 'architecture'`)에서는
-  `@Test` 6개만 돌고 `@ArchTest` 규칙 12개(계층 방향, api 순수성 등)는 돌지 않는다. 2026-10-25에 실행해 6건만 도는 것을
-  확인했다. 태그 필터가 없는 전체 `test`와 CI에서는 돈다.
-- 영향: AGENTS.md·skill·`build.gradle` 주석이 안내하는 대로 `architectureTest`만 돌리면 계층 규칙이 검증됐다고 믿게 된다.
-- 후보: `@ArchTag("architecture")`를 함께 붙이고 `architectureTest` 실행 건수가 늘었는지 확인한다.
-
 ### 로컬 compose의 Core가 default 프로파일로 떠서 Flyway가 꺼진다
 
 - 사실: `docker-compose-local.yml`의 `core` 서비스, `Dockerfile`, `application.yml`, `../local-env/ticket-core.env`
@@ -202,7 +192,8 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
 ### 회차 표시값 10분 캐시 사이에 등급이 추가되면 주문이 500이 된다
 
 - 사실: `PerformanceSaleHeaderReader`는 등급 표시값까지 회차별 10분 캐시한다. 그 사이 등급이 추가되면 등급별 잔여석
-  응답에서 빠지고, 그 등급 좌석의 주문은 `PendingOrderCreator`가 등급 표시값을 찾지 못해 `IllegalStateException`(500)이 된다.
+  응답에서 빠지고, 그 등급 좌석의 주문은 `PendingOrderCreator`가 등급 표시값을 찾지 못해 `IllegalStateException`(500)이 된다. 회차 배치도
+  (`/performances/{id}/seat-map`)도 같은 캐시를 읽어(2026-11-19) 그 등급 좌석이 빠진다.
 - 영향: 지금은 등급을 바꾸는 관리 기능이 없어 낮다. 관리 기능을 만들 때 캐시 무효화를 함께 정한다.
 
 ### 테스트가 이름이나 주석이 말하는 것을 검증하지 않는다
@@ -213,19 +204,13 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
 
 ### 쓰이지 않는 테스트 대역
 
-- `LikeModuleTests`·`ShowModuleTests`의 `MemberLookupApi` mock은 쓰는 bean이 없다. booking·like·venue 모듈 테스트의
-  `JPAQueryFactory` mock도 해당 모듈 production 코드가 쓰지 않는다.
+- `LikeModuleTests`·`ShowModuleTests`의 `MemberLookupApi` mock은 쓰는 bean이 없다. like·venue 모듈 테스트의
+  `JPAQueryFactory` mock도 해당 모듈 production 코드가 쓰지 않는다(booking은 2026-11-19에 지웠다).
 
 ### 이슈 템플릿이 꺼진 Discussions로 안내한다
 
 - 사실: `.github/ISSUE_TEMPLATE/config.yml`이 Discussions 링크를 두지만 저장소는 `has_discussions: false`다.
 - 후보: 링크를 지우거나 Discussions를 켠다.
-
-### 로컬 2대 compose만 바꿔도 운영 배포가 된다
-
-- 사실: `deploy.yml`의 `paths-ignore`에 `docker-compose-local.yml`은 있지만 `docker-compose-local-2nodes.yml`은 없다.
-- 영향: 로컬 측정용 파일만 고친 master push가 운영 배포를 부른다.
-- 후보: `paths-ignore`에 더한다.
 
 ### booking·seat Redis 저장소가 서로와 websocket에 기댄다(10-28 A1)
 
@@ -235,7 +220,7 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
 
 ### 계층 폴더와 맞지 않는 클래스(10-28 A2·A3·S1)
 
-- 사실: `booking/seat/port`에는 record(`SeatStatusEvent`) 하나만 있다. 조회 조립인 `SeatOccupancy`와 `SeatSelectionService`가
+- 사실: `booking/seat/port`에는 record(`SeatStatusEvent`) 하나만 있다. 조회 조립인 `SeatOccupancy`가
   `domain` 폴더에 있다. `ShowQuerydslRepository`(약 590줄, persistence)가 `show.usecase` 타입 8개를 import해 의존 방향이
   거꾸로다.
 - 후보: 폴더를 옮기고 [아키텍처](architecture.md)의 계층 설명과 맞춘다. ArchUnit 규칙이 이 방향을 막지 않는 이유도 확인한다.
@@ -323,7 +308,7 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
   만료 시각). 모든 인스턴스가 1초마다 Lua로 최대 100개 꺼내며 지우고(꽉 차면 바로 다시), 비어 있는 좌석만 relay로
   `DESELECTED`. 꺼낸 뒤 죽으면 그 알림은 버린다. 좌석 해제·주문 생성 때 장부 항목은 지우지 않는다.
 - **좌석 락과 relay 발행 위치(2026-10-28).** 좌석 락을 걷어내고, 상태 변경·만료 장부 등록·relay `PUBLISH`를 스크립트
-  하나에서 한다([좌석 분산 락 다시 설계하기](plans/seat-lock-redesign.md) C안). 구현했고 락 패키지는 `004b66b1`에서 지웠다. gatling-test의 `E6003`
+  하나에서 한다([ADR 0022](adr/0022-seat-status-relay-and-single-expiration-claim.md)). 구현했고 락 패키지는 `004b66b1`에서 지웠다. gatling-test의 `E6003`
   판정 규칙을 함께 고친다. 선점 인덱스도 `RSetCache`에서 선택 인덱스와 같은 일반 Sorted Set(Redis `TIME` 기준)으로 바꾼다.
 - **관측 지표(2026-10-28, 계획 6절).** 청소 지연, 좌석 장부 적체, relay 전달 큐(`executor_queued_tasks`), 늦은 승인 자동
   취소 건수를 본다. 임계값은 구현·부하 측정 뒤에 정한다. 좌석 전체 재동기화 주기는 D2-5에서 보류, Redis 클러스터 대응은
@@ -359,10 +344,13 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
 
 ### 과잉 설계 감사(2026-11-09)에서 남은 결정
 
+- **3차 감사(2026-11-18).** C(바로 적용)·D(테스트)·E(빌드·ops·문서)는 2026-11-19에 적용했다. A(공개 API 삭제 — 제품 결정),
+  B(ADR 의도), F(운영 확인 먼저)와 적용 중 건너뛴 것은 [감사 보고서](plans/ponytail-audit-2026-11-18.md)의 "적용 결과"에 있다.
+- **좌석 선택 저장소의 회원 키를 `Long`으로.** `SeatSelectionStore`가 회원을 문자열로 받아 use case 3곳이
+  `memberId.toString()`을 한다. `releaseIfOwned`의 `@Nullable deselected`도 테스트만 null을 넘긴다. 둘 다
+  `bootstrap/CoreRedisIntegrationTest`가 문자열 키·null 이벤트를 직접 넘겨 함께 고쳐야 해서 3차 감사 적용(C10)에서 미뤘다.
 - **`ModularityTests`의 승인 DAG.** 모듈 의존을 손으로 적은 목록과 대조하는 테스트를 남길지 정한다. 추천은 유지(의존이
   새로 생기면 리뷰에서 보이게 하는 장치다).
-- **OAuth 성공·실패 리다이렉트 설정 합치기.** `application-prod.yml`의 두 URL을 base URL 하나로 합칠 수 있는지는 운영
-  `.env` 값을 먼저 봐야 한다.
 - **seed·KOPIS README 중복.** `seed/README.md`와 KOPIS 도구 README가 같은 절차를 적는다. 추천은 그대로 두기(읽는 사람이 다르다).
 - **하지 않기로 한 단순화.** 감사가 제안했다가 철회한 것은 다시 제안하지 않는다. 15,000석 배치도 응답 클래스 합치기(응답
   +35%), `JwtAccessTokenCodec`을 Nimbus verifier로(만료 경계·오차가 다름), `SeatStatusRelay`를 `@Scheduled`로(스케줄러
@@ -387,8 +375,9 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
   `CapacityProviderReservation`이 100에 머물러 서버 3대를 직접 종료했다. 원인을 찾는다. 수동 절차는 [Terraform README](../ops/terraform/README.md).
 - **Terraform 밖 자원.** 기본 VPC, RDS 본체, ECR 저장소, SSM 비밀값은 콘솔에서 바꾸면 기록이 남지 않는다. 가져올지 정한다.
 - **Datadog 에이전트 이미지 버전 고정.** 태스크 정의가 `public.ecr.aws/datadog/agent:7`이라 켤 때마다 7.x 부 버전이 바뀔 수 있다.
-- **옛 EC2 배포 job 정리.** Core·queue `deploy.yml`의 SSH 배포는 `legacy_ec2` 수동 실행 때만 돈다. 옛 서버를 없애면 job과
-  저장소 비밀값(SSH 키, 서버 주소, Docker Hub 비밀번호)을 지운다(E-11-3).
+- **옛 EC2 배포 secret 정리.** Core 옛 EC2를 종료해 `deploy.yml`의 SSH 배포 job은 2026-11-19에 지웠다. 저장소 secret
+  `DOCKER_USERNAME`·`DOCKER_PASSWORD`·`HOST_IP`·`SSH_KEY`를 GitHub에서 지운다. queue `deploy.yml`의 같은 job은 queue 서버를
+  없앨 때 정리한다(E-11-3).
 - **켜 둔 채 FE·scheduler 배포.** t3.small은 awsvpc 태스크가 2개뿐이라 misc 최대 2대로 자리를 뒀지만, 2026-11-17 켤 때
   scheduler 배포가 겹쳐 서버 2대에 하나씩 나뉜 채 남았다. Core만 잴 때 scheduler를 0으로 둘지 정한다.
 - **수동 구성 문서에 이번에 겪은 것 반영.** 새 보안 그룹의 아웃바운드 규칙이 비면 서버가 ECS에 등록되지 못한다. DAEMON

@@ -101,8 +101,8 @@ Repository에도 그대로 걸린다. `endpoint`가 use case를 건너뛰고 Rep
   `findGenreNames`·`findGrades`·`findPriceSummary`·`findPerformanceDates`·`findPerformer` 조각만
   주고 `GetShowDetailUseCase`가 Output을 직접 만든다. query 개수는 그대로다.
 - **`booking.order.persistence.OrderQueryRepository`(결정 §2)와 `booking.order.query` package
-  (§하지 않은 것)가 사라졌다.** 주문 상세·상태는 `OrderRepository`의 Spring Data `@Query`
-  (`join fetch o.orderSeats`)로 `Order` 엔티티를 받아 use case가 Output을 만든다. 조회 Repository는
+  (§하지 않은 것)가 사라졌다.** 주문 상세·상태는 `OrderRepository`의 Spring Data 파생 쿼리
+  (`@EntityGraph(attributePaths = "orderSeats")`, 2026-11-19 `join fetch`에서 바꿈)로 `Order` 엔티티를 받아 use case가 Output을 만든다. 조회 Repository는
   6개에서 5개가 됐다(`ArchitectureRulesTest.APPROVED_QUERY_REPOSITORIES`도 그에 맞는다).
 - **남은 `query` package는 `show.query`와 `booking.seat.query` 둘이다.**
 - `PerformanceQueryRepository`에는 grade projection 2개만 Querydsl로 남았고, 나머지 고정 조회는
