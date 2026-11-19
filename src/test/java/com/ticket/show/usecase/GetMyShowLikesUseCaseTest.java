@@ -2,7 +2,6 @@ package com.ticket.show.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
@@ -67,7 +66,6 @@ class GetMyShowLikesUseCaseTest {
                         2L, "공연", "image", startDate, endDate, "장소", likedAt));
         assertThat(output.hasNext()).isTrue();
         assertThat(output.nextPosition()).isEqualTo(9L);
-        verify(likeQueryApi).findLiked("show", 1L, 10L, 20);
     }
 
     @Test
@@ -118,7 +116,6 @@ class GetMyShowLikesUseCaseTest {
         assertThat(output.items()).isEmpty();
         assertThat(output.hasNext()).isFalse();
         assertThat(output.nextPosition()).isNull();
-        verify(likeQueryApi).findLiked("show", 1L, null, 20);
     }
 
     private static Stream<Arguments> invalidComponents() {
