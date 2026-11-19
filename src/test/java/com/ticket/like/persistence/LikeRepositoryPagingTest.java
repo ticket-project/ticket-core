@@ -80,7 +80,7 @@ class LikeRepositoryPagingTest extends ReadRepositoryTestSupport {
     @Test
     void 같은_회원이_같은_대상을_두_번_찜하면_무결성_위반이다() {
         assertThatThrownBy(() -> {
-                    likeRepository.like(MEMBER_ID, LikeType.SHOW, TARGET_1);
+                    likeRepository.save(new Like(MEMBER_ID, LikeType.SHOW, TARGET_1));
                     flushAndClear();
                 })
                 .isInstanceOf(DataIntegrityViolationException.class);
