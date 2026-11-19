@@ -39,7 +39,7 @@ import com.ticket.booking.salespolicy.domain.QueuePolicy;
 import com.ticket.booking.salespolicy.usecase.PerformanceSaleFinder;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.domain.PerformanceSeatState;
-import com.ticket.booking.seat.domain.PerformanceSeatStateRow;
+import com.ticket.booking.seat.domain.PerformanceSeatIdRow;
 import com.ticket.booking.seat.domain.SeatOccupancy;
 import com.ticket.booking.seat.usecase.GetSeatStatusUseCase.SeatStatus;
 import com.ticket.booking.selection.domain.SeatSelectionStore;
@@ -84,10 +84,10 @@ class GetSeatStatusUseCaseTest {
     @Test
     void redis가_점유중인_available_좌석은_occupied로_변환한다() {
         when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy()));
-        when(performanceSeatRepository.findStatesByPerformanceId(10L))
+        when(performanceSeatRepository.findSeatIdsByPerformanceId(10L))
                 .thenReturn(List.of(
-                        new PerformanceSeatStateRow(101L, 1L, PerformanceSeatState.AVAILABLE),
-                        new PerformanceSeatStateRow(102L, 2L, PerformanceSeatState.AVAILABLE)));
+                        new PerformanceSeatIdRow(101L, 1L),
+                        new PerformanceSeatIdRow(102L, 2L)));
         when(performanceSeatRepository.findReservedSeatIds(10L)).thenReturn(List.of(2L));
         when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of(1L));
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
@@ -104,11 +104,11 @@ class GetSeatStatusUseCaseTest {
 
     @Test
     void redis_점유좌석이_없으면_판매_확정_좌석만_occupied로_반환한다() {
-        List<PerformanceSeatStateRow> dbStates = List.of(
-                new PerformanceSeatStateRow(101L, 1L, PerformanceSeatState.AVAILABLE),
-                new PerformanceSeatStateRow(102L, 2L, PerformanceSeatState.AVAILABLE));
+        List<PerformanceSeatIdRow> dbStates = List.of(
+                new PerformanceSeatIdRow(101L, 1L),
+                new PerformanceSeatIdRow(102L, 2L));
         when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy()));
-        when(performanceSeatRepository.findStatesByPerformanceId(10L)).thenReturn(dbStates);
+        when(performanceSeatRepository.findSeatIdsByPerformanceId(10L)).thenReturn(dbStates);
         when(performanceSeatRepository.findReservedSeatIds(10L)).thenReturn(List.of(2L));
         when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of());
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
@@ -127,12 +127,12 @@ class GetSeatStatusUseCaseTest {
     void DB에_존재하는_좌석은_상태를_생략하지_않고_그대로_노출한다() {
         // 정적 seat-map(GetPerformanceSeatMapUseCase)과 같은 회차 좌석 편성을 원본으로 쓰므로, 여기 나타난 좌석을
         // 응답에서 누락시키면 클라이언트가 그 좌석을 AVAILABLE로 잘못 추정할 수 있다.
-        List<PerformanceSeatStateRow> dbStates = List.of(
-                new PerformanceSeatStateRow(101L, 1L, PerformanceSeatState.AVAILABLE),
-                new PerformanceSeatStateRow(102L, 2L, PerformanceSeatState.RESERVED),
-                new PerformanceSeatStateRow(103L, 3L, PerformanceSeatState.AVAILABLE));
+        List<PerformanceSeatIdRow> dbStates = List.of(
+                new PerformanceSeatIdRow(101L, 1L),
+                new PerformanceSeatIdRow(102L, 2L),
+                new PerformanceSeatIdRow(103L, 3L));
         when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy()));
-        when(performanceSeatRepository.findStatesByPerformanceId(10L)).thenReturn(dbStates);
+        when(performanceSeatRepository.findSeatIdsByPerformanceId(10L)).thenReturn(dbStates);
         when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of());
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
 
@@ -175,7 +175,7 @@ class GetSeatStatusUseCaseTest {
     @Test
     void 대기열이_필요없는_회차는_입장_검사를_하지_않는다() {
         when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy()));
-        when(performanceSeatRepository.findStatesByPerformanceId(10L)).thenReturn(List.of());
+        when(performanceSeatRepository.findSeatIdsByPerformanceId(10L)).thenReturn(List.of());
         when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of());
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
 

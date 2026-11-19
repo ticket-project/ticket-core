@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 
+import com.ticket.booking.seat.domain.PerformanceSeatIdRow;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.shared.api.CacheNames;
 
@@ -27,12 +28,8 @@ import lombok.RequiredArgsConstructor;
 public class PerformanceSeatIdsReader {
     private final PerformanceSeatRepository performanceSeatRepository;
 
-    public record SeatIds(Long performanceSeatId, Long seatId) {}
-
     @Cacheable(cacheNames = CacheNames.PERFORMANCE_SEAT_IDS, key = "#performanceId", sync = true)
-    public List<SeatIds> read(final long performanceId) {
-        return performanceSeatRepository.findStatesByPerformanceId(performanceId).stream()
-                .map(row -> new SeatIds(row.performanceSeatId(), row.seatId()))
-                .toList();
+    public List<PerformanceSeatIdRow> read(final long performanceId) {
+        return performanceSeatRepository.findSeatIdsByPerformanceId(performanceId);
     }
 }
