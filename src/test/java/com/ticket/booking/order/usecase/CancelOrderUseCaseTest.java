@@ -67,7 +67,7 @@ class CancelOrderUseCaseTest {
         order.addOrderSeat(501L, 42L, BigDecimal.TEN, "R", "R석", "1F 가구역 A열 1번");
         order.addOrderSeat(502L, 43L, BigDecimal.TEN, "R", "R석", "1F 가구역 A열 2번");
         final LocalDateTime expectedNow = LocalDateTime.of(2026, 3, 15, 10, 0);
-        when(orderRepository.findByOrderKeyAndMemberIdForUpdate("order-key", 1L))
+        when(orderRepository.findForUpdateByOrderKeyAndMemberId("order-key", 1L))
                 .thenReturn(Optional.of(order));
 
         service.execute(new OrderKeyInput("order-key", 1L));
@@ -88,7 +88,7 @@ class CancelOrderUseCaseTest {
 
     @Test
     void 본인_주문이_없으면_권한예외를_던진다() {
-        when(orderRepository.findByOrderKeyAndMemberIdForUpdate("missing", 1L)).thenReturn(Optional.empty());
+        when(orderRepository.findForUpdateByOrderKeyAndMemberId("missing", 1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.execute(new OrderKeyInput("missing", 1L)))
                 .isInstanceOf(BookingException.class)
@@ -99,7 +99,7 @@ class CancelOrderUseCaseTest {
     void 결제_대기가_아닌_주문은_취소를_거절한다() {
         final Order order = createOrder(10L, 100L, "hold-key");
         ReflectionTestUtils.setField(order, "status", OrderState.CANCELED);
-        when(orderRepository.findByOrderKeyAndMemberIdForUpdate("order-key", 1L))
+        when(orderRepository.findForUpdateByOrderKeyAndMemberId("order-key", 1L))
                 .thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> service.execute(new OrderKeyInput("order-key", 1L)))
@@ -121,7 +121,7 @@ class CancelOrderUseCaseTest {
                 "show-title",
                 LocalDateTime.now(fixedClock).plusDays(1),
                 "venue-name");
-        when(orderRepository.findByOrderKeyAndMemberIdForUpdate("order-key", 1L))
+        when(orderRepository.findForUpdateByOrderKeyAndMemberId("order-key", 1L))
                 .thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> service.execute(new OrderKeyInput("order-key", 1L)))

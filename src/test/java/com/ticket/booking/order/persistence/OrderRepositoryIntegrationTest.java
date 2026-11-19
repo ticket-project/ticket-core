@@ -76,7 +76,7 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
     }
 
     /**
-     * 주문 상세 조회다. 좌석까지 {@code join fetch}로 한 번에 채워 오므로 트랜잭션 밖에서 좌석을 읽어도 lazy 초기화가 일어나지 않는다 — 여기서 좌석을 읽는 것 자체가 fetch
+     * 주문 상세 조회다. 좌석까지 entity graph(fetch join)로 한 번에 채워 오므로 트랜잭션 밖에서 좌석을 읽어도 lazy 초기화가 일어나지 않는다 — 여기서 좌석을 읽는 것 자체가 fetch
      * join이 실제로 걸렸다는 검증이다. 순서는 {@code @OrderBy("id ASC")}가 fetch join SQL에 그대로 붙어 보존된다.
      */
     @Test
@@ -218,11 +218,11 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
         canceled.cancel(LocalDateTime.now());
         inTransaction(() -> saveAll(List.of(pending, canceled)));
 
-        assertThat(orderRepository.existsPendingByMemberIdAndPerformanceId(MEMBER_ID, PERFORMANCE_ID))
+        assertThat(orderRepository.existsByMemberIdAndPerformanceIdAndStatus(MEMBER_ID, PERFORMANCE_ID, OrderState.PENDING))
                 .isTrue();
-        assertThat(orderRepository.existsPendingByMemberIdAndPerformanceId(MEMBER_ID + 1, PERFORMANCE_ID))
+        assertThat(orderRepository.existsByMemberIdAndPerformanceIdAndStatus(MEMBER_ID + 1, PERFORMANCE_ID, OrderState.PENDING))
                 .isFalse();
-        assertThat(orderRepository.existsPendingByMemberIdAndPerformanceId(MEMBER_ID + 2, PERFORMANCE_ID))
+        assertThat(orderRepository.existsByMemberIdAndPerformanceIdAndStatus(MEMBER_ID + 2, PERFORMANCE_ID, OrderState.PENDING))
                 .isFalse();
     }
 
@@ -237,7 +237,7 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
 
         Future<Boolean> first = executor.submit(() -> new TransactionTemplate(transactionManager).execute(status -> {
             boolean found = orderRepository
-                    .findByOrderKeyAndMemberIdForUpdate(saved.getOrderKey(), MEMBER_ID)
+                    .findForUpdateByOrderKeyAndMemberId(saved.getOrderKey(), MEMBER_ID)
                     .isPresent();
             firstLockAcquired.countDown();
             await(releaseFirstLock);
@@ -251,7 +251,7 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
                 secondTransactionStarted.countDown();
                 return new TransactionTemplate(transactionManager)
                         .execute(status -> orderRepository
-                                .findByOrderKeyAndMemberIdForUpdate(saved.getOrderKey(), MEMBER_ID)
+                                .findForUpdateByOrderKeyAndMemberId(saved.getOrderKey(), MEMBER_ID)
                                 .isPresent());
             });
 

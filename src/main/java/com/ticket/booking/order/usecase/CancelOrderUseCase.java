@@ -34,7 +34,7 @@ public class CancelOrderUseCase {
     @Transactional
     public void execute(final OrderKeyInput input) {
         final Order order = orderRepository
-                .findByOrderKeyAndMemberIdForUpdate(input.orderKey(), input.memberId())
+                .findForUpdateByOrderKeyAndMemberId(input.orderKey(), input.memberId())
                 .orElseThrow(() -> new BookingException(BookingErrorCode.E5003));
         // 만료 시각이 지난 PENDING은 이미 끝난 주문이다. 취소로 바꾸지 않고 청소가 EXPIRED로 바꾼다.
         final LocalDateTime now = LocalDateTime.now(clock);

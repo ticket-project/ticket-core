@@ -162,7 +162,8 @@ public class CreateOrderUseCase {
             case NOT_SELECTED -> {
                 // 같은 회원·회차의 PENDING 주문이 있으면 앞 주문의 후처리가 선택을 지운 것이다. 진행 중 주문 오류로 답한다.
                 // 후처리는 앞 주문이 커밋된 뒤에만 도므로 실패한 요청에서만 DB를 한 번 더 읽는다.
-                if (orderRepository.existsPendingByMemberIdAndPerformanceId(input.memberId(), input.performanceId())) {
+                if (orderRepository.existsByMemberIdAndPerformanceIdAndStatus(
+                        input.memberId(), input.performanceId(), OrderState.PENDING)) {
                     throw new BookingException(BookingErrorCode.E5004);
                 }
                 throw new BookingException(notSelectedError(input, requestedSeatIds.toList()));

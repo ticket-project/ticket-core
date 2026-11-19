@@ -32,7 +32,7 @@ public class GetOrderDetailUseCase {
     private final Clock clock;
 
     public Output execute(final OrderKeyInput input) {
-        // 좌석까지 join fetch로 함께 읽는다 — 쿼리는 한 개이고 트랜잭션 안에서 좌석 접근이 끝난다.
+        // 좌석까지 entity graph(fetch join)로 함께 읽는다 — 쿼리는 한 개이고 트랜잭션 안에서 좌석 접근이 끝난다.
         final Order order = orderRepository
                 .findDetailByOrderKeyAndMemberId(input.orderKey(), input.memberId())
                 .orElseThrow(() -> new BookingException(BookingErrorCode.E5003));
