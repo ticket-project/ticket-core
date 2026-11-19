@@ -175,7 +175,7 @@ locals {
       sg   = aws_security_group.queue_task.id, lb = [{ tg = aws_lb_target_group.this["queue"].arn, port = 8090 }], grace = 120
     }
     core = {
-      name = "ticket-be", count = var.core_count, cp = "measure",
+      name = "ticket-be", count = var.core_count - (var.core_canary ? 1 : 0), cp = "measure",
       sg   = aws_security_group.core_task.id, lb = [{ tg = aws_lb_target_group.this["core"].arn, port = 8080 }], grace = 180
     }
     fe = {
@@ -250,6 +250,54 @@ resource "aws_ecs_service" "app" {
     aws_lb_listener.https, aws_lb_listener_rule.core_api, aws_lb_listener_rule.queue_host, aws_route.private_internet,
     aws_ssm_parameter.redis_host, terraform_data.core_db_state,
   ]
+}
+
+# 두 버전 동시 비교용 Core 한 대(docs/plans/core-cpu-ab-plan.md P1). 기본 Core와 같은 대상 그룹에 붙어 요청을 반씩 받는다.
+# 켤 때만 만든다. ALB에 붙지 않은 대상 그룹으로는 AWS가 서비스를 만들지 않는다.
+# 띄울 버전은 scripts/ab-deploy.sh가 정하므로(태스크 정의 ticket-be-ab) 처음 만들 때 말고는 버전을 건드리지 않는다.
+# 제자리 배포(최소 0%, 최대 100%)라 다시 띄워도 같은 서버에 뜬다. 서버가 바뀌면 그날 잰 서버 차이를 쓸 수 없다.
+resource "aws_ecs_service" "core_canary" {
+  count = var.on && var.core_canary ? 1 : 0
+
+  name                               = "ticket-be-canary"
+  cluster                            = aws_ecs_cluster.this.arn
+  task_definition                    = "${data.aws_ecs_task_definition.latest["core"].family}:${data.aws_ecs_task_definition.latest["core"].revision}"
+  desired_count                      = 1
+  deployment_minimum_healthy_percent = 0
+  deployment_maximum_percent         = 100
+  health_check_grace_period_seconds  = local.services.core.grace
+
+  capacity_provider_strategy {
+    capacity_provider = aws_ecs_capacity_provider.this["measure"].name
+    weight            = 1
+  }
+
+  network_configuration {
+    subnets          = [aws_subnet.private_2c.id]
+    security_groups  = [aws_security_group.core_task.id]
+    assign_public_ip = false
+  }
+
+  load_balancer {
+    target_group_arn = aws_lb_target_group.this["core"].arn
+    container_name   = local.services.core.name
+    container_port   = 8080
+  }
+
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+
+  lifecycle {
+    ignore_changes = [task_definition]
+    precondition {
+      condition     = var.core_count >= 2
+      error_message = "core_canary는 core_count가 2 이상일 때만 켠다. 한 대를 비교용으로 옮긴다."
+    }
+  }
+
+  depends_on = [aws_ecs_service.app]
 }
 
 # 데몬 Agent. 처음엔 콘솔로 등록했고(docs/plans/ecs-manual-setup.md, 1번 버전) 2026-11-17부터 Terraform이 맡는다.
