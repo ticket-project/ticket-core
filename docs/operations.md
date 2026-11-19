@@ -98,18 +98,9 @@ PostgreSQL에서 migration이 실패한 뒤 재시도하기 전에는 실제 sch
 바꿔 두고 끝나고, 켜져 있으면 배포가 `COMPLETED`가 될 때까지 기다리며 회로 차단기가 직전 버전으로 되돌리면 job이 실패한다.
 환경 변수·비밀값 이름·CPU·메모리를 바꿀 때는 `ops/ecs/ticket-be.json`을 고친다.
 
-아래는 옛 EC2(docker compose) 배포이며 `workflow_dispatch`의 `legacy_ec2`를 켰을 때만 돈다. 서버에서 `docker compose up` 뒤 `ticket-be` 컨테이너의 `/actuator/health`가 5분 안에 UP이 되지 않으면
-배포 직전에 돌던 이미지로 되돌리고 job을 실패시킨다. 되돌린 이미지도 UP이 되지 않으면 서버를 직접 확인한다.
-
-서버의 `docker-compose.yml`은 저장소 밖에 있다. 컨테이너 이름(`ticket-be`), 컨테이너 안 포트(8080), `DOCKER_IMAGE` 변수는
-workflow 주석에 적은 가정이다. 배포 script는 그 밖에도 같은 compose가 `FRONTEND_DOCKER_IMAGE`로 `ticket-fe`를,
-`DD_VERSION`으로 Core 버전을 받는다고 보고, Core 컨테이너가 새로 만들어지면 `ticket-nginx`를 재시작한다. compose가 바뀌면
-workflow도 함께 고친다.
-
 Core는 종료 신호를 받으면 처리 중인 요청을 최대 20초, 비동기 후처리를 최대 10초 마치고 내려간다(`application.yml`의
-`spring.lifecycle`·`spring.task.execution.shutdown`). Docker는 따로 정하지 않으면 10초 뒤 강제로 끄므로 운영 compose의
-Core 서비스에 `stop_grace_period: 40s`를 둔다. ALB를 쓰면 대상 그룹 대기 시간(deregistration delay)도 40초 안팎으로 맞추고,
-ECS로 가면 `stopTimeout`을 같은 기준으로 둔다([스케일 아웃 결정](plans/scale-out-decisions.md) D4-1).
+`spring.lifecycle`·`spring.task.execution.shutdown`). 그래서 ECS 태스크 정의의 `stopTimeout`(`ops/ecs/ticket-be.json`)과 ALB 대상 그룹
+대기 시간(`deregistration_delay`, `ops/terraform/alb.tf`)을 40초로 둔다([스케일 아웃 결정](plans/scale-out-decisions.md) D4-1).
 
 ## Core 용량 관측
 
