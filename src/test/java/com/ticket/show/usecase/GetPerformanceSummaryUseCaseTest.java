@@ -69,8 +69,7 @@ class GetPerformanceSummaryUseCaseTest {
         when(showQuerydslRepository.findPerformanceShow(1L))
                 .thenReturn(Optional.of(new PerformanceShowRow(7L, startTime, "싱어게인", 5L)));
         when(venueLookupApi.getVenueSnapshot(5L))
-                .thenReturn(new VenueSnapshot(
-                        5L, "venue", null, null, null, null, null, null, new VenueSnapshot.SeatMapLayout(0, 0, 0.0)));
+                .thenReturn(ShowFixture.venue(5L, "venue", null));
 
         PerformanceSummarySnapshot output = useCase.execute(new GetPerformanceSummaryUseCase.Input(1L));
 

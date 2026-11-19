@@ -51,8 +51,7 @@ class PerformanceSaleHeaderReaderCacheTest {
         when(showQuerydslRepository.findPerformanceShow(1L))
                 .thenReturn(Optional.of(new PerformanceShowRow(2L, LocalDateTime.of(2026, 3, 20, 19, 30), "show", 3L)));
         when(venueLookupApi.getVenueSnapshot(3L))
-                .thenReturn(new VenueSnapshot(
-                        3L, "공연장", null, null, null, null, null, null, new VenueSnapshot.SeatMapLayout(0, 0, 0.0)));
+                .thenReturn(ShowFixture.venue(3L, "공연장", null));
         when(showQuerydslRepository.findPerformanceGrades(1L)).thenReturn(List.of());
 
         final PerformanceSaleHeaderReader.Header first = reader.read(1L);

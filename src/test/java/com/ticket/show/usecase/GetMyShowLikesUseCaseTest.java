@@ -28,7 +28,6 @@ import com.ticket.shared.exception.InvalidRequestException;
 import com.ticket.show.domain.show.Show;
 import com.ticket.show.domain.show.ShowRepository;
 import com.ticket.venue.api.VenueLookupApi;
-import com.ticket.venue.api.VenueSnapshot;
 
 @SuppressWarnings("NonAsciiCharacters")
 @ExtendWith(MockitoExtension.class)
@@ -58,16 +57,7 @@ class GetMyShowLikesUseCaseTest {
         when(venueLookupApi.getSummaries(Set.of(7L)))
                 .thenReturn(Map.of(
                         7L,
-                        new VenueSnapshot(
-                                7L,
-                                "장소",
-                                "주소",
-                                null,
-                                null,
-                                null,
-                                null,
-                                null,
-                                new VenueSnapshot.SeatMapLayout(0, 0, 0.0))));
+                        ShowFixture.venue(7L, "장소", null)));
 
         CursorPage<GetMyShowLikesUseCase.ShowLikeResponse, Long> output =
                 useCase.execute(new GetMyShowLikesUseCase.Input(1L, 10L, 20));

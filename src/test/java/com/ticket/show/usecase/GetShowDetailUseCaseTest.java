@@ -109,16 +109,7 @@ class GetShowDetailUseCaseTest {
                 .thenReturn(List.of());
         when(likeQueryApi.countByTarget("show", 1L)).thenReturn(10L);
         when(venueLookupApi.getVenueSnapshot(5L))
-                .thenReturn(new VenueSnapshot(
-                        5L,
-                        "예술의전당",
-                        "주소",
-                        new VenueSnapshot.RegionView("SEOUL", "서울"),
-                        null,
-                        null,
-                        null,
-                        null,
-                        new VenueSnapshot.SeatMapLayout(0, 0, 0.0)));
+                .thenReturn(ShowFixture.venue(5L, "예술의전당", "SEOUL"));
 
         GetShowDetailUseCase.Output output = useCase().execute(new GetShowDetailUseCase.Input(1L));
 
@@ -175,8 +166,7 @@ class GetShowDetailUseCaseTest {
         when(showRepository.findById(1L)).thenReturn(Optional.of(show(5L, performerId)));
         stubEmptyFragments();
         when(venueLookupApi.getVenueSnapshot(5L))
-                .thenReturn(new VenueSnapshot(
-                        5L, "공연장", null, null, null, null, null, null, new VenueSnapshot.SeatMapLayout(0, 0, 0.0)));
+                .thenReturn(ShowFixture.venue(5L, "공연장", null));
     }
 
     /** 예매 상태는 저장된 값이 아니라 주입된 Clock 기준으로 계산한다. */
