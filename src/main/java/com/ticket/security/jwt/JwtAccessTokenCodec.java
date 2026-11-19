@@ -5,7 +5,6 @@ import java.text.ParseException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Date;
-import java.util.Objects;
 import java.util.Set;
 
 import org.springframework.stereotype.Component;
@@ -51,8 +50,8 @@ public class JwtAccessTokenCodec implements AccessTokenAuthenticationApi {
     private final MACVerifier verifier;
 
     public JwtAccessTokenCodec(final JwtProperties jwtProperties, final Clock clock) {
-        this.jwtProperties = Objects.requireNonNull(jwtProperties, "jwtProperties must not be null");
-        this.clock = Objects.requireNonNull(clock, "clock must not be null");
+        this.jwtProperties = jwtProperties;
+        this.clock = clock;
         final byte[] secret = jwtProperties.secretKey().getBytes(StandardCharsets.UTF_8);
         this.acceptedAlgorithms = MACSigner.getCompatibleAlgorithms(secret.length * 8);
         this.signingAlgorithm = strongest(acceptedAlgorithms);

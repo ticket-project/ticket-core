@@ -2,7 +2,6 @@ package com.ticket.security.http;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Objects;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -38,7 +37,7 @@ public class AccessTokenAuthenticationFilter extends OncePerRequestFilter {
     private final JwtAccessTokenCodec accessTokenReader;
 
     public AccessTokenAuthenticationFilter(final JwtAccessTokenCodec accessTokenReader) {
-        this.accessTokenReader = Objects.requireNonNull(accessTokenReader);
+        this.accessTokenReader = accessTokenReader;
     }
 
     @Override
