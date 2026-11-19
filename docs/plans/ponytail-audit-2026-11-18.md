@@ -8,6 +8,27 @@ master `0920be82` 기준. 1차(10-26)·2차(11-09)에 이어 ticket-core 전체(
 - "FE가 부르지 않는다"의 근거는 로컬 `ticket-fe` 체크아웃(`dev` `25ab6d6`, 2026-03-31)이다. 운영 FE와 같은 버전인지는 확인하지 않았다.
 - 철회 목록(todo "과잉 설계 감사(2026-11-09)에서 남은 결정")에 있는 항목은 다시 넣지 않았다.
 
+## 적용 결과(2026-11-19)
+
+C·D·E를 구역 4개(booking·payment, show·venue·like, security·member·shared·설정, 빌드·ops·문서·공통 테스트)로 나눠 적용했다.
+옛 Core EC2를 종료해 E2도 적용했다. A·B·F는 하지 않았다.
+
+보고서와 다르게 한 것:
+
+- **E3**: starter만 지우면 운영 classpath에서 `spring-modulith-runtime`(모듈별 Flyway 실행기 포함)이 빠진다. 테스트는
+  starter-test가 같은 jar를 가져와 이 회귀를 못 잡는다. runtime을 직접 선언해 남겼다.
+- **C19**: Origin·Referer가 없을 때 돌아갈 FE 주소는 요청 호스트가 localhost·127.0.0.1이면 로컬, 아니면 운영으로 정한다
+  (프로파일별 기본 URI 설정을 지운 대신). 로컬을 LAN IP로 부르고 Origin도 없을 때만 예전과 다르다.
+- **C15**: 회차 배치도의 등급 이름·코드가 회차 표시값 10분 캐시 값이 된다(재조회 제거의 대가).
+- **C12 중 찾은 기존 버그**: 판매 표시 기간 두 열이 모두 NULL인 공연을 읽으면 Hibernate가 `@Embedded`를 null로 읽어 NPE가
+  났다(master의 공연 상세도 같은 경로). 빈 창(CLOSED)으로 보게 고쳤다.
+- **C9**: 문자열 `performanceId` claim은 이제 거부한다(ticket-queue 이력에 문자열 발급 없음).
+- 건너뜀: C10·`releaseIfOwned`의 `@Nullable`(`CoreRedisIntegrationTest`와 함께 — todo), C6 catch 정리(지금이 읽기 쉬움),
+  C11 `@Version`(이슈 #219), C16 `Category.name`(DB NOT NULL이라 fixture가 깨짐), C25 `getOrCreateMember` private(테스트가
+  연결 정책을 이 메서드로 봄), D6의 롤백 테스트, 계약 테스트 8곳 MockMvc 공통화(구역을 넘음), E5 runbook 2·4단계(ECS 점검
+  계정·todo 링크가 씀).
+- 더한 것: D19를 위해 `ArchitectureRulesTest`에 `@ArchTag`를 붙여 `architectureTest`가 16건에서 28건이 됐다.
+
 ## 한눈에
 
 | 묶음 | 무엇 | main | test | 기타 |
@@ -139,7 +160,7 @@ master `0920be82` 기준. 1차(10-26)·2차(11-09)에 이어 ticket-core 전체(
 | E2 | 옛 EC2 배포 job | `.github/workflows/deploy.yml:33-37,103-213` | todo에 있음(옛 서버를 없앨 때) | -116 | ✔ | 높음(시점은 결정) |
 | E3 | 모듈 계측 starter | `build.gradle:74`, `libs.versions.toml:26`, `ModulithInsightVerificationTest` | `core-cpu-per-user.md` 2차 후보 4번. 대시보드·알림 30개 어디에도 `module_*` 없음 | 의존성 -1, -66 | ✔ | 높음 |
 | E4 | ECS 태스크 정의의 기본값과 같은 env | `ops/ecs/ticket-be.json:99-106,111-114` | `OAUTH2_*_REDIRECT_URI`, `SPRING_DATA_REDIS_PORT`가 yml 기본값과 글자까지 같음 | -12 | ✔ | 높음 |
-| E5 | 끝난 절차·계획, 링크 없는 문서 | `ops/datadog/next-start-runbook.md:98-327`(EC2 시절), `docs/plans/seat-lock-redesign.md`(구현됨), `docs/research/postgres-generic-plan-partial-index.md`(링크 0), `ops/datadog/monitors/README.md:51-98`, `docs/ai/README.md:5-14`(AGENTS.md와 같은 목록) | | 최대 -610 | | 중간 |
+| E5 | 끝난 절차·계획, 링크 없는 문서 | `ops/datadog/next-start-runbook.md:98-327`(EC2 시절), 좌석 락 재설계 계획(구현됨, 2026-11-19 삭제), `docs/research/postgres-generic-plan-partial-index.md`(링크 0), `ops/datadog/monitors/README.md:51-98`, `docs/ai/README.md:5-14`(AGENTS.md와 같은 목록) | | 최대 -610 | | 중간 |
 | E6 | `skills-lock.json` | 루트, `docs/ai/README.md:43` | 읽는 도구 없음, repo-local이라 git이 무결성을 줌. 스킬 고칠 때마다 해시 수작업 | -53 | ✔ (읽는 곳 0) | 중간 |
 | E7 | 로컬 Core 2대 compose | `docker-compose-local-2nodes.yml` | 쓴 기록 1번(11/09). todo "로컬 2대 compose만 바꿔도 운영 배포"도 같이 사라짐 | -74 | | 중간 |
 | E8 | 작은 것 | `check`에 건 `seedTest`(-3), Terraform output 2개(-9), 값 하나뿐인 매개변수 5개(-8), `ci.yml`의 `clean compileJava`, `.gitignore`의 MySQL 2줄 | | 약 -25 | ✔ (`seedTest`, output, MySQL) | 높음 |
