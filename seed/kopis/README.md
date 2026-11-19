@@ -34,8 +34,6 @@ $env:KOPIS_SERVICE_KEY="xxxx"; node seed/kopis/fetch-kopis.mjs --target 100 --dr
 | `--target` | 100 | 추가할 신규 공연 수 |
 | `--from` | **실행일** | 조회 시작일 (YYYYMMDD) |
 | `--to` | **실행일 + 3개월** | 조회 종료일 (YYYYMMDD) |
-| `--rows` | 100 | 목록 API 페이지당 행 수 |
-| `--max-pages` | 50 | 목록 페이징 상한 |
 | `--dry-run` | - | 파일을 수정하지 않고 요약/미리보기만 출력 |
 
 기간 기본값은 **실행일 기준**이다. 예전처럼 고정 날짜를 기본값으로 두면 몇 달 뒤 같은 명령이

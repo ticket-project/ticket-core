@@ -29,7 +29,7 @@ instances:
     username: datadog
     password: '$pw'
     dbname: ticket_core_db
-    ssl: ${DD_PG_SSL:-require}
+    ssl: require
     dbm: false
     tags: [env:prod, service:ticket-core-db]
 EOF

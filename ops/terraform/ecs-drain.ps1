@@ -11,10 +11,10 @@ param(
     [Parameter(Mandatory = $true)][string]$Region,
     [Parameter(Mandatory = $true)][string]$Cluster,
     [Parameter(Mandatory = $true)][string]$Services,
-    [Parameter(Mandatory = $true)][string]$Asgs,
-    [string]$Hook = "ecs-managed-draining-termination-hook",
-    [int]$TimeoutSeconds = 600
+    [Parameter(Mandatory = $true)][string]$Asgs
 )
+$Hook = "ecs-managed-draining-termination-hook"
+$TimeoutSeconds = 600
 $ErrorActionPreference = "Stop"
 function Invoke-Aws([string[]]$Arguments) {
     $out = & aws @Arguments --region $Region --output text
