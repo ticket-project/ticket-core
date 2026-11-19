@@ -3,16 +3,14 @@
 서버(EC2·RDS)는 평소 꺼 두고 측정할 때만 켠다. 이 문서는 두 부분이다.
 
 > **2026-11-17 ECS 전환 뒤**: Core·queue·FE는 ECS on EC2로 옮겨 `ops/terraform`의 `on` 변수로 켜고 끈다([Terraform](../terraform/README.md)).
-> 아래 "한 번만"의 2·3·4·6단계(Core·queue EC2의 compose·Agent 설정)는 EC2 시절 기록이고, ECS 서버에는 해당하지 않는다.
-> 1단계(RDS)와 5단계(부하 발생기)는 그대로 유효하다. 알림·대시보드의 ECS 이름표는 [README](README.md)의 "2026-11-17 ECS 전환에서 바꾼 것"을 따른다.
+> EC2 시절의 Core·queue EC2 compose·Agent 설정(옛 3단계)과 무부하 확인(옛 6단계)은 지웠다. 필요하면 커밋 `0fb58dee`의 이 파일에서 본다.
+> 1단계(RDS), 2단계(RDS 읽기 계정), 5단계(부하 발생기)는 그대로 유효하다. 4단계는 queue compose 제안만 남겼다. 알림·대시보드의 ECS 이름표는 [README](README.md)의 "2026-11-17 ECS 전환에서 바꾼 것"을 따른다.
 
-- **한 번만**: 다음 테스트 때 서버를 켠 직후, 측정 전에 한 번 한다. 관측 설정(RDS 로그·Enhanced Monitoring, Agent의 postgres·nginx 수집,
-  호스트 이름)을 바꾼다. 끝나면 이 절은 다시 하지 않는다.
+- **한 번만**: 다음 테스트 때 서버를 켠 직후, 측정 전에 한 번 한다. 관측 설정(RDS 로그·Enhanced Monitoring, RDS 읽기 계정,
+  부하 발생기 Agent)을 바꾼다. 끝나면 이 절은 다시 하지 않는다.
 - **매번**: 측정할 때마다 한다.
 
-**적용 상태(2026-11-12)**: 1·2·3·5·6단계는 적용했다(1단계 5번 forwarder 트리거 포함). 남은 것은 4단계 하나다.
-
-- 4단계(queue)는 보류했다. queue EC2에 루트 볼륨이 없어서다. queue는 [Core 수용량](../../docs/core-capacity.md) 9단계에서만 쓰므로, 그때 4단계의 복원 절차부터 한다.
+**적용 상태(2026-11-12)**: 1·2·5단계는 적용했다(1단계 5번 forwarder 트리거 포함). 4단계 제안은 적용하지 않았다.
 
 서버를 새로 만들거나 설정을 잃었을 때는 이 절을 처음부터 다시 따른다.
 
@@ -34,7 +32,7 @@
 
 ## 한 번만 (다음 테스트 때)
 
-순서대로 한다. 1(재부팅)이 끝나야 2·3에서 DB에 붙을 수 있다.
+순서대로 한다. 1(재부팅)이 끝나야 2에서 DB에 붙을 수 있다.
 
 ### 1. RDS 파라미터 그룹·Enhanced Monitoring·로그 내보내기
 
@@ -97,9 +95,10 @@
 
 ### 2. RDS에 Datadog 읽기 계정
 
-**누가**: 사용자(Core EC2 SSH). **걸리는 시간**: 5분.
+**누가**: 사용자. **걸리는 시간**: 5분.
 
-Core EC2에서 master 계정으로 붙는다. 비밀번호는 psql이 묻는다.
+RDS에 닿는 곳에서 master 계정으로 붙는다(2026-11-12에는 Core EC2, 지금은 DB 중계 서버 `ops/terraform/dbrelay.tf`). 비밀번호는 psql이 묻는다.
+이 계정은 ECS의 RDS 점검 에이전트(`ops/terraform/datadog-checks.tf`)가 쓴다.
 
 ```bash
 sudo docker run --rm -it postgres:18 psql "host=<RDS 엔드포인트> port=5432 dbname=ticket_core_db user=postgres sslmode=require"
@@ -111,7 +110,7 @@ CREATE USER datadog;
 GRANT pg_monitor TO datadog;
 ```
 
-- `\password`는 화면에 비밀번호를 보이지 않고 묻는다. SQL에 비밀번호를 적지 않아 기록에 남지 않는다. 이 비밀번호는 3단계 `conf.yaml`에만 쓴다.
+- `\password`는 화면에 비밀번호를 보이지 않고 묻는다. SQL에 비밀번호를 적지 않아 기록에 남지 않는다. 이 비밀번호는 SSM `/ticket/prod/datadog/POSTGRES_PASSWORD`에만 넣는다(`datadog-checks.tf`).
 - 세 줄을 **한 줄씩** 입력한다. 한꺼번에 붙여 넣으면 `\password`가 다음 줄(`GRANT …`)을 비밀번호 답으로 먹어서,
   비밀번호도 권한도 안 들어간다(2026-11-12 실제로 겪음. `GRANT ROLE` 응답이 없으면 권한이 안 들어간 것이다).
 - IntelliJ 같은 DB 도구로 SSH 터널을 거쳐 붙어도 된다. `\password`는 psql 전용이라, 그때는
@@ -132,187 +131,10 @@ sudo docker run --rm -it postgres:18 psql "host=<RDS 엔드포인트> port=5432 
 
 **되돌리기**: master로 `DROP USER datadog;`
 
-### 3. Core EC2: Agent 설정과 nginx 상태 페이지
+### 4. queue Agent 설정 제안(EC2 시절, 미적용)
 
-**누가**: 사용자(Core EC2 SSH, `/home/ubuntu`). **걸리는 시간**: 20분. Core가 다시 만들어져 1~2분 끊긴다. 측정 전이라 괜찮다.
-
-서버의 `docker-compose.yml`은 저장소 밖에 있고 배포가 덮어쓰지 않는다. 그래서 서버 파일을 직접 고친다.
-
-**먼저 백업한다.**
-
-```bash
-cd /home/ubuntu
-cp docker-compose.yml docker-compose.yml.bak-$(date +%Y%m%d)
-cp nginx/nginx.conf nginx/nginx.conf.bak-$(date +%Y%m%d)
-```
-
-**3-1. postgres 수집 설정 파일**
-
-```bash
-mkdir -p /home/ubuntu/datadog/postgres.d
-cat > /home/ubuntu/datadog/postgres.d/conf.yaml <<'EOF'
-init_config:
-instances:
-  - host: <RDS 엔드포인트>
-    port: 5432
-    username: datadog
-    password: <2단계 비밀번호>
-    dbname: ticket_core_db
-    ssl: require
-    dbm: false
-    tags:
-      - env:prod
-      - service:ticket-core-db
-EOF
-chmod 600 /home/ubuntu/datadog/postgres.d/conf.yaml
-```
-
-`<…>`는 편집기로 채운다(명령행에 비밀번호를 치면 shell 기록에 남는다).
-
-**3-2. `docker-compose.yml`의 `datadog-agent`**
-
-- `image`: `gcr.io/datadoghq/agent:latest` → `gcr.io/datadoghq/agent:7.81.1` (latest는 재기동 때마다 버전이 바뀌어 측정 조건이 흔들린다)
-- `environment`에 더하거나 바꾼다.
-
-  ```yaml
-  - DD_HOSTNAME=ticket-core-prod
-  - DD_PROCESS_AGENT_ENABLED=false   # 원래 true. Live Processes는 학생 팩 Pro에 없고 CPU만 쓴다
-  ```
-
-- `volumes`에 더한다. 이미 있는 `./datadog/docker.d:/etc/datadog-agent/conf.d/docker.d:ro`(빈 폴더)는 **그대로 둔다**.
-  docker 수집이 15초마다 dockerd·containerd를 약 1코어씩 쓰게 해서 꺼 둔 것이다(2026-11-10).
-
-  ```yaml
-  - ./datadog/postgres.d:/etc/datadog-agent/conf.d/postgres.d:ro
-  ```
-
-**3-3. `docker-compose.yml`의 `app`(ticket-be)**
-
-- `environment`에 더한다. Gatling이 보내는 실행 ID 헤더를 span 태그로 남겨 한 실행만 찾게 한다(로컬 `reset-local.ps1 -Datadog`과 같은 값).
-
-  ```yaml
-  - DD_TRACE_HEADER_TAGS=X-Load-Test-Run-Id:load_test.run_id
-  ```
-
-- label `com.datadoghq.ad.checks`의 openmetrics 인스턴스에 `"collect_histogram_buckets": false`를 더한다. bucket 지표는 쓰지 않고
-  지표 수만 늘린다. 바꾼 뒤 모양:
-
-  ```yaml
-  com.datadoghq.ad.checks: '{"openmetrics":{"init_config":{},"instances":[{"openmetrics_endpoint":"http://%%host%%:8080/actuator/prometheus","namespace":"ticket","metrics":[".*"],"collect_histogram_buckets":false}]}}'
-  ```
-
-**3-4. nginx 상태 페이지**
-
-`nginx/nginx.conf`의 `http { }` 안에 내부 전용 server를 더한다. compose `ports`에는 81을 **열지 않는다**. Agent만 Docker 네트워크로 닿는다.
-
-```nginx
-server {
-    listen 81;
-    location /nginx_status {
-        stub_status;
-        allow 172.16.0.0/12;   # Docker 네트워크
-        allow 127.0.0.1;
-        deny all;
-    }
-}
-```
-
-`docker-compose.yml`의 `nginx` 서비스에 label을 더한다.
-
-```yaml
-labels:
-  com.datadoghq.ad.checks: '{"nginx":{"init_config":{},"instances":[{"nginx_status_url":"http://%%host%%:81/nginx_status/"}]}}'
-  com.datadoghq.ad.logs: '[{"source":"nginx","service":"ticket-nginx"}]'
-```
-
-이미 적용된 `worker_rlimit_nofile 65535`, `worker_connections 8192`, `keepalive_requests 10000`, upstream `keepalive 64`는 건드리지 않는다.
-
-**3-5. 적용**
-
-먼저 문법을 검사한다. 이미지 변수를 넣지 않으면 `service "app" has neither an image nor a build context` 오류가 나는데,
-파일 문제가 아니라 변수가 비어서다. 지금 떠 있는 컨테이너에서 이미지 이름을 가져와 넣는다.
-
-```bash
-cd /home/ubuntu
-IMG="$(sudo docker inspect -f '{{.Config.Image}}' ticket-be)"
-FE="$(sudo docker inspect -f '{{.Config.Image}}' ticket-fe)"
-sudo DOCKER_IMAGE="$IMG" FRONTEND_DOCKER_IMAGE="$FE" DD_VERSION="${IMG##*:}" docker compose config --quiet && echo OK
-```
-
-`OK`가 나오면 같은 셸에서 적용한다.
-
-```bash
-sudo DOCKER_IMAGE="$IMG" FRONTEND_DOCKER_IMAGE="$FE" DD_VERSION="${IMG##*:}" docker compose up -d
-until sudo docker exec ticket-be wget -q -O /dev/null http://localhost:8080/actuator/health; do sleep 5; done
-sudo docker exec ticket-nginx nginx -t && sudo docker restart ticket-nginx
-```
-
-- `nginx -t`가 실패하면 재시작하지 않는다. 오류 줄을 고치거나 아래 "되돌리기"로 간다. `ticket-nginx`가 아예 안 떠 있으면
-  `sudo docker logs --tail 50 ticket-nginx`로 오류를 본다.
-- `DD_VERSION`은 배포 workflow와 같게 이미지 태그(commit)다. 빼면 span의 version이 비어 버린다.
-- `app`이 새로 만들어진다. nginx는 upstream 주소를 기동 때 한 번만 읽으므로 Core가 UP이 된 뒤 nginx를 재시작한다
-  ([배포 workflow](../../.github/workflows/deploy.yml)의 `restart_nginx_if_recreated`와 같은 이유).
-- Core가 새로 떴으므로 측정 준비의 예열이 필요하다.
-
-**확인**
-
-```bash
-sudo docker exec datadog-agent agent status | grep -A6 -E '^ +(postgres|nginx|openmetrics|docker) '
-sudo docker exec datadog-agent agent hostname
-```
-
-- `postgres`·`nginx`·`openmetrics` 아래 `[OK]`, `docker` 체크는 **없음**.
-- `agent hostname`이 `ticket-core-prod`.
-- `wait for health` 중 `wget: can't connect … Connection refused`가 몇 줄 나오는 것은 Core가 뜨는 중이라는 뜻이다(2026-11-12 약 40초).
-- `postgresql.*` 지표의 host 태그는 `ticket-core-prod`가 아니라 RDS 주소다(Datadog 기본 동작). 대시보드는 `env:prod`로 묶어 본다.
-- docker 체크를 꺼서 `docker.*` 지표와 `container.restarts`는 없다. 컨테이너 수·재시작 알림과 대시보드는 `container.uptime`을 쓴다.
-- Datadog Infrastructure 목록에 `ticket-core-prod`가 보인다. 옛 이름(`i-09739eeb559db0d1d`)은 2시간쯤 뒤 목록에서 빠진다.
-  EC2 인스턴스 ID가 별칭으로 붙어 AWS 연동 지표도 같은 호스트에 모인다.
-- 브라우저에서 `https://oneticket.site`가 열린다.
-
-**되돌리기**
-
-```bash
-cd /home/ubuntu
-cp docker-compose.yml.bak-<날짜> docker-compose.yml
-cp nginx/nginx.conf.bak-<날짜> nginx/nginx.conf
-# 위 3-5의 IMG·FE·compose up·health 대기·nginx 재시작을 다시 실행
-```
-
-### 4. queue EC2: 호스트 이름
-
-**누가**: 사용자(queue EC2 SSH, `/home/ubuntu/ticket-queue`). **걸리는 시간**: 5분(볼륨 복원이 필요하면 +10분).
-
-**먼저 볼륨 복원(2026-11-12 기준 필요)**: queue EC2 `i-089cd124293cecb83`(ticket-queue)는 루트 볼륨이 없어
-`Instance does not have a volume attached at root (/dev/sda1)`로 시작되지 않는다. 남은 백업은 스냅샷
-`snap-0dc9d409a27e4dce2`(2026-09-28, 원본 볼륨 `vol-03135cfb4f32cda19` 30GiB)뿐이다.
-
-1. Core EC2의 **스토리지** 탭 볼륨 ID와 위 원본 볼륨 ID가 다른지 본다. 같으면 Core 디스크 백업이니 쓰지 않는다.
-2. queue 인스턴스 **네트워킹** 탭에서 가용 영역을 본다.
-3. 스냅샷 → 작업 → **스냅샷에서 볼륨 생성**: gp3, 30GiB(원본보다 작게는 안 된다), 2번의 가용 영역.
-4. 볼륨 → 작업 → **볼륨 연결**: 인스턴스 `i-089cd124293cecb83`, 디바이스 `/dev/sda1` → 인스턴스 시작.
-5. 9/28 이후 queue 변경은 queue 배포 workflow를 한 번 돌려 반영한다. 서버 `.env`·인증서는 스냅샷 시점 그대로다.
-6. 측정이 끝나면 새 스냅샷을 찍고 볼륨을 지워 비용을 줄인다(gp3 30GiB는 꺼 둬도 매달 요금이 나간다).
-
-queue의 compose는 저장소(`ticket-queue/deploy/docker-compose.yml`)가 원본이고 **배포할 때마다 서버 파일을 덮어쓴다**.
-또 `datadog-agent`는 `.env`를 `env_file`로 읽지 않는다. 그래서 서버 `.env`에 `DD_HOSTNAME`만 넣어서는 Agent에 가지 않는다.
-
-**이번 테스트용(다음 배포 때 사라진다)**: 서버의 `docker-compose.yml` `datadog-agent.environment`에 `DD_HOSTNAME: ticket-queue-prod`를 더하고 Agent만 다시 만든다.
-
-```bash
-cd /home/ubuntu/ticket-queue
-cp docker-compose.yml docker-compose.yml.bak-$(date +%Y%m%d)
-# 편집기로 datadog-agent.environment에 DD_HOSTNAME: ticket-queue-prod 추가
-API="$(sudo docker inspect -f '{{.Config.Image}}' ticket-queue-api)"
-SCH="$(sudo docker inspect -f '{{.Config.Image}}' ticket-queue-scheduler)"
-VER="$(sudo docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' ticket-queue-api | sed -n 's/^DD_VERSION=//p')"
-sudo env QUEUE_API_DOCKER_IMAGE="$API" QUEUE_SCHEDULER_DOCKER_IMAGE="$SCH" DD_VERSION="$VER" docker compose up -d datadog-agent
-```
-
-**확인**: `sudo docker ps --filter name=datadog-agent`가 `Up`, `sudo docker exec datadog-agent agent hostname`이 `ticket-queue-prod`,
-`sudo docker exec datadog-agent agent status | grep -A4 redisdb`가 `[OK]`.
-
-**되돌리기**: 백업으로 되돌리고 같은 `compose up -d datadog-agent`.
+queue EC2에서 한 번 하던 호스트 이름 설정과 루트 볼륨 복원 절차는 커밋 `0fb58dee`의 이 파일에 있다.
+아래는 [남은 작업](../../docs/todo.md)이 가리키는 제안이라 남긴다.
 
 **제안(저장소 수정, 미적용)**: 오래 가게 하려면 `ticket-queue/deploy/docker-compose.yml`의 `datadog-agent`에 아래를 넣어 배포한다.
 Core에서 15초 멈춤을 만든 docker 수집과 Pro에 없는 Live Processes가 queue에도 켜져 있다.
@@ -387,26 +209,6 @@ sudo systemctl enable --now datadog-agent && sleep 20 && sudo datadog-agent host
 `docker` 체크 없음. Datadog Infrastructure에 `loadgen-1`.
 
 **되돌리기**: `sudo docker rm -f datadog-agent` / 설치 스크립트면 `sudo apt-get remove -y datadog-agent`.
-
-### 6. 무부하 확인
-
-**누가**: Claude가 요청, 사용자가 **Core EC2**에서 실행(프롬프트 호스트가 부하 발생기가 아닌지 본다). **걸리는 시간**: 2분.
-
-설정을 바꾼 뒤 부하 없이 1분 동안 15초 주기 CPU 튐이 사라졌는지 본다.
-
-```bash
-top -b -d 1 -n 60 > /tmp/idle-top.txt
-grep '^%Cpu' /tmp/idle-top.txt | awk '{print NR": us="$2" sy="$4" id="$8}'
-grep -E 'dockerd|containerd|agent' /tmp/idle-top.txt | sort -k9 -nr | head
-```
-
-- **정상**: 60줄 내내 `id`가 대체로 80 이상이고 15초 간격의 튐이 없다. `dockerd`·`containerd`가 상위에 거의 안 나온다.
-- **이상**: 15초마다 `id`가 50 아래로 떨어지고 `dockerd`·`containerd`가 함께 오른다 → docker 체크가 다시 켜졌다. 3-2의 빈 `docker.d` 마운트를 확인한다.
-- 튄 초에 어느 프로그램이 썼는지는 같은 파일로 바로 본다: `awk '/^top -/{f++} f && $1 ~ /^[0-9]+$/ && $9+0>=5 {print f": "$9"% "$12}' /tmp/idle-top.txt`
-- 2026-11-12 기준값: `id` 86~99%, `dockerd`·`containerd` 없음. 15초마다 `agent` 9~10%(한 코어 기준, Agent 수집), 30초마다 `java` 5%.
-  Agent가 Core 지표를 긁어 가는 순간에도 `java`는 5%를 넘지 않았다.
-
-Datadog은 10~15초 단위라 이 확인은 `top`으로 한다.
 
 ## 매번 (측정할 때마다)
 
