@@ -95,9 +95,8 @@ public class SeatStatusRelay implements MessageListener, SmartLifecycle {
         synchronized (this) {
             final LinkedHashMap<Long, SeatStatusEvent> seats =
                     pending.computeIfAbsent(event.performanceId(), id -> new LinkedHashMap<>());
-            // 마지막으로 바뀐 순서를 지키려고 지웠다가 다시 넣는다.
-            seats.remove(event.seatId());
-            seats.put(event.seatId(), event);
+            // 마지막으로 바뀐 순서를 지키려고 맨 뒤로 옮겨 넣는다.
+            seats.putLast(event.seatId(), event);
         }
     }
 
