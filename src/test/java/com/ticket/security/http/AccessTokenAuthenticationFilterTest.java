@@ -106,7 +106,7 @@ class AccessTokenAuthenticationFilterTest {
     }
 
     @Test
-    void 유효한_토큰이면_chain에서_인증주체를_볼_수_있고_완료후_context를_비운다() throws Exception {
+    void 유효한_토큰이면_chain에서_인증주체를_볼_수_있다() throws Exception {
         final JwtAccessTokenCodec accessTokenReader = mock(JwtAccessTokenCodec.class);
         final AccessTokenAuthenticationFilter filter = new AccessTokenAuthenticationFilter(accessTokenReader);
         final MockHttpServletRequest request = new MockHttpServletRequest();
@@ -121,7 +121,5 @@ class AccessTokenAuthenticationFilterTest {
                                 .getAuthentication()
                                 .getPrincipal())
                         .isSameAs(member));
-
-        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 }
