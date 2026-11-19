@@ -78,13 +78,6 @@ class ApiSecurityConfigTest {
     }
 
     @Test
-    void actuator_info는_인증_없이_접근할_수_있다() throws Exception {
-        mockMvc.perform(get("/actuator/info"))
-                .andExpect(status().isOk())
-                .andExpect(content().string("info"));
-    }
-
-    @Test
     void 일반_api는_인증_없이_접근할_수_없다() throws Exception {
         mockMvc.perform(get("/api/v1/private-test")).andExpect(status().isUnauthorized());
     }
@@ -184,11 +177,6 @@ class ApiSecurityConfigTest {
         @GetMapping("/actuator/health")
         public String health() {
             return "health";
-        }
-
-        @GetMapping("/actuator/info")
-        public String info() {
-            return "info";
         }
 
         @GetMapping("/api/v1/private-test")

@@ -8,7 +8,6 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.web.service.registry.ImportHttpServices;
 
 /**
@@ -37,10 +36,8 @@ public class OAuth2SecurityConfig {
                         OAuth2EndpointConstants.CALLBACK_BASE_URI_PATTERN)
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
+                // STATELESS면 인증 결과 저장소는 RequestAttributeSecurityContextRepository, 요청 캐시는 NullRequestCache가 기본이다.
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .securityContext(
-                        context -> context.securityContextRepository(new RequestAttributeSecurityContextRepository()))
-                .requestCache(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                 .oauth2Login(oauth2 -> oauth2.authorizationEndpoint(authorization -> authorization
                                 .baseUri(OAuth2EndpointConstants.AUTHORIZATION_BASE_URI)

@@ -36,9 +36,8 @@ public class ApiSecurityConfig {
             final JwtAccessTokenCodec accessTokenReader,
             final RestAuthenticationEntryPoint restAuthenticationEntryPoint)
             throws Exception {
+        // formLogin·httpBasic은 직접 만든 chain에 기본으로 붙지 않는다(HttpSecurityConfiguration 기본 구성에 없다).
         http.csrf(AbstractHttpConfigurer::disable)
-                .formLogin(AbstractHttpConfigurer::disable)
-                .httpBasic(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(exception -> exception.authenticationEntryPoint(restAuthenticationEntryPoint))
@@ -50,8 +49,7 @@ public class ApiSecurityConfig {
                                 "/ws/**",
                                 "/api/images/**")
                         .permitAll()
-                        .requestMatchers(
-                                "/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus")
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus")
                         .permitAll()
                         .requestMatchers(
                                 "/api/v1/auth/refresh", "/api/v1/auth/oauth2/token", "/api/v1/auth/social/urls")
