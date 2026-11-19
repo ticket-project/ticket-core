@@ -33,6 +33,7 @@ import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.salespolicy.domain.BookingWindow;
 import com.ticket.booking.salespolicy.domain.HoldPolicy;
 import com.ticket.booking.salespolicy.domain.PerformanceSalesPolicy;
+import com.ticket.booking.salespolicy.domain.SalesPolicyFixture;
 import com.ticket.booking.salespolicy.domain.PerformanceSalesPolicyRepository;
 import com.ticket.booking.salespolicy.domain.QueueMode;
 import com.ticket.booking.salespolicy.domain.QueuePolicy;
@@ -167,15 +168,6 @@ class SelectSeatUseCaseTest {
     }
 
     private PerformanceSalesPolicy openPolicy(final boolean queueRequired) {
-        return policy(NOW.minusHours(1), NOW.plusHours(1), queueRequired);
-    }
-
-    private PerformanceSalesPolicy policy(
-            final LocalDateTime orderOpenTime, final LocalDateTime orderCloseTime, final boolean queueRequired) {
-        return new PerformanceSalesPolicy(
-                10L,
-                new BookingWindow(orderOpenTime, orderCloseTime),
-                new HoldPolicy(4, Duration.ofSeconds(300)),
-                queueRequired ? new QueuePolicy(QueueMode.FORCE_ON, null) : new QueuePolicy(null, null));
+        return SalesPolicyFixture.policy(10L, NOW.minusHours(1), NOW.plusHours(1), queueRequired);
     }
 }

@@ -21,6 +21,7 @@ import com.ticket.booking.salespolicy.domain.BookingWindow;
 import com.ticket.booking.salespolicy.domain.BookingWindowStatus;
 import com.ticket.booking.salespolicy.domain.HoldPolicy;
 import com.ticket.booking.salespolicy.domain.PerformanceSalesPolicy;
+import com.ticket.booking.salespolicy.domain.SalesPolicyFixture;
 import com.ticket.booking.salespolicy.domain.PerformanceSalesPolicyRepository;
 import com.ticket.booking.salespolicy.domain.QueueMode;
 import com.ticket.booking.salespolicy.domain.QueuePolicy;
@@ -48,7 +49,7 @@ class GetPerformanceEntryModeUseCaseTest {
     @Test
     void 접수기간이고_대기열이_필요없으면_DIRECT다() {
         when(performanceSalesPolicyRepository.findById(10L))
-                .thenReturn(Optional.of(policy(NOW.minusHours(1), NOW.plusHours(1), false)));
+                .thenReturn(Optional.of(SalesPolicyFixture.policy(10L, NOW.minusHours(1), NOW.plusHours(1), false)));
 
         GetPerformanceEntryModeUseCase.Output output = useCase.execute(new GetPerformanceEntryModeUseCase.Input(10L));
 
@@ -59,7 +60,7 @@ class GetPerformanceEntryModeUseCaseTest {
     @Test
     void 접수기간이고_대기열이_필요하면_QUEUE다() {
         when(performanceSalesPolicyRepository.findById(10L))
-                .thenReturn(Optional.of(policy(NOW.minusHours(1), NOW.plusHours(1), true)));
+                .thenReturn(Optional.of(SalesPolicyFixture.policy(10L, NOW.minusHours(1), NOW.plusHours(1), true)));
 
         GetPerformanceEntryModeUseCase.Output output = useCase.execute(new GetPerformanceEntryModeUseCase.Input(10L));
 
@@ -69,7 +70,7 @@ class GetPerformanceEntryModeUseCaseTest {
     @Test
     void 접수_시작_전이면_UNAVAILABLE이다() {
         when(performanceSalesPolicyRepository.findById(10L))
-                .thenReturn(Optional.of(policy(NOW.plusHours(1), NOW.plusHours(2), false)));
+                .thenReturn(Optional.of(SalesPolicyFixture.policy(10L, NOW.plusHours(1), NOW.plusHours(2), false)));
 
         GetPerformanceEntryModeUseCase.Output output = useCase.execute(new GetPerformanceEntryModeUseCase.Input(10L));
 
@@ -80,7 +81,7 @@ class GetPerformanceEntryModeUseCaseTest {
     @Test
     void 접수_마감_후면_UNAVAILABLE이다() {
         when(performanceSalesPolicyRepository.findById(10L))
-                .thenReturn(Optional.of(policy(NOW.minusHours(2), NOW.minusHours(1), false)));
+                .thenReturn(Optional.of(SalesPolicyFixture.policy(10L, NOW.minusHours(2), NOW.minusHours(1), false)));
 
         GetPerformanceEntryModeUseCase.Output output = useCase.execute(new GetPerformanceEntryModeUseCase.Input(10L));
 
@@ -94,14 +95,5 @@ class GetPerformanceEntryModeUseCaseTest {
 
         assertThatThrownBy(() -> useCase.execute(new GetPerformanceEntryModeUseCase.Input(10L)))
                 .isInstanceOf(NotFoundException.class);
-    }
-
-    private PerformanceSalesPolicy policy(
-            final LocalDateTime orderOpenTime, final LocalDateTime orderCloseTime, final boolean queueRequired) {
-        return new PerformanceSalesPolicy(
-                10L,
-                new BookingWindow(orderOpenTime, orderCloseTime),
-                new HoldPolicy(4, Duration.ofSeconds(300)),
-                queueRequired ? new QueuePolicy(QueueMode.FORCE_ON, null) : new QueuePolicy(null, null));
     }
 }
