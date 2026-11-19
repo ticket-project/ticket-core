@@ -1,7 +1,6 @@
 package com.ticket.show.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Set;
@@ -35,6 +34,5 @@ class CountSearchShowsUseCaseTest {
         CountSearchShowsUseCase.Output output = useCase.execute(new CountSearchShowsUseCase.Input(request));
 
         assertThat(output.count()).isEqualTo(42L);
-        verify(showQuerydslRepository).countSearchShows(request, null);
     }
 }

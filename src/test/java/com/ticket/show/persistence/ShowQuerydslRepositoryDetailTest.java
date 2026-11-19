@@ -20,9 +20,11 @@ import com.ticket.show.domain.Grade;
 import com.ticket.show.domain.Performer;
 import com.ticket.show.domain.PerformerRepository;
 import com.ticket.show.domain.performance.Performance;
+import com.ticket.show.domain.performance.PerformanceGrade;
 import com.ticket.show.domain.performance.PerformanceRepository;
 import com.ticket.show.domain.show.SaleDisplayStatus;
 import com.ticket.show.domain.show.Show;
+import com.ticket.show.domain.show.ShowGenre;
 import com.ticket.show.domain.show.ShowRepository;
 import com.ticket.show.usecase.PerformanceShowRow;
 import com.ticket.show.usecase.PerformanceSnapshotService.GradeRow;
@@ -234,5 +236,42 @@ class ShowQuerydslRepositoryDetailTest extends ReadRepositoryTestSupport {
                 .findRepresentativePerformanceIdByShowId(showId)
                 .map(showQuerydslRepository::findPerformanceGrades)
                 .orElse(List.of());
+    }
+
+    private Performer persistPerformer(final String name) throws Exception {
+        Performer performer = new Performer(name, "https://example.com/performer.png");
+        entityManager.persist(performer);
+        return performer;
+    }
+
+    private Category persistCategory(final String code, final String name) throws Exception {
+        Category category = new Category(code, name);
+        entityManager.persist(category);
+        return category;
+    }
+
+    private Genre persistGenre(final String code, final String name, final Category category) {
+        Genre genre = new Genre(code, name, category.getId());
+        entityManager.persist(genre);
+        return genre;
+    }
+
+    private ShowGenre persistShowGenre(final Show show, final Genre genre) {
+        ShowGenre showGenre = new ShowGenre(show.getId(), genre.getId());
+        entityManager.persist(showGenre);
+        return showGenre;
+    }
+
+    private Grade persistGrade(final String code, final String name) {
+        Grade grade = new Grade(code, name);
+        entityManager.persist(grade);
+        return grade;
+    }
+
+    private PerformanceGrade persistPerformanceGrade(
+            final Performance performance, final Grade grade, final BigDecimal price, final int sortOrder) {
+        PerformanceGrade performanceGrade = new PerformanceGrade(performance, grade.getId(), price, sortOrder);
+        entityManager.persist(performanceGrade);
+        return performanceGrade;
     }
 }

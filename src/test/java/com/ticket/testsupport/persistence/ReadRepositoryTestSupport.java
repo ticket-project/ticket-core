@@ -13,15 +13,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ticket.booking.seat.domain.PerformanceSeat;
 import com.ticket.booking.seat.domain.PerformanceSeatState;
-import com.ticket.show.domain.Category;
-import com.ticket.show.domain.Genre;
-import com.ticket.show.domain.Grade;
 import com.ticket.show.domain.Performer;
 import com.ticket.show.domain.performance.Performance;
-import com.ticket.show.domain.performance.PerformanceGrade;
 import com.ticket.show.domain.show.SaleType;
 import com.ticket.show.domain.show.Show;
-import com.ticket.show.domain.show.ShowGenre;
 import com.ticket.venue.domain.Region;
 import com.ticket.venue.domain.Seat;
 import com.ticket.venue.domain.Venue;
@@ -64,24 +59,6 @@ public abstract class ReadRepositoryTestSupport extends JpaSliceTestSupport {
         return venue;
     }
 
-    protected Performer persistPerformer(final String name) throws Exception {
-        Performer performer = new Performer(name, "https://example.com/performer.png");
-        entityManager.persist(performer);
-        return performer;
-    }
-
-    protected Category persistCategory(final String code, final String name) throws Exception {
-        Category category = new Category(code, name);
-        entityManager.persist(category);
-        return category;
-    }
-
-    protected Genre persistGenre(final String code, final String name, final Category category) {
-        Genre genre = new Genre(code, name, category.getId());
-        entityManager.persist(genre);
-        return genre;
-    }
-
     protected Show persistShow(
             final String title,
             final Venue venue,
@@ -107,12 +84,6 @@ public abstract class ReadRepositoryTestSupport extends JpaSliceTestSupport {
         return show;
     }
 
-    protected ShowGenre persistShowGenre(final Show show, final Genre genre) {
-        ShowGenre showGenre = new ShowGenre(show.getId(), genre.getId());
-        entityManager.persist(showGenre);
-        return showGenre;
-    }
-
     protected Seat persistSeat(
             final Venue venue, final String section, final String rowNo, final String seatNo, final int floor) {
         Seat seat = new Seat(venue.getId(), section, rowNo, seatNo, floor, 10.0, 20.0);
@@ -124,19 +95,6 @@ public abstract class ReadRepositoryTestSupport extends JpaSliceTestSupport {
         Performance performance = new Performance(show.getId(), performanceNo, startTime, startTime.plusHours(2));
         entityManager.persist(performance);
         return performance;
-    }
-
-    protected Grade persistGrade(final String code, final String name) {
-        Grade grade = new Grade(code, name);
-        entityManager.persist(grade);
-        return grade;
-    }
-
-    protected PerformanceGrade persistPerformanceGrade(
-            final Performance performance, final Grade grade, final BigDecimal price, final int sortOrder) {
-        PerformanceGrade performanceGrade = new PerformanceGrade(performance, grade.getId(), price, sortOrder);
-        entityManager.persist(performanceGrade);
-        return performanceGrade;
     }
 
     protected PerformanceSeat persistPerformanceSeat(

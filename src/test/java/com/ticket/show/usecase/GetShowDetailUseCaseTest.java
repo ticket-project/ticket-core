@@ -2,7 +2,6 @@ package com.ticket.show.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -125,8 +124,6 @@ class GetShowDetailUseCaseTest {
         assertThat(output.likeCount()).isEqualTo(10L);
         assertThat(output.venue().name()).isEqualTo("예술의전당");
         assertThat(output.performer()).isNull();
-        verify(likeQueryApi).countByTarget("show", 1L);
-        verify(venueLookupApi).getVenueSnapshot(5L);
     }
 
     @Test

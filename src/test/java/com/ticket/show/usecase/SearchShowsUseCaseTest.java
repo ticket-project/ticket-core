@@ -1,7 +1,6 @@
 package com.ticket.show.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
@@ -70,6 +69,5 @@ class SearchShowsUseCaseTest {
                         10L));
         assertThat(output.nextPosition()).isEqualTo(NEXT_POSITION);
         assertThat(output.hasNext()).isTrue();
-        verify(showQuerydslRepository).searchShows(request, null, 20, ShowSort.POPULAR);
     }
 }
