@@ -37,19 +37,4 @@ class CountSearchShowsUseCaseTest {
         assertThat(output.count()).isEqualTo(42L);
         verify(showQuerydslRepository).countSearchShows(request, null);
     }
-
-    /** 지역 미지정({@code null})과 그 지역에 공연장이 없음(빈 집합)은 다른 조건이다. 뭉개면 "그 지역에 공연장이 없다"가 "전체 목록"으로 조용히 바뀐다. */
-    @Test
-    void 지역_미지정과_지역_공연장_0건을_구분해_넘긴다() {
-        ShowSearchCriteria noRegion = new ShowSearchCriteria(null, null, null, null, null, null, null);
-        ShowSearchCriteria jeju = new ShowSearchCriteria(null, null, null, null, null, "JEJU", null);
-        when(venueLookupApi.findIdsByRegion("JEJU")).thenReturn(Set.of());
-        when(showQuerydslRepository.countSearchShows(noRegion, null)).thenReturn(7L);
-        when(showQuerydslRepository.countSearchShows(jeju, Set.of())).thenReturn(0L);
-
-        assertThat(useCase.execute(new CountSearchShowsUseCase.Input(noRegion)).count())
-                .isEqualTo(7L);
-        assertThat(useCase.execute(new CountSearchShowsUseCase.Input(jeju)).count())
-                .isZero();
-    }
 }

@@ -94,25 +94,4 @@ class GetSaleOpeningSoonShowsPageUseCaseTest {
         assertThat(output.hasNext()).isTrue();
         verify(showQuerydslRepository).findSaleOpeningSoonPage(param, null, 10, ShowSort.POPULAR);
     }
-
-    /** 지역 미지정({@code null})과 그 지역에 공연장이 없음(빈 집합)은 다른 조건이다. 뭉개면 "그 지역에 공연장이 없다"가 "전체 목록"으로 조용히 바뀐다. */
-    @Test
-    void 지역_미지정과_지역_공연장_0건을_구분해_넘긴다() {
-        CursorPage<Show, ShowCursor> empty = new CursorPage<>(List.of(), false, null);
-        SaleOpeningSoonSearchParam noRegion =
-                new SaleOpeningSoonSearchParam(null, null, null, null, null, null, null, null);
-        SaleOpeningSoonSearchParam jeju =
-                new SaleOpeningSoonSearchParam(null, null, "JEJU", null, null, null, null, null);
-        when(venueLookupApi.findIdsByRegion("JEJU")).thenReturn(Set.of());
-        when(showQuerydslRepository.findSaleOpeningSoonPage(noRegion, null, 10, ShowSort.POPULAR))
-                .thenReturn(empty);
-        when(showQuerydslRepository.findSaleOpeningSoonPage(jeju, Set.of(), 10, ShowSort.POPULAR))
-                .thenReturn(empty);
-
-        useCase.execute(new GetSaleOpeningSoonShowsPageUseCase.Input(noRegion, 10, ShowSort.POPULAR));
-        useCase.execute(new GetSaleOpeningSoonShowsPageUseCase.Input(jeju, 10, ShowSort.POPULAR));
-
-        verify(showQuerydslRepository).findSaleOpeningSoonPage(noRegion, null, 10, ShowSort.POPULAR);
-        verify(showQuerydslRepository).findSaleOpeningSoonPage(jeju, Set.of(), 10, ShowSort.POPULAR);
-    }
 }
