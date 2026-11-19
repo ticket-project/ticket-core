@@ -136,18 +136,10 @@ public class JwtAdmissionVerifier {
         }
     }
 
+    /** ticket-queue는 숫자 claim으로만 발급한다. 문자열·누락은 형식 오류로 거부한다. */
     private long readLongClaim(final JWTClaimsSet claims, final String claimName) {
-        Object value = claims.getClaim(claimName);
-        if (value instanceof Number number) {
+        if (claims.getClaim(claimName) instanceof Number number) {
             return number.longValue();
-        }
-        if (value instanceof String stringValue) {
-            try {
-                return Long.parseLong(stringValue);
-            } catch (NumberFormatException exception) {
-                throw new AdmissionTokenException(
-                        AdmissionErrorCode.E8002, "admission token invalid " + claimName, exception);
-            }
         }
         throw new AdmissionTokenException(AdmissionErrorCode.E8002, "admission token invalid " + claimName);
     }

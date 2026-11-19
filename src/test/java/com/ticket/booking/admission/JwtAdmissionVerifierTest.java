@@ -83,8 +83,13 @@ class JwtAdmissionVerifierTest {
         assertAdmissionError(none, AdmissionErrorCode.E8002);
     }
 
+    /** scope는 문자열, subject는 문자열 숫자, performanceId는 숫자 claim이어야 한다(ticket-queue 발급 형식). */
     @Test
-    void verify는_문자열이_아닌_scope와_숫자_subject를_invalid로_거부한다() {
+    void verify는_claim_형식이_틀린_token을_invalid로_거부한다() {
+        String stringPerformanceId = sign(
+                SECRET_KEY,
+                JWSAlgorithm.HS256,
+                new JWTClaimsSet.Builder(validClaims()).claim("performanceId", "20").build());
         String numericScope = sign(
                 SECRET_KEY,
                 JWSAlgorithm.HS256,
@@ -95,6 +100,7 @@ class JwtAdmissionVerifierTest {
                 "{\"iss\":\"ticket-queue\",\"aud\":\"ticket-api\",\"sub\":10,\"performanceId\":20,"
                         + "\"scope\":\"ticket-admission\",\"iat\":" + IAT + ",\"exp\":" + (IAT + 300) + "}");
 
+        assertAdmissionError(stringPerformanceId, AdmissionErrorCode.E8002);
         assertAdmissionError(numericScope, AdmissionErrorCode.E8002);
         assertAdmissionError(numericSubject, AdmissionErrorCode.E8002);
     }
