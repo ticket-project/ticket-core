@@ -59,7 +59,7 @@ import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.domain.PerformanceSeatState;
 import com.ticket.booking.seat.port.SeatStatusEvent;
 import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
-import com.ticket.booking.selection.domain.SeatSelectionService;
+import com.ticket.booking.selection.domain.SeatSelectionStore;
 import com.ticket.member.api.MemberLookupApi;
 import com.ticket.shared.exception.InvalidRequestException;
 import com.ticket.shared.exception.NotFoundException;
@@ -106,7 +106,7 @@ class CreateOrderUseCaseTest {
     private TimeOrderedKeys timeOrderedKeys;
 
     @Mock
-    private SeatSelectionService seatSelectionService;
+    private SeatSelectionStore seatSelectionStore;
 
     @Mock
     private PendingOrderCreator pendingOrderCreator;
@@ -129,7 +129,7 @@ class CreateOrderUseCaseTest {
                                 performanceSaleInfoApi),
                         holdStore,
                         timeOrderedKeys,
-                        seatSelectionService,
+                        seatSelectionStore,
                         pendingOrderCreator,
                         orderRepository,
                         fixedClock);
@@ -373,33 +373,52 @@ class CreateOrderUseCaseTest {
      * 본인 선택 확인은 선점 스크립트 안에서 선점과 같은 순간에 한다(ADR 0021). 스크립트는 "선택 중이 아님"만 알리므로, 선택 시간이 지나 풀린 것인지는 실패했을 때만 선택 기록을 읽어 가른다.
      */
     @Test
-    void 본인이_선택하지_않은_좌석이_섞여_있으면_선택_기록으로_오류를_가른다() {
+    void 빠진_좌석이_모두_최근에_만료됐으면_선택_시간_만료로_거절한다() {
         final List<Long> seatIds = List.of(1L, 2L);
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
-        stubAvailableSeats(new RequestedSeatIds(seatIds));
-        when(holdStore.saveIfAbsent(hold(seatIds), HOLD_DURATION)).thenReturn(SaveResult.NOT_SELECTED);
-        doThrow(new BookingException(BookingErrorCode.E4007))
-                .when(seatSelectionService)
-                .requireSelectedBy(PERFORMANCE_ID, MEMBER_ID, seatIds);
+        stubNotSelected(seatIds);
+        when(seatSelectionStore.getSelectedSeatIdsByMember(PERFORMANCE_ID, "20")).thenReturn(Set.of(1L));
+        when(seatSelectionStore.getRecentlyExpiredSeatIdsByMember(PERFORMANCE_ID, "20"))
+                .thenReturn(Set.of(2L));
 
         assertError(seatIds, BookingErrorCode.E4007);
 
         verifyNoInteractions(pendingOrderCreator);
     }
 
+    @Test
+    void 선택한_적_없는_좌석이_섞여_있으면_선택하지_않은_좌석으로_거절한다() {
+        final List<Long> seatIds = List.of(1L, 2L);
+        stubNotSelected(seatIds);
+        when(seatSelectionStore.getSelectedSeatIdsByMember(PERFORMANCE_ID, "20")).thenReturn(Set.of());
+        when(seatSelectionStore.getRecentlyExpiredSeatIdsByMember(PERFORMANCE_ID, "20"))
+                .thenReturn(Set.of(1L));
+
+        assertError(seatIds, BookingErrorCode.E4006);
+    }
+
+    /** 스크립트가 거절한 뒤 그사이 다시 모두 선택됐으면 만료 기록은 읽지 않고 선택하지 않은 좌석 오류 그대로다. */
+    @Test
+    void 그사이_다시_모두_선택돼_있으면_만료_기록을_읽지_않고_선택하지_않은_좌석으로_거절한다() {
+        final List<Long> seatIds = List.of(1L, 2L);
+        stubNotSelected(seatIds);
+        when(seatSelectionStore.getSelectedSeatIdsByMember(PERFORMANCE_ID, "20")).thenReturn(Set.of(1L, 2L));
+
+        assertError(seatIds, BookingErrorCode.E4006);
+
+        verify(seatSelectionStore, never()).getRecentlyExpiredSeatIdsByMember(PERFORMANCE_ID, "20");
+    }
+
     /** 같은 회원의 앞선 주문이 커밋된 뒤 그 후처리가 선택을 지웠으면, 선택 오류가 아니라 진행 중 주문 오류다(회원·회차 락 대신). */
     @Test
     void 선택이_없는데_그사이_같은_회원의_pending_주문이_생겼으면_진행중_주문_오류다() {
         final List<Long> seatIds = List.of(1L, 2L);
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
+        stubNotSelected(seatIds);
         when(orderRepository.existsPendingByMemberIdAndPerformanceId(MEMBER_ID, PERFORMANCE_ID))
                 .thenReturn(true);
-        stubAvailableSeats(new RequestedSeatIds(seatIds));
-        when(holdStore.saveIfAbsent(hold(seatIds), HOLD_DURATION)).thenReturn(SaveResult.NOT_SELECTED);
 
         assertError(seatIds, BookingErrorCode.E5004);
 
-        verifyNoInteractions(pendingOrderCreator);
+        verifyNoInteractions(pendingOrderCreator, seatSelectionStore);
     }
 
     @Test
@@ -533,6 +552,12 @@ class CreateOrderUseCaseTest {
                     return seat;
                 })
                 .toList();
+    }
+
+    private void stubNotSelected(final List<Long> seatIds) {
+        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
+        stubAvailableSeats(new RequestedSeatIds(seatIds));
+        when(holdStore.saveIfAbsent(hold(seatIds), HOLD_DURATION)).thenReturn(SaveResult.NOT_SELECTED);
     }
 
     private void stubHold(final RequestedSeatIds seatIds) {

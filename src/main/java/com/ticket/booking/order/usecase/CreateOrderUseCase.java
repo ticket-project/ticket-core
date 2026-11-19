@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,7 +25,7 @@ import com.ticket.booking.order.usecase.BookingPreflightReader.Preflight;
 import com.ticket.booking.seat.domain.PerformanceSeat;
 import com.ticket.booking.seat.port.SeatStatusEvent;
 import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
-import com.ticket.booking.selection.domain.SeatSelectionService;
+import com.ticket.booking.selection.domain.SeatSelectionStore;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -71,7 +72,7 @@ public class CreateOrderUseCase {
     private final BookingPreflightReader bookingPreflightReader;
     private final HoldStore holdStore;
     private final TimeOrderedKeys timeOrderedKeys;
-    private final SeatSelectionService seatSelectionService;
+    private final SeatSelectionStore seatSelectionStore;
     private final PendingOrderCreator pendingOrderCreator;
     private final OrderRepository orderRepository;
     private final Clock clock;
@@ -165,12 +166,27 @@ public class CreateOrderUseCase {
                 if (orderRepository.existsPendingByMemberIdAndPerformanceId(input.memberId(), input.performanceId())) {
                     throw new BookingException(BookingErrorCode.E5004);
                 }
-                // 선택 시간이 지나 풀렸으면 E4007, 아니면 E4006을 던진다. 그사이 다시 모두 선택돼 있으면 E4006 그대로다.
-                seatSelectionService.requireSelectedBy(
-                        input.performanceId(), input.memberId(), requestedSeatIds.toList());
-                throw new BookingException(BookingErrorCode.E4006);
+                throw new BookingException(notSelectedError(input, requestedSeatIds.toList()));
             }
         };
+    }
+
+    /**
+     * 선점 스크립트가 "본인이 선택 중이 아님"을 알렸을 때 오류를 가른다(ADR 0021). 빠진 좌석이 모두 최근에 선택 시간이 지나 풀린 것이면 E4007, 하나라도 선택한 적 없거나 남이
+     * 선택한 좌석이면 E4006이다. 그사이 다시 모두 선택돼 있으면 E4006 그대로다. 만료 기록은 빠진 좌석이 있을 때만 읽는다.
+     */
+    private BookingErrorCode notSelectedError(final Input input, final List<Long> seatIds) {
+        final String memberKey = input.memberId().toString();
+        final Set<Long> selected = seatSelectionStore.getSelectedSeatIdsByMember(input.performanceId(), memberKey);
+        final List<Long> missing =
+                seatIds.stream().filter(seatId -> !selected.contains(seatId)).toList();
+        if (!missing.isEmpty()
+                && seatSelectionStore
+                        .getRecentlyExpiredSeatIdsByMember(input.performanceId(), memberKey)
+                        .containsAll(missing)) {
+            return BookingErrorCode.E4007;
+        }
+        return BookingErrorCode.E4006;
     }
 
     /**
