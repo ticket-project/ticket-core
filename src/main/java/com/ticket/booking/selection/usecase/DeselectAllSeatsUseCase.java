@@ -14,7 +14,6 @@ import com.ticket.booking.seat.domain.PerformanceSeat;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.port.SeatStatusEvent;
 import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
-import com.ticket.booking.selection.domain.SeatSelectionService;
 import com.ticket.booking.selection.domain.SeatSelectionStore;
 
 import lombok.RequiredArgsConstructor;
@@ -40,7 +39,7 @@ public class DeselectAllSeatsUseCase {
 
     public void execute(final Input input) {
         final List<Long> seatIds = seatSelectionStore
-                .getSelectedSeatIdsByMember(input.performanceId(), SeatSelectionService.memberKeyOf(input.memberId()))
+                .getSelectedSeatIdsByMember(input.performanceId(), input.memberId().toString())
                 .stream()
                 .sorted()
                 .toList();
@@ -48,7 +47,7 @@ public class DeselectAllSeatsUseCase {
         // 하나라, 그 사이 남이 다시 고른 좌석을 비었다고 알리지 않는다.
         final Map<Long, Long> performanceSeatIdBySeatId = resolvePerformanceSeatIds(input.performanceId(), seatIds);
         // 남의 선택이면 조용히 넘어간다.
-        final String memberKey = SeatSelectionService.memberKeyOf(input.memberId());
+        final String memberKey = input.memberId().toString();
         final LocalDateTime now = LocalDateTime.now(clock);
         seatIds.forEach(seatId -> seatSelectionStore.releaseIfOwned(
                 input.performanceId(),

@@ -3,6 +3,7 @@ package com.ticket.booking.selection.usecase;
 import static com.ticket.shared.api.InputChecks.requirePositiveId;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 import org.jspecify.annotations.Nullable;
@@ -17,14 +18,16 @@ import com.ticket.booking.seat.domain.PerformanceSeatState;
 import com.ticket.booking.seat.domain.PerformanceSeatStateRow;
 import com.ticket.booking.seat.port.SeatStatusEvent;
 import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
-import com.ticket.booking.selection.domain.SeatSelectionService;
+import com.ticket.booking.selection.domain.SeatSelectionStore;
 
 import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
 public class SelectSeatUseCase {
-    private final SeatSelectionService seatSelectionService;
+    private static final Duration SELECT_TTL = Duration.ofMinutes(5);
+
+    private final SeatSelectionStore seatSelectionStore;
     private final PerformanceSeatRepository performanceSeatRepository;
     private final BookingEntryGuard bookingEntryGuard;
     private final Clock clock;
@@ -49,14 +52,21 @@ public class SelectSeatUseCase {
 
         final Long performanceSeatId = requireSelectableSeat(input.performanceId(), input.seatId());
 
-        // 선점 확인·선택·SELECTED 발행은 저장소 스크립트 하나가 한다 — 뒤늦은 만료 알림이 이 SELECTED 뒤에 끼어들지 못한다.
-        seatSelectionService.select(
+        // 선점 확인·한도 확인·선택·SELECTED 발행은 저장소 스크립트 하나가 한다 — 좌석 락이 필요 없고, 뒤늦은 만료 알림이 이 SELECTED 뒤에
+        // 끼어들지 못한다. 동시에 선택할 수 있는 좌석 수도 회차의 1인 선점 한도를 따른다(null이면 제한 없음).
+        switch (seatSelectionStore.selectIfAbsent(
                 input.performanceId(),
                 input.seatId(),
-                input.memberId(),
+                input.memberId().toString(),
+                SELECT_TTL,
                 policy.maxSeatCount(),
                 new SeatStatusEvent(
-                        input.performanceId(), performanceSeatId, input.seatId(), SeatStatusAction.SELECTED, now));
+                        input.performanceId(), performanceSeatId, input.seatId(), SeatStatusAction.SELECTED, now))) {
+            case SELECTED -> {}
+            case ALREADY_SELECTED -> throw new BookingException(BookingErrorCode.E4001);
+            case LIMIT_EXCEEDED -> throw new BookingException(BookingErrorCode.E6001);
+            case HELD -> throw new BookingException(BookingErrorCode.E6000);
+        }
     }
 
     /**
