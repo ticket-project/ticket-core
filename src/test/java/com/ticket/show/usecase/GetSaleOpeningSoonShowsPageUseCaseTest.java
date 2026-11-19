@@ -58,10 +58,7 @@ class GetSaleOpeningSoonShowsPageUseCaseTest {
         CursorPage<Show, ShowCursor> result = new CursorPage<>(List.of(show), true, NEXT_POSITION);
         when(showQuerydslRepository.findSaleOpeningSoonPage(param, null, 10, ShowSort.POPULAR))
                 .thenReturn(result);
-        when(venueLookupApi.getSummaries(Set.of(7L)))
-                .thenReturn(Map.of(
-                        7L,
-                        ShowFixture.venue(7L, "venue", "SEOUL")));
+        when(venueLookupApi.getSummaries(Set.of(7L))).thenReturn(Map.of(7L, ShowFixture.venue(7L, "venue", "SEOUL")));
 
         CursorPage<GetSaleOpeningSoonShowsPageUseCase.ShowResponse, ShowCursor> output =
                 useCase.execute(new GetSaleOpeningSoonShowsPageUseCase.Input(param, 10, ShowSort.POPULAR));

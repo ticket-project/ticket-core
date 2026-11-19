@@ -34,7 +34,6 @@ import com.ticket.show.domain.show.ShowRepository;
 import com.ticket.show.persistence.ShowQuerydslRepository;
 import com.ticket.show.usecase.GetShowDetailUseCase.PriceSummaryResponse;
 import com.ticket.venue.api.VenueLookupApi;
-import com.ticket.venue.api.VenueSnapshot;
 
 @ExtendWith(MockitoExtension.class)
 @SuppressWarnings("NonAsciiCharacters")
@@ -107,8 +106,7 @@ class GetShowDetailUseCaseTest {
         when(performanceRepository.findAllByShowIdOrderByStartTimeAscPerformanceNoAsc(1L))
                 .thenReturn(List.of());
         when(likeQueryApi.countByTarget("show", 1L)).thenReturn(10L);
-        when(venueLookupApi.getVenueSnapshot(5L))
-                .thenReturn(ShowFixture.venue(5L, "예술의전당", "SEOUL"));
+        when(venueLookupApi.getVenueSnapshot(5L)).thenReturn(ShowFixture.venue(5L, "예술의전당", "SEOUL"));
 
         GetShowDetailUseCase.Output output = useCase().execute(new GetShowDetailUseCase.Input(1L));
 
@@ -162,8 +160,7 @@ class GetShowDetailUseCaseTest {
     private void stubShowWithPerformer(final @Nullable Long performerId) {
         when(showRepository.findById(1L)).thenReturn(Optional.of(show(5L, performerId)));
         stubEmptyFragments();
-        when(venueLookupApi.getVenueSnapshot(5L))
-                .thenReturn(ShowFixture.venue(5L, "공연장", null));
+        when(venueLookupApi.getVenueSnapshot(5L)).thenReturn(ShowFixture.venue(5L, "공연장", null));
     }
 
     /** 예매 상태는 저장된 값이 아니라 주입된 Clock 기준으로 계산한다. */

@@ -22,9 +22,9 @@ import lombok.RequiredArgsConstructor;
  * 돌았다(docs/plans/core-cpu-per-user.md 4절). 표시값이라 판정과 무관하고, 바뀌면 화면에 최대 10분 옛 값이 보인다.
  *
  * <p><b>이 클래스에는 {@code @Transactional}을 두지 않는다.</b> {@code sync = true}로 캐시를 기다리는 요청이 트랜잭션·DB connection을 쥐면 연결 풀과 캐시가
- * 서로 기다려 멈출 수 있다(gatling-test capacity-log P-022). 두 조회는 각자 짧은 읽기 트랜잭션을 연다 — {@code ShowRepository.findById}는 Spring Data
- * 기본 구현({@code SimpleJpaRepository}, 읽기 전용 트랜잭션), {@code VenueLookupService}는 클래스 {@code @Transactional(readOnly = true)}다.
- * {@code Show}는 연관관계가 없고(공연장은 id만 갖는다) 응답은 record라 트랜잭션 밖 lazy 로딩도 없다. OSIV도 꺼져 있다({@code application.yml}).
+ * 서로 기다려 멈출 수 있다(gatling-test capacity-log P-022). 두 조회는 각자 짧은 읽기 트랜잭션을 연다 — {@code ShowRepository.findById}는 Spring
+ * Data 기본 구현({@code SimpleJpaRepository}, 읽기 전용 트랜잭션), {@code VenueLookupService}는 클래스 {@code @Transactional(readOnly =
+ * true)}다. {@code Show}는 연관관계가 없고(공연장은 id만 갖는다) 응답은 record라 트랜잭션 밖 lazy 로딩도 없다. OSIV도 꺼져 있다({@code application.yml}).
  */
 @Service
 @RequiredArgsConstructor

@@ -39,10 +39,7 @@ class GetLatestShowsUseCaseTest {
         LocalDateTime createdAt = LocalDateTime.of(2026, 3, 1, 12, 0);
         List<Show> rows = List.of(ShowFixture.show(1L, "concert", 7L, startDate, endDate, null, 0L, createdAt));
         when(latestShows()).thenReturn(new CursorPage<>(rows, false, null));
-        when(venueLookupApi.getSummaries(Set.of(7L)))
-                .thenReturn(Map.of(
-                        7L,
-                        ShowFixture.venue(7L, "venue", null)));
+        when(venueLookupApi.getSummaries(Set.of(7L))).thenReturn(Map.of(7L, ShowFixture.venue(7L, "venue", null)));
 
         GetLatestShowsUseCase.Output output = useCase.execute(new GetLatestShowsUseCase.Input("CONCERT"));
 

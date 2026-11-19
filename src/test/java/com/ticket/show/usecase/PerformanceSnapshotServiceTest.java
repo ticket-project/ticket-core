@@ -31,7 +31,10 @@ import com.ticket.venue.api.VenueSeatLookupApi;
 import com.ticket.venue.api.VenueSeatSnapshot;
 import com.ticket.venue.api.VenueSnapshot;
 
-/** 주문 표시값({@code getSaleSnapshot})과 회차 seat-map({@code getVenueLayout})이 같은 회차 표시값에 venue 값을 붙이는지 본다. 캐시는 끈 채 실제 reader를 쓴다. */
+/**
+ * 주문 표시값({@code getSaleSnapshot})과 회차 seat-map({@code getVenueLayout})이 같은 회차 표시값에 venue 값을 붙이는지 본다. 캐시는 끈 채 실제 reader를
+ * 쓴다.
+ */
 @SuppressWarnings("NonAsciiCharacters")
 @ExtendWith(MockitoExtension.class)
 class PerformanceSnapshotServiceTest {
@@ -82,7 +85,8 @@ class PerformanceSnapshotServiceTest {
         final PerformanceSaleSnapshot snapshot = service.getSaleSnapshot(1L, Set.of(10L));
 
         assertThat(snapshot.seatInfoBySeatId().get(10L).label()).isEqualTo("1F 가구역 A열 1번");
-        final PerformanceSaleSnapshot.GradeInfo vip = snapshot.gradeInfoByPerformanceGradeId().get(100L);
+        final PerformanceSaleSnapshot.GradeInfo vip =
+                snapshot.gradeInfoByPerformanceGradeId().get(100L);
         assertThat(vip.gradeCode()).isEqualTo("VIP");
         assertThat(vip.gradeName()).isEqualTo("VIP석");
         assertThat(vip.price()).isEqualByComparingTo(new BigDecimal("170000"));

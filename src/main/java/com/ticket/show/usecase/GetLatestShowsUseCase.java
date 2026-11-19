@@ -46,8 +46,8 @@ public class GetLatestShowsUseCase {
                         LATEST_SHOWS_MAX_COUNT,
                         ShowSort.LATEST)
                 .items();
-        final Map<Long, VenueSnapshot> venuesById = venueLookupApi.getSummaries(
-                shows.stream().map(Show::getVenueId).collect(Collectors.toSet()));
+        final Map<Long, VenueSnapshot> venuesById =
+                venueLookupApi.getSummaries(shows.stream().map(Show::getVenueId).collect(Collectors.toSet()));
         return new Output(
                 shows.stream().map(show -> toResponse(show, venuesById)).toList());
     }

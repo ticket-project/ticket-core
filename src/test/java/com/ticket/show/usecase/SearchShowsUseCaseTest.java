@@ -49,10 +49,7 @@ class SearchShowsUseCaseTest {
         CursorPage<Show, ShowCursor> result = new CursorPage<>(List.of(show), true, NEXT_POSITION);
         when(showQuerydslRepository.searchShows(request, null, 20, ShowSort.POPULAR))
                 .thenReturn(result);
-        when(venueLookupApi.getSummaries(Set.of(7L)))
-                .thenReturn(Map.of(
-                        7L,
-                        ShowFixture.venue(7L, "venue", "SEOUL")));
+        when(venueLookupApi.getSummaries(Set.of(7L))).thenReturn(Map.of(7L, ShowFixture.venue(7L, "venue", "SEOUL")));
 
         CursorPage<SearchShowsUseCase.ShowResponse, ShowCursor> output =
                 useCase.execute(new SearchShowsUseCase.Input(request, 20, ShowSort.from("popular")));
