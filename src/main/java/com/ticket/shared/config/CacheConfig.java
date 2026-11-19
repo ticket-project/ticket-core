@@ -53,13 +53,6 @@ public class CacheConfig {
                 Caffeine.newBuilder()
                         .maximumWeight(60_000)
                         .weigher((final Object venueId, final Object seats) -> ((Map<?, ?>) seats).size()));
-        // 좌석 배치도의 등급 이름·가격·좌표가 바뀌면 화면에 최대 10분 옛 값이 보인다. 주문 금액은 주문 때 좌석 단가로 정해 영향이 없다.
-        // 15,000석 배치도 하나가 JSON·gzip 합쳐 약 2.4MB다. 동시에 판매하는 인기 공연 수만큼만 담는다.
-        register(
-                manager,
-                CacheNames.SHOW_SEAT_MAP,
-                Duration.ofMinutes(10),
-                Caffeine.newBuilder().maximumSize(10));
         // 판매 편성에 좌석을 더하면 그 좌석은 좌석 상태 응답에 최대 10분 없다. 상태(판매 확정·점유)는 요청마다 읽는다.
         // 회차 하나가 좌석 수만큼 무게를 갖는다. 15,000석 회차 10개를 담는다.
         register(
