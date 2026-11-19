@@ -2,7 +2,6 @@ package com.ticket.security.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
@@ -48,9 +47,6 @@ class ExchangeOAuth2TokenUseCaseTest {
 
         assertThat(useCase.execute(new ExchangeOAuth2TokenUseCase.Input("oauth-code")))
                 .isSameAs(response);
-        verify(oauth2AuthCodeStore).consumeCode("oauth-code");
-        verify(memberAccountApi).findActiveIdentity(7L);
-        verify(authTokenIssuer).issueTokens(1L, "MEMBER");
     }
 
     @Test

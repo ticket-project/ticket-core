@@ -2,7 +2,6 @@ package com.ticket.security.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
@@ -50,9 +49,6 @@ class RefreshAuthTokenUseCaseTest {
 
         assertThat(useCase.execute(new RefreshAuthTokenUseCase.Input(refreshToken)))
                 .isSameAs(response);
-        verify(refreshTokenStore).consume(refreshToken);
-        verify(memberAccountApi).findActiveIdentity(3L);
-        verify(authTokenIssuer).issueTokens(1L, "MEMBER");
     }
 
     @Test

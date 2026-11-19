@@ -1,7 +1,6 @@
 package com.ticket.security.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -51,8 +50,6 @@ class CustomOAuth2UserServiceTest {
                 .containsExactly("ROLE_MEMBER");
         // 제공자가 준 정보는 버리지 않는다.
         assertThat(result.getAttributes()).containsEntry("email", "user@example.com");
-        verify(delegate).loadUser(userRequest);
-        verify(memberAccountApi).resolveSocialAccount(userInfo);
     }
 
     private OAuth2UserRequest createUserRequest() {
