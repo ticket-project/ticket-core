@@ -168,13 +168,13 @@ pub/sub은 최대 한 번 전달이라 구독이 끊긴 동안의 알림은 다�
 
 취소는 소유권과 현재 상태를 검증한다. 만료 시각이 지난 PENDING은 이미 끝난 주문이라 취소하지 않고 `E5002`로
 거절한다. 만료는 청소가 PENDING 주문을 하나씩 잠근다(아래).
-이후 공통 절차는 `OrderTerminationService`가 담당한다. `CancelOrderUseCase.execute`가 짧은 쓰기
-트랜잭션 안에서 주문 조회·소유권과 상태 검증·취소를 수행한다.
+`CancelOrderUseCase.execute`가 짧은 쓰기 트랜잭션 안에서 주문 조회·소유권과 상태 검증·취소·임대 해제·이벤트
+발행을, `ExpireOrderUseCase`가 묶음 만료와 이벤트 발행을 직접 수행한다(두 경로가 공유하는 코드는 없다).
 
 ~~~text
 CancelOrderUseCase / ExpireOrderUseCase
   -> PENDING 주문 row lock (만료는 최대 100건 묶음)
-  -> OrderTerminationService
+  -> 같은 use case 안에서
        -> CANCELED 또는 EXPIRED 전이
        -> 취소면 좌석 임대 기한을 지금으로 당긴다(만료는 기한이 이미 지났다)
           (hold history는 2026-11-09부터 쓰지 않는다)

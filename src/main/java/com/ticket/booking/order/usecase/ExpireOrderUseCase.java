@@ -1,12 +1,16 @@
 package com.ticket.booking.order.usecase;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ticket.booking.OrdersExpired;
 import com.ticket.booking.order.domain.Order;
 import com.ticket.booking.order.domain.OrderRepository;
 
@@ -25,7 +29,8 @@ public class ExpireOrderUseCase {
     public static final int BATCH_SIZE = 100;
 
     private final OrderRepository orderRepository;
-    private final OrderTerminationService orderTerminationService;
+    private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     /**
      * 다른 인스턴스가 잠그지 않은 만료 주문을 id 순으로 최대 {@value #BATCH_SIZE}건 잠가 모두 {@code EXPIRED}로 바꾸고, 후처리 이벤트 {@code OrdersExpired}
@@ -37,7 +42,7 @@ public class ExpireOrderUseCase {
     public List<ExpiredOrder> expireBatch(final LocalDateTime now, final long afterOrderId) {
         final List<Order> orders = orderRepository.findExpirableForUpdateSkipLocked(now, afterOrderId, BATCH_SIZE);
         if (!orders.isEmpty()) {
-            orderTerminationService.expireAll(orders, now);
+            expireAll(orders, now);
         }
         return orders.stream().map(ExpireOrderUseCase::expired).toList();
     }
@@ -55,13 +60,26 @@ public class ExpireOrderUseCase {
         final Optional<Order> next = orderRepository.findNextExpirableForUpdateSkipLocked(now, afterOrderId);
         next.ifPresent(order -> {
             try {
-                orderTerminationService.expireAll(List.of(order), now);
+                expireAll(List.of(order), now);
                 orderRepository.flush();
             } catch (final RuntimeException e) {
                 throw new OrderExpirationFailedException(order.getId(), e);
             }
         });
         return next.map(ExpireOrderUseCase::expired);
+    }
+
+    /**
+     * 주문들을 만료하고 {@link OrdersExpired} 하나를 발행한다. 취소와 달리 주문마다 {@code OrderTerminated}를 내지 않는다 — 후처리가 묶음당 한 번 돌게 하려는
+     * 것이다(docs/plans/order-expiration-batch.md D4). 만료된 주문의 좌석 임대는 기한이 이미 지났으므로 풀 것이 없다.
+     */
+    private void expireAll(final List<Order> orders, final LocalDateTime now) {
+        orders.forEach(order -> order.expire(now));
+        eventPublisher.publishEvent(new OrdersExpired(
+                UUID.randomUUID(),
+                OrdersExpired.SCHEMA_VERSION,
+                orders.stream().map(Order::getId).toList(),
+                now.atZone(clock.getZone()).toInstant()));
     }
 
     private static ExpiredOrder expired(final Order order) {

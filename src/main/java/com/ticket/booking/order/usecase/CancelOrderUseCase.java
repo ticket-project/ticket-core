@@ -2,15 +2,22 @@ package com.ticket.booking.order.usecase;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ticket.booking.OrderTerminated;
 import com.ticket.booking.exception.BookingErrorCode;
 import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.order.domain.Order;
 import com.ticket.booking.order.domain.OrderRepository;
+import com.ticket.booking.order.domain.OrderSeat;
 import com.ticket.booking.order.domain.OrderState;
+import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -19,9 +26,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class CancelOrderUseCase {
     private final OrderRepository orderRepository;
-    private final OrderTerminationService orderTerminationService;
+    private final PerformanceSeatRepository performanceSeatRepository;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
+    /** 취소는 좌석 임대도 같은 트랜잭션에서 바로 푼다(ADR 0023). 만료는 임대 기한이 이미 지났으므로 풀 것이 없다. */
     @Transactional
     public void execute(final OrderKeyInput input) {
         final Order order = orderRepository
@@ -32,6 +41,19 @@ public class CancelOrderUseCase {
         if (order.effectiveStatus(now) != OrderState.PENDING) {
             throw new BookingException(BookingErrorCode.E5002);
         }
-        orderTerminationService.cancel(order, now);
+        order.cancel(now);
+        final Set<Long> performanceSeatIds = order.getOrderSeats().stream()
+                .map(OrderSeat::getPerformanceSeatId)
+                .collect(Collectors.toUnmodifiableSet());
+        performanceSeatRepository.endLease(performanceSeatIds, order.getHoldKey(), now);
+        eventPublisher.publishEvent(new OrderTerminated(
+                UUID.randomUUID(),
+                OrderTerminated.SCHEMA_VERSION,
+                order.getId(),
+                order.getMemberId(),
+                order.getHoldKey(),
+                performanceSeatIds,
+                order.getStatus().name(),
+                now.atZone(clock.getZone()).toInstant()));
     }
 }
