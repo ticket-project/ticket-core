@@ -8,10 +8,14 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 
@@ -61,13 +65,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
         seoulVenue = persistVenue("Seoul Hall", Region.SEOUL);
         busanVenue = persistVenue("Busan Hall", Region.GYEONGSANG);
 
-        persistShow(
-                "Seoul Popular",
-                300L,
-                LocalDate.now(clock).plusDays(5),
-                seoulVenue,
-                LocalDateTime.now(clock).minusDays(1),
-                LocalDateTime.now(clock).plusDays(10));
+        persistOnSale("Seoul Popular", 300L);
         persistShow(
                 "Seoul Normal",
                 120L,
@@ -90,8 +88,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
                 LocalDateTime.now(clock).minusDays(10),
                 LocalDateTime.now(clock).minusDays(2));
 
-        entityManager.flush();
-        entityManager.clear();
+        flushAndClear();
     }
 
     /**
@@ -102,8 +99,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     void 공연에_장르가_여러_개여도_카테고리_목록에_한_번만_나온다() {
         final Show seoulPopular = findShowByTitle("Seoul Popular");
         attachGenres(seoulPopular, "뮤지컬", "연극", "콘서트");
-        entityManager.flush();
-        entityManager.clear();
+        flushAndClear();
 
         // 페이지 크기를 2로 잡는 것이 핵심이다. 행이 장르 수만큼 늘면 size + 1 = 3건이 모두 같은 공연으로 채워져
         // 두 건과 "다음 페이지 있음"이 나온다.
@@ -123,8 +119,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     void 공연에_장르가_여러_개여도_카테고리_집계는_공연_수를_센다() {
         final Show seoulPopular = findShowByTitle("Seoul Popular");
         attachGenres(seoulPopular, "뮤지컬", "연극", "콘서트");
-        entityManager.flush();
-        entityManager.clear();
+        flushAndClear();
 
         final long count = countSearchShows(
                 ShowSearchCriteria.of(null, "CAT-" + seoulPopular.getId(), null, null, null, null, null));
@@ -139,8 +134,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
         final Show seoulNormal = findShowByTitle("Seoul Normal");
         attachGenres(seoulPopular, "연극");
         attachGenres(seoulNormal, "연극");
-        entityManager.flush();
-        entityManager.clear();
+        flushAndClear();
         final String normalCategory = "CAT-" + seoulNormal.getId();
 
         assertThat(titlesOf(findAllBySearch(
@@ -160,29 +154,10 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     @Test
     void 등록_순서와_반대인_정렬도_그대로_유지된다() {
         // 등록 순서: A(1) -> B(2) -> C(3). 조회수 순서는 그 반대다.
-        persistShow(
-                "Order A",
-                10L,
-                LocalDate.now(clock).plusDays(5),
-                seoulVenue,
-                LocalDateTime.now(clock).minusDays(1),
-                LocalDateTime.now(clock).plusDays(10));
-        persistShow(
-                "Order B",
-                20L,
-                LocalDate.now(clock).plusDays(5),
-                seoulVenue,
-                LocalDateTime.now(clock).minusDays(1),
-                LocalDateTime.now(clock).plusDays(10));
-        persistShow(
-                "Order C",
-                30L,
-                LocalDate.now(clock).plusDays(5),
-                seoulVenue,
-                LocalDateTime.now(clock).minusDays(1),
-                LocalDateTime.now(clock).plusDays(10));
-        entityManager.flush();
-        entityManager.clear();
+        persistOnSale("Order A", 10L);
+        persistOnSale("Order B", 20L);
+        persistOnSale("Order C", 30L);
+        flushAndClear();
 
         final CursorPage<Show, ShowCursor> result =
                 findAllBySearch(new ShowListParam(null, null, "SEOUL", null), 10, ShowSort.POPULAR);
@@ -344,8 +319,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     @Test
     void 최신_공연_배너는_장르가_여러_개여도_공연을_한_번만_담는다() {
         attachGenres(findShowByTitle("Seoul Popular"), "뮤지컬", "연극", "콘서트");
-        entityManager.flush();
-        entityManager.clear();
+        flushAndClear();
         setCreatedAt("Seoul Popular", LocalDateTime.now(clock));
         setCreatedAt("Seoul Normal", LocalDateTime.now(clock).minusDays(1));
         setCreatedAt("Busan Hit", LocalDateTime.now(clock).minusDays(2));
@@ -380,8 +354,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     void 최신_공연_배너는_카테고리로_거른다() {
         Show seoulNormal = findShowByTitle("Seoul Normal");
         attachGenres(seoulNormal, "뮤지컬", "연극");
-        entityManager.flush();
-        entityManager.clear();
+        flushAndClear();
 
         List<Show> rows = latestBanner("CAT-" + seoulNormal.getId());
 
@@ -431,22 +404,9 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     /** 공연 임박순은 공연일 오름차순이고, 같은 날이면 id 오름차순이다. */
     @Test
     void 공연_임박순은_공연일_오름차순이고_같은_날이면_id_오름차순이다() {
-        persistShow(
-                "Tie A",
-                10L,
-                LocalDate.now(clock).plusDays(5),
-                seoulVenue,
-                LocalDateTime.now(clock).minusDays(1),
-                LocalDateTime.now(clock).plusDays(10));
-        persistShow(
-                "Tie B",
-                20L,
-                LocalDate.now(clock).plusDays(5),
-                seoulVenue,
-                LocalDateTime.now(clock).minusDays(1),
-                LocalDateTime.now(clock).plusDays(10));
-        entityManager.flush();
-        entityManager.clear();
+        persistOnSale("Tie A", 10L);
+        persistOnSale("Tie B", 20L);
+        flushAndClear();
 
         CursorPage<Show, ShowCursor> result =
                 findAllBySearch(new ShowListParam(null, null, "SEOUL", null), 10, ShowSort.SHOW_START_APPROACHING);
@@ -460,22 +420,9 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     /** 인기순은 조회수 내림차순이고, 조회수가 같으면 id 내림차순이다. */
     @Test
     void 인기순은_조회수가_같으면_id_내림차순이다() {
-        persistShow(
-                "Same A",
-                777L,
-                LocalDate.now(clock).plusDays(5),
-                seoulVenue,
-                LocalDateTime.now(clock).minusDays(1),
-                LocalDateTime.now(clock).plusDays(10));
-        persistShow(
-                "Same B",
-                777L,
-                LocalDate.now(clock).plusDays(5),
-                seoulVenue,
-                LocalDateTime.now(clock).minusDays(1),
-                LocalDateTime.now(clock).plusDays(10));
-        entityManager.flush();
-        entityManager.clear();
+        persistOnSale("Same A", 777L);
+        persistOnSale("Same B", 777L);
+        flushAndClear();
 
         CursorPage<Show, ShowCursor> result =
                 findAllBySearch(new ShowListParam(null, null, "SEOUL", null), 10, ShowSort.POPULAR);
@@ -488,90 +435,38 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     // 옛 QuerydslShowCursorConditionBuilderTest / QuerydslShowSortResolverTest가 helper를 직접
     // 불러 고정하던 거부 규칙이다. 지금은 조회 입구에서 같은 예외가 나오는지 본다.
 
-    @Test
-    void cursor의_sort가_요청과_다르면_INVALID_INPUT_예외를_던진다() {
-        ShowCursor cursor = new ShowCursor(
-                ShowSort.LATEST,
-                "DESC",
-                LocalDateTime.now(clock).toString(),
-                1L,
-                0,
-                LocalDateTime.now(clock).toString());
+    /** 시각 값은 형식만 맞으면 된다. 각 경우는 하나의 규칙만 어긴다. */
+    private static final String T = "2026-01-01T00:00";
 
-        assertThatThrownBy(() -> findAllBySearch(seoulParam(cursor), 10, ShowSort.POPULAR))
-                .isInstanceOf(InvalidRequestException.class);
+    static Stream<Arguments> rejectedCursors() {
+        return Stream.of(
+                Arguments.of("sort가 요청과 다름", ShowSort.POPULAR, new ShowCursor(ShowSort.LATEST, "DESC", T, 1L, 0, T)),
+                Arguments.of("dir가 요청과 다름", ShowSort.POPULAR, new ShowCursor(ShowSort.POPULAR, "ASC", "10", 1L)),
+                Arguments.of("lastId 없음", ShowSort.POPULAR, new ShowCursor(ShowSort.POPULAR, "DESC", "10", null)),
+                Arguments.of("lastValue 공백", ShowSort.POPULAR, new ShowCursor(ShowSort.POPULAR, "DESC", " ", 1L)),
+                Arguments.of(
+                        "lastValue가 정렬 형식과 다름",
+                        ShowSort.LATEST,
+                        new ShowCursor(ShowSort.LATEST, "DESC", "not-a-date", 1L, 0, T)),
+                // 정렬 규칙이 바뀌기 전에 발급된 커서다. 조용히 섞인 순서를 내놓는 것보다 거부가 낫다.
+                Arguments.of("최신순인데 판정 시각 없음", ShowSort.LATEST, new ShowCursor(ShowSort.LATEST, "DESC", T, 1L)),
+                Arguments.of(
+                        "최신순 판정 시각 형식 틀림",
+                        ShowSort.LATEST,
+                        new ShowCursor(ShowSort.LATEST, "DESC", T, 1L, 0, "not-a-datetime")),
+                // 최신순이 마감 여부를 먼저 보기 전에 발급된 커서다. 그대로 이어 읽으면 마감 그룹 경계를
+                // 무시하고 등록일만으로 잘라 중복·누락이 생긴다.
+                Arguments.of(
+                        "최신순인데 마감 여부 없음",
+                        ShowSort.LATEST,
+                        new ShowCursor(ShowSort.LATEST, "DESC", T, 1L, null, T)));
     }
 
-    @Test
-    void cursor의_dir가_요청과_다르면_INVALID_INPUT_예외를_던진다() {
-        ShowCursor cursor = new ShowCursor(ShowSort.POPULAR, "ASC", "10", 1L);
-
-        assertThatThrownBy(() -> findAllBySearch(seoulParam(cursor), 10, ShowSort.POPULAR))
-                .isInstanceOf(InvalidRequestException.class);
-    }
-
-    @Test
-    void cursor의_lastId가_없으면_INVALID_INPUT_예외를_던진다() {
-        ShowCursor cursor = new ShowCursor(ShowSort.POPULAR, "DESC", "10", null);
-
-        assertThatThrownBy(() -> findAllBySearch(seoulParam(cursor), 10, ShowSort.POPULAR))
-                .isInstanceOf(InvalidRequestException.class);
-    }
-
-    @Test
-    void cursor의_lastValue가_없으면_INVALID_INPUT_예외를_던진다() {
-        ShowCursor cursor = new ShowCursor(ShowSort.POPULAR, "DESC", " ", 1L);
-
-        assertThatThrownBy(() -> findAllBySearch(seoulParam(cursor), 10, ShowSort.POPULAR))
-                .isInstanceOf(InvalidRequestException.class);
-    }
-
-    @Test
-    void cursor의_lastValue가_정렬형식과_맞지_않으면_INVALID_INPUT_예외를_던진다() {
-        ShowCursor cursor = new ShowCursor(
-                ShowSort.LATEST,
-                "DESC",
-                "not-a-date",
-                1L,
-                0,
-                LocalDateTime.now(clock).toString());
-
-        assertThatThrownBy(() -> findAllBySearch(seoulParam(cursor), 10, ShowSort.LATEST))
-                .isInstanceOf(InvalidRequestException.class);
-    }
-
-    @Test
-    void 최신순_커서에_판정_시각이_없으면_INVALID_INPUT_예외를_던진다() {
-        // 정렬 규칙이 바뀌기 전에 발급된 커서다. 조용히 섞인 순서를 내놓는 것보다 거부가 낫다.
-        ShowCursor legacyCursor =
-                new ShowCursor(ShowSort.LATEST, "DESC", LocalDateTime.now(clock).toString(), 1L);
-
-        assertThatThrownBy(() -> findAllBySearch(seoulParam(legacyCursor), 10, ShowSort.LATEST))
-                .isInstanceOf(InvalidRequestException.class);
-    }
-
-    @Test
-    void 최신순_커서의_판정_시각_형식이_틀리면_INVALID_INPUT_예외를_던진다() {
-        ShowCursor cursor =
-                new ShowCursor(ShowSort.LATEST, "DESC", LocalDateTime.now(clock).toString(), 1L, 0, "not-a-datetime");
-
-        assertThatThrownBy(() -> findAllBySearch(seoulParam(cursor), 10, ShowSort.LATEST))
-                .isInstanceOf(InvalidRequestException.class);
-    }
-
-    @Test
-    void 최신순_커서에_마감여부가_없으면_INVALID_INPUT_예외를_던진다() {
-        // 최신순이 마감 여부를 먼저 보기 전에 발급된 커서다. 그대로 이어 읽으면 마감 그룹 경계를
-        // 무시하고 등록일만으로 잘라 중복·누락이 생긴다.
-        ShowCursor cursor = new ShowCursor(
-                ShowSort.LATEST,
-                "DESC",
-                LocalDateTime.now(clock).toString(),
-                1L,
-                null,
-                LocalDateTime.now(clock).toString());
-
-        assertThatThrownBy(() -> findAllBySearch(seoulParam(cursor), 10, ShowSort.LATEST))
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("rejectedCursors")
+    void 형식이_틀린_cursor는_INVALID_INPUT_예외를_던진다(
+            final String reason, final ShowSort sort, final ShowCursor cursor) {
+        assertThatThrownBy(() -> findAllBySearch(seoulParam(cursor), 10, sort))
                 .isInstanceOf(InvalidRequestException.class);
     }
 
@@ -615,8 +510,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
                 seoulVenue,
                 LocalDateTime.now(clock).minusDays(20),
                 LocalDateTime.now(clock).minusDays(15));
-        entityManager.flush();
-        entityManager.clear();
+        flushAndClear();
 
         CursorPage<Show, ShowCursor> result = searchShows(closedCriteria(), 1, ShowSort.LATEST);
 
@@ -631,8 +525,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     @Test
     void 표시_판매기간이_비어있는_공연도_마감으로_본다() {
         persistShow("No Window", 10L, LocalDate.now(clock).plusDays(5), seoulVenue, null, null);
-        entityManager.flush();
-        entityManager.clear();
+        flushAndClear();
         setCreatedAt("No Window", LocalDateTime.now(clock));
         // 등록일은 auditing이 넣는 실제 시각이라 고정 clock보다 뒤다. 최신순 기준을 명시해 No Window가 먼저 나오게 한다.
         setCreatedAt("Closed Show", LocalDateTime.now(clock).minusDays(1));
@@ -661,15 +554,8 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
 
     @Test
     void 판매_시작_전_공연만_거른다() {
-        persistShow(
-                "Before Open",
-                10L,
-                LocalDate.now(clock).plusDays(40),
-                seoulVenue,
-                LocalDateTime.now(clock).plusDays(3),
-                LocalDateTime.now(clock).plusDays(20));
-        entityManager.flush();
-        entityManager.clear();
+        persistBeforeOpen("Before Open", seoulVenue, 3);
+        flushAndClear();
 
         CursorPage<Show, ShowCursor> result = searchShows(
                 new ShowSearchCriteria(null, null, SaleDisplayStatus.BEFORE_OPEN, null, null, null, null),
@@ -693,8 +579,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
                 .setParameter(1, createdAt)
                 .setParameter(2, title)
                 .executeUpdate();
-        entityManager.flush();
-        entityManager.clear();
+        flushAndClear();
     }
 
     private Long idOf(final String title) {
@@ -723,22 +608,9 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     /** 오픈 예정 목록은 아직 판매가 시작되지 않은 공연만, 판매 시작이 이른 순서로 돌려준다. */
     @Test
     void 오픈_예정_목록은_판매_시작_전_공연만_이른_순서로_돌려준다() {
-        persistShow(
-                "Soon Later",
-                10L,
-                LocalDate.now(clock).plusDays(40),
-                seoulVenue,
-                LocalDateTime.now(clock).plusDays(9),
-                LocalDateTime.now(clock).plusDays(20));
-        persistShow(
-                "Soon Earlier",
-                10L,
-                LocalDate.now(clock).plusDays(40),
-                seoulVenue,
-                LocalDateTime.now(clock).plusDays(3),
-                LocalDateTime.now(clock).plusDays(20));
-        entityManager.flush();
-        entityManager.clear();
+        persistBeforeOpen("Soon Later", seoulVenue, 9);
+        persistBeforeOpen("Soon Earlier", seoulVenue, 3);
+        flushAndClear();
 
         final CursorPage<Show, ShowCursor> result =
                 findSaleOpeningSoonPage(saleOpeningSoon(null, null, null), 10, ShowSort.SALE_START_APPROACHING);
@@ -752,22 +624,9 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     /** 오픈 예정 목록의 지역과 제목 필터가 실제로 걸린다. */
     @Test
     void 오픈_예정_목록은_지역과_제목으로_거른다() {
-        persistShow(
-                "Soon Seoul",
-                10L,
-                LocalDate.now(clock).plusDays(40),
-                seoulVenue,
-                LocalDateTime.now(clock).plusDays(3),
-                LocalDateTime.now(clock).plusDays(20));
-        persistShow(
-                "Soon Busan",
-                10L,
-                LocalDate.now(clock).plusDays(40),
-                busanVenue,
-                LocalDateTime.now(clock).plusDays(3),
-                LocalDateTime.now(clock).plusDays(20));
-        entityManager.flush();
-        entityManager.clear();
+        persistBeforeOpen("Soon Seoul", seoulVenue, 3);
+        persistBeforeOpen("Soon Busan", busanVenue, 3);
+        flushAndClear();
 
         assertThat(findSaleOpeningSoonPage(saleOpeningSoon(null, null, "SEOUL"), 10, ShowSort.SALE_START_APPROACHING)
                         .items())
@@ -783,13 +642,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     /** 판매 시작 범위 필터는 열린 구간으로 건다. */
     @Test
     void 오픈_예정_목록은_판매_시작_범위로_거른다() {
-        persistShow(
-                "Soon Near",
-                10L,
-                LocalDate.now(clock).plusDays(40),
-                seoulVenue,
-                LocalDateTime.now(clock).plusDays(3),
-                LocalDateTime.now(clock).plusDays(20));
+        persistBeforeOpen("Soon Near", seoulVenue, 3);
         persistShow(
                 "Soon Far",
                 10L,
@@ -797,8 +650,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
                 seoulVenue,
                 LocalDateTime.now(clock).plusDays(30),
                 LocalDateTime.now(clock).plusDays(40));
-        entityManager.flush();
-        entityManager.clear();
+        flushAndClear();
 
         final CursorPage<Show, ShowCursor> result = findSaleOpeningSoonPage(
                 new SaleOpeningSoonSearchParam(
@@ -812,17 +664,10 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     /** 오픈 예정 목록도 카테고리 조건을 EXISTS로 걸어 장르가 여러 개여도 한 번만 나온다. */
     @Test
     void 오픈_예정_요약은_장르가_여러_개여도_한_번만_나온다() {
-        final Show soon = persistShow(
-                "Soon Summary",
-                10L,
-                LocalDate.now(clock).plusDays(40),
-                seoulVenue,
-                LocalDateTime.now(clock).plusDays(3),
-                LocalDateTime.now(clock).plusDays(20));
+        final Show soon = persistBeforeOpen("Soon Summary", seoulVenue, 3);
         entityManager.flush();
         attachGenres(soon, "뮤지컬", "연극", "콘서트");
-        entityManager.flush();
-        entityManager.clear();
+        flushAndClear();
 
         assertThat(findSaleOpeningSoonPage(
                                 saleOpeningSoon("CAT-" + soon.getId(), null, null), 10, ShowSort.SALE_START_APPROACHING)
@@ -836,29 +681,10 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     /** 커서 왕복은 그동안 LATEST와 POPULAR(둘 다 DESC)만 확인했다. ASC 정렬은 커서 비교가 반대 부등호로 뒤집히므로 별도 경로다. 한 건씩 끝까지 넘기며 중복도 누락도 없는지 본다. */
     @Test
     void 판매_시작_임박순_커서를_끝까지_넘겨도_중복도_누락도_없다() {
-        persistShow(
-                "Soon C",
-                10L,
-                LocalDate.now(clock).plusDays(40),
-                seoulVenue,
-                LocalDateTime.now(clock).plusDays(7),
-                LocalDateTime.now(clock).plusDays(20));
-        persistShow(
-                "Soon A",
-                10L,
-                LocalDate.now(clock).plusDays(40),
-                seoulVenue,
-                LocalDateTime.now(clock).plusDays(3),
-                LocalDateTime.now(clock).plusDays(20));
-        persistShow(
-                "Soon B",
-                10L,
-                LocalDate.now(clock).plusDays(40),
-                seoulVenue,
-                LocalDateTime.now(clock).plusDays(5),
-                LocalDateTime.now(clock).plusDays(20));
-        entityManager.flush();
-        entityManager.clear();
+        persistBeforeOpen("Soon C", seoulVenue, 7);
+        persistBeforeOpen("Soon A", seoulVenue, 3);
+        persistBeforeOpen("Soon B", seoulVenue, 5);
+        flushAndClear();
 
         final List<String> visited = new ArrayList<>();
         ShowCursor cursor = null;
@@ -934,6 +760,28 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     /** {@code null}(지역 조건 없음)과 빈 집합(그 지역에 공연장 없음)을 구분해 넘긴다 — use case와 같은 규칙이다. */
     private @Nullable Set<Long> venueIdsOf(final @Nullable String regionCode) {
         return regionCode == null ? null : venueLookupApi.findIdsByRegion(regionCode);
+    }
+
+    /** 판매 중인 서울 공연이다(공연일 오늘+5, 판매 어제~열흘 뒤). 정렬 tie breaker를 보는 테스트가 조회수만 바꿔 쓴다. */
+    private Show persistOnSale(final String title, final long viewCount) {
+        return persistShow(
+                title,
+                viewCount,
+                LocalDate.now(clock).plusDays(5),
+                seoulVenue,
+                LocalDateTime.now(clock).minusDays(1),
+                LocalDateTime.now(clock).plusDays(10));
+    }
+
+    /** 판매 시작 전 공연이다(공연일 오늘+40, 판매 {@code saleStartsInDays}일 뒤~20일 뒤). */
+    private Show persistBeforeOpen(final String title, final Venue venue, final int saleStartsInDays) {
+        return persistShow(
+                title,
+                10L,
+                LocalDate.now(clock).plusDays(40),
+                venue,
+                LocalDateTime.now(clock).plusDays(saleStartsInDays),
+                LocalDateTime.now(clock).plusDays(20));
     }
 
     private Show persistShow(
