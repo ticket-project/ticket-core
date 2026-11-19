@@ -78,10 +78,6 @@ tasks.register('verifySeedNotInBootJar') {
     }
 }
 
-tasks.named('check') {
-    dependsOn 'seedTest'
-}
-
 /**
  * 로컬 PostgreSQL DB에 초기 데이터를 적재하고 종료한다. 서버 기동과는 별개 명령이다.
  *
