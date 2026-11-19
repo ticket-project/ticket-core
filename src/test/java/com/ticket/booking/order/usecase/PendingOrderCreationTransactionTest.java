@@ -70,8 +70,8 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
     @Test
     void 성공하면_주문만_저장되고_publication은_남지_않는다() {
         final String holdKey = "atomicity-success-" + System.nanoTime();
-        final Hold hold = holdWithPersistedSeat(holdKey);
-        final List<PerformanceSeat> performanceSeats = persistedSeats(holdKey);
+        final List<PerformanceSeat> performanceSeats = List.of(persistSeat());
+        final Hold hold = hold(holdKey, performanceSeats);
 
         final String orderKey = pendingOrderCreator.create(
                 MEMBER_ID, PERFORMANCE_ID, hold, performanceSeats, saleSnapshotFor(performanceSeats));
@@ -85,8 +85,8 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
     @Test
     void 롤백되면_주문과_publication이_모두_없다() {
         final String holdKey = "atomicity-rollback-" + System.nanoTime();
-        final Hold hold = holdWithPersistedSeat(holdKey);
-        final List<PerformanceSeat> performanceSeats = persistedSeats(holdKey);
+        final List<PerformanceSeat> performanceSeats = List.of(persistSeat());
+        final Hold hold = hold(holdKey, performanceSeats);
 
         assertThatThrownBy(() -> new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
                     pendingOrderCreator.create(
@@ -97,24 +97,6 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
 
         assertThat(countOrdersFor(holdKey)).isZero();
         assertThat(countPublicationsFor(holdKey)).isEqualTo(0L);
-    }
-
-    /**
-     * 주문 생성 트랜잭션은 entity가 아니라 orderKey만 돌려준다. 트랜잭션 밖에서 lazy 연관을 다시 읽는 경로를 만들지 않기 위해서다 — 옛
-     * {@code PendingOrderCreationResult}는 Order 하나만 감싸는 래퍼라 없앴다.
-     */
-    @Test
-    void 주문_생성_트랜잭션은_orderKey만_반환한다() throws NoSuchMethodException {
-        assertThat(PendingOrderCreator.class
-                        .getDeclaredMethod(
-                                "create",
-                                Long.class,
-                                Long.class,
-                                Hold.class,
-                                List.class,
-                                com.ticket.show.api.PerformanceSaleSnapshot.class)
-                        .getReturnType())
-                .isEqualTo(String.class);
     }
 
     long countOrdersFor(final String holdKey) {
@@ -140,21 +122,13 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
         return count.longValue();
     }
 
-    private final java.util.Map<String, List<PerformanceSeat>> seatsByHoldKey = new java.util.HashMap<>();
-
-    private Hold holdWithPersistedSeat(final String holdKey) {
-        final PerformanceSeat seat = persistSeat();
-        seatsByHoldKey.put(holdKey, List.of(seat));
+    private static Hold hold(final String holdKey, final List<PerformanceSeat> performanceSeats) {
         return new Hold(
                 holdKey,
                 MEMBER_ID,
                 PERFORMANCE_ID,
-                List.of(seat.getSeatId()),
+                performanceSeats.stream().map(PerformanceSeat::getSeatId).toList(),
                 LocalDateTime.now().plusMinutes(10));
-    }
-
-    private List<PerformanceSeat> persistedSeats(final String holdKey) {
-        return seatsByHoldKey.get(holdKey);
     }
 
     private com.ticket.show.api.PerformanceSaleSnapshot saleSnapshotFor(final List<PerformanceSeat> performanceSeats) {
