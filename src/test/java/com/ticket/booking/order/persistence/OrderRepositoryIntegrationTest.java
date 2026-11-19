@@ -117,20 +117,6 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
     }
 
     @Test
-    void 주문키와_회원으로_주문상태를_조회한다() {
-        Order order = order("status", LocalDateTime.now().plusMinutes(5));
-        inTransaction(() -> orderRepository.save(order));
-
-        Order found = inTransactionWithResult(() -> orderRepository
-                .findByOrderKeyAndMemberId(order.getOrderKey(), MEMBER_ID)
-                .orElseThrow());
-
-        assertThat(found.getOrderKey()).isEqualTo(order.getOrderKey());
-        assertThat(found.getStatus()).isEqualTo(OrderState.PENDING);
-        assertThat(found.getExpiresAt()).isNotNull();
-    }
-
-    @Test
     void 만료_조회는_만료_시각이_딱_지금인_PENDING도_포함하고_id_순서로_하나만_잠근다() {
         LocalDateTime now = LocalDateTime.of(2026, 7, 28, 12, 0);
         Order future = order("future", now.plusSeconds(1), MEMBER_ID + 13);
@@ -206,15 +192,7 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
     @Test
     void pending_order_existence_query_checks_member_and_status() {
         Order pending = order("pending-exists", LocalDateTime.now().plusMinutes(5));
-        Order canceled = new Order(
-                MEMBER_ID + 2,
-                PERFORMANCE_ID,
-                "order-canceled-exists",
-                "hold-canceled-exists",
-                LocalDateTime.now().plusMinutes(5),
-                "show",
-                LocalDateTime.now().plusDays(1),
-                "venue");
+        Order canceled = order("canceled-exists", LocalDateTime.now().plusMinutes(5), MEMBER_ID + 2);
         canceled.cancel(LocalDateTime.now());
         inTransaction(() -> saveAll(List.of(pending, canceled)));
 

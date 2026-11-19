@@ -63,7 +63,7 @@ class CancelOrderUseCaseTest {
 
     @Test
     void 취소하면_좌석_임대를_풀고_모든_좌석을_담은_종료_이벤트를_낸다() {
-        final Order order = createOrder(10L, 100L, "hold-key");
+        final Order order = createOrder(LocalDateTime.now(fixedClock).plusMinutes(5));
         order.addOrderSeat(501L, 42L, BigDecimal.TEN, "R", "R석", "1F 가구역 A열 1번");
         order.addOrderSeat(502L, 43L, BigDecimal.TEN, "R", "R석", "1F 가구역 A열 2번");
         final LocalDateTime expectedNow = LocalDateTime.of(2026, 3, 15, 10, 0);
@@ -97,7 +97,7 @@ class CancelOrderUseCaseTest {
 
     @Test
     void 결제_대기가_아닌_주문은_취소를_거절한다() {
-        final Order order = createOrder(10L, 100L, "hold-key");
+        final Order order = createOrder(LocalDateTime.now(fixedClock).plusMinutes(5));
         ReflectionTestUtils.setField(order, "status", OrderState.CANCELED);
         when(orderRepository.findForUpdateByOrderKeyAndMemberId("order-key", 1L))
                 .thenReturn(Optional.of(order));
@@ -112,15 +112,7 @@ class CancelOrderUseCaseTest {
     /** 만료 시각이 지난 PENDING은 청소 전이어도 이미 끝난 주문이다. 취소로 바꾸지 않고 청소가 EXPIRED로 바꾼다. */
     @Test
     void 만료_시각이_지난_결제_대기_주문은_취소를_거절한다() {
-        final Order order = new Order(
-                1L,
-                100L,
-                "order-key",
-                "hold-key",
-                LocalDateTime.now(fixedClock),
-                "show-title",
-                LocalDateTime.now(fixedClock).plusDays(1),
-                "venue-name");
+        final Order order = createOrder(LocalDateTime.now(fixedClock));
         when(orderRepository.findForUpdateByOrderKeyAndMemberId("order-key", 1L))
                 .thenReturn(Optional.of(order));
 
@@ -131,17 +123,10 @@ class CancelOrderUseCaseTest {
         verifyNoInteractions(performanceSeatRepository, eventPublisher);
     }
 
-    private Order createOrder(final Long id, final Long performanceId, final String holdKey) {
+    private Order createOrder(final LocalDateTime expiresAt) {
         final Order order = new Order(
-                1L,
-                performanceId,
-                "order-key",
-                holdKey,
-                LocalDateTime.now().plusMinutes(5),
-                "show-title",
-                LocalDateTime.now().plusDays(1),
-                "venue-name");
-        ReflectionTestUtils.setField(order, "id", id);
+                1L, 100L, "order-key", "hold-key", expiresAt, "show-title", expiresAt.plusDays(1), "venue-name");
+        ReflectionTestUtils.setField(order, "id", 10L);
         return order;
     }
 }
