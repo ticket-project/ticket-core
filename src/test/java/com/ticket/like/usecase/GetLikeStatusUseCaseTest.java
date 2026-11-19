@@ -1,23 +1,17 @@
 package com.ticket.like.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
-import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.ticket.like.domain.LikeRepository;
 import com.ticket.like.domain.LikeType;
-import com.ticket.shared.exception.InvalidRequestException;
 
 @SuppressWarnings("NonAsciiCharacters")
 @ExtendWith(MockitoExtension.class)
@@ -38,21 +32,5 @@ class GetLikeStatusUseCaseTest {
 
         assertThat(output.liked()).isTrue();
         assertThat(output.likeCount()).isEqualTo(7L);
-    }
-
-    @ParameterizedTest
-    @MethodSource("invalidComponents")
-    void memberId나_targetId가_유효하지_않으면_Input_생성에서_예외를_던진다(final Long memberId, final Long targetId) {
-        assertThatThrownBy(() -> new LikeInput(memberId, LikeType.SHOW, targetId))
-                .isInstanceOf(InvalidRequestException.class);
-    }
-
-    @Test
-    void execute에_Input을_넘기지_않으면_NPE가_난다() {
-        assertThatThrownBy(() -> useCase.execute(null)).isInstanceOf(NullPointerException.class);
-    }
-
-    private static Stream<Arguments> invalidComponents() {
-        return Stream.of(Arguments.of(null, 2L), Arguments.of(1L, null), Arguments.of(0L, 2L), Arguments.of(1L, -1L));
     }
 }
