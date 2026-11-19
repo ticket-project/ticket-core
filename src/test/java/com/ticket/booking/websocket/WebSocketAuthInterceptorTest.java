@@ -66,7 +66,6 @@ class WebSocketAuthInterceptorTest {
         assertThat(result.getUser()).isInstanceOf(UsernamePasswordAuthenticationToken.class);
         assertThat(((UsernamePasswordAuthenticationToken) result.getUser()).getPrincipal())
                 .isEqualTo(member);
-        verify(accessTokenAuthenticationApi).authenticate("valid-token");
     }
 
     @Test

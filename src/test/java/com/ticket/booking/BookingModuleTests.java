@@ -9,7 +9,6 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import com.querydsl.jpa.impl.JPAQueryFactory;
 import com.ticket.member.api.MemberLookupApi;
 import com.ticket.security.api.AccessTokenAuthenticationApi;
 import com.ticket.show.api.PerformanceLayoutApi;
@@ -57,9 +56,6 @@ class BookingModuleTests {
 
     @MockitoBean
     private AccessTokenAuthenticationApi accessTokenAuthenticationApi;
-
-    @MockitoBean
-    private JPAQueryFactory jpaQueryFactory;
 
     @MockitoBean
     private SimpMessagingTemplate simpMessagingTemplate;
