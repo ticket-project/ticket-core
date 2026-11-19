@@ -3,8 +3,8 @@
 ## 상태
 
 채택(2026-10-28). 2026-10-25의 제안("Redis 키 만료는 한 인스턴스만 처리한다", claim)을 대체한다. 결정의 근거와 고르지
-않은 안 전체는 [스케일 아웃 결정 목록](../plans/scale-out-decisions.md) D2-1·D2-2와
-[좌석 분산 락 다시 설계하기](../plans/seat-lock-redesign.md)에 있다.
+않은 안 전체는 [스케일 아웃 결정 목록](../plans/scale-out-decisions.md) D2-1·D2-2에 있다. 좌석 단위 DB 방어선은
+[ADR 0023](0023-seat-lease-is-guarded-by-db.md)이 정했다.
 
 ## 배경
 

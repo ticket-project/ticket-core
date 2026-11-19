@@ -16,7 +16,7 @@
   `spring.jpa.open-in-view: false`가 이를 보장한다 — 켜 두면 요청이 첫 DB 접근부터 응답 끝까지
   connection을 쥔다.
 - 좌석 상태(선택·선점)를 바꾸는 일은 Redis Lua 스크립트 하나에서 확인·변경·알림 발행까지 한다. 좌석 분산 락을
-  쓰지 않는다(2026-10-28, [좌석 분산 락 다시 설계하기](plans/seat-lock-redesign.md) C안).
+  쓰지 않는다(2026-10-28, [ADR 0022](adr/0022-seat-status-relay-and-single-expiration-claim.md)).
 - 주문이 살아 있는지는 상태(`status`)가 아니라 만료 시각(`expires_at`)으로 정한다. DB 상태를 `EXPIRED`로
   바꾸는 일은 청소가 하고, 주문을 쓰는 곳은 만료 시각을 직접 비교한다(아래 "주문 만료와 좌석 선택 만료").
 - 주문 저장 또는 상태 변경과 그에 대응하는 이벤트 발행은 같은 DB 트랜잭션에서 처리한다.
