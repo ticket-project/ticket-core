@@ -45,6 +45,19 @@ $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 while ($true) {
     $left = 0
     foreach ($asg in $asgList) {
+        # Right after an on apply, ECS may still be launching servers. They start protected from scale-in,
+        # so desired 0 never removes them (2026-11-19 off apply timed out with 4 such servers). Release
+        # protection and push desired back to 0 on every pass, not only at the start.
+        $protected = Get-Instances $asg "?ProtectedFromScaleIn"
+        if ($protected.Count -gt 0) {
+            $null = Invoke-Aws (@("autoscaling", "set-instance-protection", "--auto-scaling-group-name", $asg, "--no-protected-from-scale-in", "--instance-ids") + $protected)
+            "$(Get-Date -Format HH:mm:ss) $asg released scale-in protection on $($protected.Count) instance(s)"
+        }
+        $desired = Invoke-Aws @("autoscaling", "describe-auto-scaling-groups", "--auto-scaling-group-names", $asg, "--query", "AutoScalingGroups[0].DesiredCapacity")
+        if ($desired -ne "0") {
+            $null = Invoke-Aws @("autoscaling", "update-auto-scaling-group", "--auto-scaling-group-name", $asg, "--desired-capacity", "0")
+            "$(Get-Date -Format HH:mm:ss) $asg desired $desired -> 0"
+        }
         foreach ($id in (Get-Instances $asg "?LifecycleState=='Terminating:Wait'")) {
             # ECS may finish the same hook first; a second CONTINUE then fails and is fine to ignore.
             # PowerShell 5.1 turns native stderr into a terminating error under "Stop" even with 2>$null
