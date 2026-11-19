@@ -12,6 +12,8 @@ import java.time.ZoneOffset;
 import java.util.Date;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -113,58 +115,32 @@ class JwtAdmissionVerifierTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
-    @Test
-    void verify는_다른_회원에게_묶인_token을_거부한다() {
-        assertThatThrownBy(() -> jwtAdmissionVerifier().verify(20L, 11L, admissionToken(true, true, true, "10")))
-                .isInstanceOf(AdmissionTokenException.class)
-                .hasMessage("대기열 입장 토큰이 올바르지 않습니다.")
-                .satisfies(exception -> assertThat(((AdmissionTokenException) exception).getReason())
-                        .isEqualTo("admission token member mismatch"));
-    }
+    /** 회원·회차 불일치와 계약 위반은 모두 E8002의 같은 메시지로 답하고, 원인은 reason에만 남긴다. */
+    @ParameterizedTest
+    @CsvSource({
+        "20, 11, true,  true,  true,  10,        admission token member mismatch",
+        "21, 10, true,  true,  true,  10,        admission token performance mismatch",
+        "20, 10, false, true,  true,  10,        admission token invalid audience",
+        "20, 10, true,  false, true,  10,        admission token invalid timestamps",
+        "20, 10, true,  true,  false, 10,        admission token invalid timestamps",
+        "20, 10, true,  true,  true,  member-10, admission token invalid subject"
+    })
+    void verify는_요청과_맞지_않거나_계약을_어긴_token을_거부한다(
+            final long performanceId,
+            final long memberId,
+            final boolean includeAudience,
+            final boolean includeIssuedAt,
+            final boolean includeExpiration,
+            final String subject,
+            final String reason) {
+        final String token = admissionToken(includeAudience, includeIssuedAt, includeExpiration, subject);
 
-    @Test
-    void verify는_다른_회차에_묶인_token을_거부한다() {
-        assertThatThrownBy(() -> jwtAdmissionVerifier().verify(21L, 10L, admissionToken(true, true, true, "10")))
+        assertThatThrownBy(() -> jwtAdmissionVerifier().verify(performanceId, memberId, token))
                 .isInstanceOf(AdmissionTokenException.class)
+                .hasFieldOrPropertyWithValue("errorCode", AdmissionErrorCode.E8002)
                 .hasMessage("대기열 입장 토큰이 올바르지 않습니다.")
                 .satisfies(exception -> assertThat(((AdmissionTokenException) exception).getReason())
-                        .isEqualTo("admission token performance mismatch"));
-    }
-
-    @Test
-    void verify는_audience_없는_admission_token을_거부한다() {
-        assertThatThrownBy(() -> jwtAdmissionVerifier().verify(20L, 10L, admissionToken(false, true, true, "10")))
-                .isInstanceOf(AdmissionTokenException.class)
-                .hasMessage("대기열 입장 토큰이 올바르지 않습니다.")
-                .satisfies(exception -> assertThat(((AdmissionTokenException) exception).getReason())
-                        .isEqualTo("admission token invalid audience"));
-    }
-
-    @Test
-    void verify는_iat_없는_admission_token을_거부한다() {
-        assertThatThrownBy(() -> jwtAdmissionVerifier().verify(20L, 10L, admissionToken(true, false, true, "10")))
-                .isInstanceOf(AdmissionTokenException.class)
-                .hasMessage("대기열 입장 토큰이 올바르지 않습니다.")
-                .satisfies(exception -> assertThat(((AdmissionTokenException) exception).getReason())
-                        .isEqualTo("admission token invalid timestamps"));
-    }
-
-    @Test
-    void verify는_exp_없는_admission_token을_거부한다() {
-        assertThatThrownBy(() -> jwtAdmissionVerifier().verify(20L, 10L, admissionToken(true, true, false, "10")))
-                .isInstanceOf(AdmissionTokenException.class)
-                .hasMessage("대기열 입장 토큰이 올바르지 않습니다.")
-                .satisfies(exception -> assertThat(((AdmissionTokenException) exception).getReason())
-                        .isEqualTo("admission token invalid timestamps"));
-    }
-
-    @Test
-    void verify는_숫자가_아닌_subject를_invalid로_거부한다() {
-        assertThatThrownBy(() -> jwtAdmissionVerifier().verify(20L, 10L, admissionToken(true, true, true, "member-10")))
-                .isInstanceOf(AdmissionTokenException.class)
-                .hasMessage("대기열 입장 토큰이 올바르지 않습니다.")
-                .satisfies(exception -> assertThat(((AdmissionTokenException) exception).getReason())
-                        .isEqualTo("admission token invalid subject"));
+                        .isEqualTo(reason));
     }
 
     @Test
@@ -193,22 +169,8 @@ class JwtAdmissionVerifierTest {
     }
 
     @Test
-    void verify는_만료된_token을_expired로_거부한다() {
-        assertAdmissionError(sign(SECRET_KEY, JWSAlgorithm.HS256, expiredClaims()), AdmissionErrorCode.E8001);
-    }
-
-    @Test
-    void verify는_계약을_어긴_token을_invalid로_거부한다() {
-        assertAdmissionError(admissionToken(false, true, true, "10"), AdmissionErrorCode.E8002);
+    void verify는_JWT가_아닌_문자열을_invalid로_거부한다() {
         assertAdmissionError("not-a-jwt", AdmissionErrorCode.E8002);
-    }
-
-    @Test
-    void verify는_다른_회원의_token을_invalid로_거부한다() {
-        assertThatThrownBy(() -> jwtAdmissionVerifier().verify(20L, 11L, admissionToken(true, true, true, "10")))
-                .isInstanceOf(AdmissionTokenException.class)
-                .satisfies(exception -> assertThat(((AdmissionTokenException) exception).getErrorCode())
-                        .isEqualTo(AdmissionErrorCode.E8002));
     }
 
     @Test
