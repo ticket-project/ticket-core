@@ -97,20 +97,8 @@
           "value": "a09ff4a471d01b23c1755dfa658eda1b"
         },
         {
-          "name": "OAUTH2_FAILURE_REDIRECT_URI",
-          "value": "https://oneticket.site/auth/callback"
-        },
-        {
-          "name": "OAUTH2_SUCCESS_REDIRECT_URI",
-          "value": "https://oneticket.site/auth/callback"
-        },
-        {
           "name": "SPRING_DATASOURCE_USERNAME",
           "value": "postgres"
-        },
-        {
-          "name": "SPRING_DATA_REDIS_PORT",
-          "value": "6379"
         },
         {
           "name": "SPRING_PROFILES_ACTIVE",

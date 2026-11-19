@@ -7,13 +7,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 
 @SuppressWarnings("NonAsciiCharacters")
 class OAuth2FrontendRedirectResolverTest {
-    private final OAuth2FrontendRedirectResolver resolver = new OAuth2FrontendRedirectResolver(
-            "http://localhost:3000",
-            "https://oneticket.site",
-            "/auth/callback",
-            "/auth/callback",
-            "https://oneticket.site/auth/callback",
-            "https://oneticket.site/auth/callback");
+    private final OAuth2FrontendRedirectResolver resolver = new OAuth2FrontendRedirectResolver("http://localhost:3000", "https://oneticket.site");
 
     @Test
     void 로컬_프론트_origin이면_로컬_프론트_base_url을_고른다() {
@@ -38,21 +32,27 @@ class OAuth2FrontendRedirectResolverTest {
     }
 
     @Test
-    void 저장된_프론트_base_url이_있으면_성공_리다이렉트는_그_base_url과_path를_사용한다() {
+    void 저장된_프론트_base_url이_있으면_그_base_url의_콜백으로_보낸다() {
         MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setServerName("api.oneticket.site");
         resolver.rememberFrontendBaseUrl(request, "http://localhost:3000");
 
-        String result = resolver.resolveSuccessRedirectUri(request);
-
-        assertThat(result).isEqualTo("http://localhost:3000/auth/callback");
+        assertThat(resolver.resolveRedirectUri(request)).isEqualTo("http://localhost:3000/auth/callback");
     }
 
     @Test
-    void 저장된_프론트_base_url이_없으면_기본_성공_리다이렉트_uri를_사용한다() {
+    void 저장된_프론트_base_url이_없고_운영_주소로_불렸으면_운영_콜백으로_보낸다() {
         MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setServerName("api.oneticket.site");
 
-        String result = resolver.resolveSuccessRedirectUri(request);
+        assertThat(resolver.resolveRedirectUri(request)).isEqualTo("https://oneticket.site/auth/callback");
+    }
 
-        assertThat(result).isEqualTo("https://oneticket.site/auth/callback");
+    @Test
+    void 저장된_프론트_base_url이_없고_localhost로_불렸으면_로컬_콜백으로_보낸다() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setServerName("localhost");
+
+        assertThat(resolver.resolveRedirectUri(request)).isEqualTo("http://localhost:3000/auth/callback");
     }
 }

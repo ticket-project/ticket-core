@@ -17,28 +17,19 @@ import org.springframework.stereotype.Component;
 @Component
 public class OAuth2FrontendRedirectResolver {
     static final String REQUEST_ATTRIBUTE = "oauth2.frontend-base-url";
+    /** 프런트엔드의 소셜 로그인 콜백 페이지 경로다. FE 페이지 주소라 설정으로 바꾸지 않는다. */
+    private static final String CALLBACK_PATH = "/auth/callback";
+
     private static final String LOCALHOST = "localhost";
     private static final String LOOPBACK = "127.0.0.1";
     private final String localFrontendBaseUrl;
     private final String prodFrontendBaseUrl;
-    private final String successRedirectPath;
-    private final String failureRedirectPath;
-    private final String defaultSuccessRedirectUri;
-    private final String defaultFailureRedirectUri;
 
     public OAuth2FrontendRedirectResolver(
             @Value("${app.auth.frontend.local-base-url}") final String localFrontendBaseUrl,
-            @Value("${app.auth.frontend.prod-base-url}") final String prodFrontendBaseUrl,
-            @Value("${app.auth.oauth2-success-redirect-path}") final String successRedirectPath,
-            @Value("${app.auth.oauth2-failure-redirect-path}") final String failureRedirectPath,
-            @Value("${app.auth.oauth2-success-redirect-uri}") final String defaultSuccessRedirectUri,
-            @Value("${app.auth.oauth2-failure-redirect-uri}") final String defaultFailureRedirectUri) {
+            @Value("${app.auth.frontend.prod-base-url}") final String prodFrontendBaseUrl) {
         this.localFrontendBaseUrl = normalizeBaseUrl(localFrontendBaseUrl);
         this.prodFrontendBaseUrl = normalizeBaseUrl(prodFrontendBaseUrl);
-        this.successRedirectPath = normalizePath(successRedirectPath);
-        this.failureRedirectPath = normalizePath(failureRedirectPath);
-        this.defaultSuccessRedirectUri = defaultSuccessRedirectUri;
-        this.defaultFailureRedirectUri = defaultFailureRedirectUri;
     }
 
     /** 콜백에서 쿠키로 꺼낸 프런트엔드 주소를 이번 요청에만 둔다. 성공·실패 handler가 읽는다. */
@@ -48,22 +39,17 @@ public class OAuth2FrontendRedirectResolver {
         }
     }
 
-    public String resolveSuccessRedirectUri(final HttpServletRequest request) {
-        return resolveRedirectUri(request, successRedirectPath, defaultSuccessRedirectUri);
-    }
-
-    public String resolveFailureRedirectUri(final HttpServletRequest request) {
-        return resolveRedirectUri(request, failureRedirectPath, defaultFailureRedirectUri);
-    }
-
-    private String resolveRedirectUri(
-            final HttpServletRequest request, final String path, final String fallbackRedirectUri) {
+    /**
+     * 성공·실패 handler가 돌려보낼 프런트엔드 콜백 주소다. 로그인을 시작할 때 고른 프런트엔드가 없으면(Origin·Referer 없이 시작했거나 쿠키가 없다) 이 서버가
+     * localhost·127.0.0.1로 불렸으면 로컬, 아니면 운영 프런트엔드로 보낸다.
+     */
+    public String resolveRedirectUri(final HttpServletRequest request) {
         final Object stored = request.getAttribute(REQUEST_ATTRIBUTE);
-        if (!(stored instanceof String frontendBaseUrl) || frontendBaseUrl.isBlank()) {
-            return fallbackRedirectUri;
+        if (stored instanceof String frontendBaseUrl && !frontendBaseUrl.isBlank()) {
+            // resolveFrontendBaseUrl이 고른 설정값만 쿠키에 담긴다.
+            return frontendBaseUrl + CALLBACK_PATH;
         }
-        // resolveFrontendBaseUrl이 고른 설정값만 쿠키에 담긴다.
-        return frontendBaseUrl + path;
+        return (isLocalHost(request.getServerName()) ? localFrontendBaseUrl : prodFrontendBaseUrl) + CALLBACK_PATH;
     }
 
     @Nullable
@@ -80,7 +66,10 @@ public class OAuth2FrontendRedirectResolver {
     }
 
     private boolean isLocal(final @Nullable String uri) {
-        final String host = host(uri);
+        return isLocalHost(host(uri));
+    }
+
+    private static boolean isLocalHost(final @Nullable String host) {
         return LOCALHOST.equals(host) || LOOPBACK.equals(host);
     }
 
@@ -104,12 +93,5 @@ public class OAuth2FrontendRedirectResolver {
             return baseUrl.substring(0, baseUrl.length() - 1);
         }
         return baseUrl;
-    }
-
-    private String normalizePath(final String path) {
-        if (path.startsWith("/")) {
-            return path;
-        }
-        return "/" + path;
     }
 }

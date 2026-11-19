@@ -34,7 +34,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
         final String authCode = oauth2AuthCodeStore.createCode(memberId);
 
         final String targetUrl = UriComponentsBuilder.fromUriString(
-                        frontendRedirectResolver.resolveSuccessRedirectUri(request))
+                        frontendRedirectResolver.resolveRedirectUri(request))
                 .queryParam("code", authCode)
                 .build(true)
                 .toUriString();
