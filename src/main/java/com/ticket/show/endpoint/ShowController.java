@@ -92,8 +92,7 @@ public class ShowController {
         final GetShowsUseCase.Input input =
                 new GetShowsUseCase.Input(request.toParam(showCursorCodec), size, ShowSort.from(sort));
         final CursorPage<GetShowsUseCase.ShowResponse, ShowCursor> output = getShowsUseCase.execute(input);
-        return ApiResponse.success(SliceResponse.of(
-                output.items(), output.hasNext(), size, showCursorCodec.encode(output.nextPosition())));
+        return showSlice(output, size);
     }
 
     @Operation(summary = "메인 홈 최신 공연 목록 조회", description = "특정 카테고리의 최신 등록된 공연 10개를 조회합니다.")
@@ -148,8 +147,7 @@ public class ShowController {
                 request.toParam(showCursorCodec), size, ShowSort.from(sort));
         final CursorPage<GetSaleOpeningSoonShowsPageUseCase.ShowResponse, ShowCursor> output =
                 getSaleOpeningSoonShowsPageUseCase.execute(input);
-        return ApiResponse.success(SliceResponse.of(
-                output.items(), output.hasNext(), size, showCursorCodec.encode(output.nextPosition())));
+        return showSlice(output, size);
     }
 
     @Operation(summary = "공연 검색 (무한스크롤)", description = """
@@ -181,8 +179,7 @@ public class ShowController {
         final SearchShowsUseCase.Input input =
                 new SearchShowsUseCase.Input(request.toCriteria(showCursorCodec), size, ShowSort.from(sort));
         final CursorPage<SearchShowsUseCase.ShowResponse, ShowCursor> output = searchShowsUseCase.execute(input);
-        return ApiResponse.success(SliceResponse.of(
-                output.items(), output.hasNext(), size, showCursorCodec.encode(output.nextPosition())));
+        return showSlice(output, size);
     }
 
     @Operation(summary = "공연 검색 결과 개수 조회", description = """
@@ -214,6 +211,12 @@ public class ShowController {
         final CursorPage<GetMyShowLikesUseCase.ShowLikeResponse, Long> output = getMyShowLikesUseCase.execute(input);
         return ApiResponse.success(
                 SliceResponse.of(output.items(), output.hasNext(), size, encodeLikeCursor(output.nextPosition())));
+    }
+
+    /** 공연 목록 세 API(목록·오픈 예정·검색)가 같은 커서 문자열로 응답한다. */
+    private <T> ApiResponse<SliceResponse<T>> showSlice(final CursorPage<T, ShowCursor> page, final int size) {
+        return ApiResponse.success(
+                SliceResponse.of(page.items(), page.hasNext(), size, showCursorCodec.encode(page.nextPosition())));
     }
 
     /** 찜 목록 커서는 마지막 찜 id의 십진수 문자열이다. 공연 목록의 복합 커서와 구분한다. */
