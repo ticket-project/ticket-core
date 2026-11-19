@@ -6,11 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 
+import com.ticket.like.api.LikeSnapshot;
 import com.ticket.like.domain.Like;
 import com.ticket.like.domain.LikeRepository;
 import com.ticket.like.domain.LikeType;
+import com.ticket.like.usecase.LikeQueryService;
 import com.ticket.shared.api.CursorPage;
 import com.ticket.testsupport.persistence.ReadRepositoryTestSupport;
 
@@ -21,6 +24,7 @@ import com.ticket.testsupport.persistence.ReadRepositoryTestSupport;
  * 봐야 이 테스트가 보는 것에 아무 영향이 없다.
  */
 @SuppressWarnings("NonAsciiCharacters")
+@Import(LikeQueryService.class)
 class LikeRepositoryPagingTest extends ReadRepositoryTestSupport {
     private static final long MEMBER_ID = 1L;
     private static final long TARGET_1 = 101L;
@@ -29,6 +33,9 @@ class LikeRepositoryPagingTest extends ReadRepositoryTestSupport {
 
     @Autowired
     private LikeRepository likeRepository;
+
+    @Autowired
+    private LikeQueryService likeQueryService;
 
     @BeforeEach
     void 찜_세_건을_저장한다() {
@@ -40,26 +47,26 @@ class LikeRepositoryPagingTest extends ReadRepositoryTestSupport {
 
     @Test
     void 찜한_대상을_최신순으로_조회한다() {
-        CursorPage<Like, Long> result = likeRepository.findLiked(LikeType.SHOW, MEMBER_ID, null, 2);
+        CursorPage<LikeSnapshot, Long> result = likeQueryService.findLiked("show", MEMBER_ID, null, 2);
 
-        assertThat(result.items()).extracting(Like::getTargetId).containsExactly(TARGET_3, TARGET_2);
+        assertThat(result.items()).extracting(LikeSnapshot::targetId).containsExactly(TARGET_3, TARGET_2);
         assertThat(result.nextPosition()).isNotNull();
         assertThat(result.hasNext()).isTrue();
     }
 
     @Test
     void 커서_이후의_찜한_대상을_조회한다() {
-        CursorPage<Like, Long> firstPage = likeRepository.findLiked(LikeType.SHOW, MEMBER_ID, null, 1);
-        CursorPage<Like, Long> secondPage =
-                likeRepository.findLiked(LikeType.SHOW, MEMBER_ID, firstPage.nextPosition(), 1);
+        CursorPage<LikeSnapshot, Long> firstPage = likeQueryService.findLiked("show", MEMBER_ID, null, 1);
+        CursorPage<LikeSnapshot, Long> secondPage =
+                likeQueryService.findLiked("show", MEMBER_ID, firstPage.nextPosition(), 1);
 
-        assertThat(firstPage.items()).extracting(Like::getTargetId).containsExactly(TARGET_3);
-        assertThat(secondPage.items()).extracting(Like::getTargetId).containsExactly(TARGET_2);
+        assertThat(firstPage.items()).extracting(LikeSnapshot::targetId).containsExactly(TARGET_3);
+        assertThat(secondPage.items()).extracting(LikeSnapshot::targetId).containsExactly(TARGET_2);
     }
 
     @Test
     void 찜한_대상이_없으면_빈_슬라이스를_반환한다() {
-        CursorPage<Like, Long> result = likeRepository.findLiked(LikeType.SHOW, -1L, null, 10);
+        CursorPage<LikeSnapshot, Long> result = likeQueryService.findLiked("show", -1L, null, 10);
 
         assertThat(result.items()).isEmpty();
         assertThat(result.hasNext()).isFalse();

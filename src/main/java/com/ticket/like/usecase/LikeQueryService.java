@@ -1,6 +1,8 @@
 package com.ticket.like.usecase;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,14 +30,17 @@ public class LikeQueryService implements LikeQueryApi {
     @Override
     public CursorPage<LikeSnapshot, Long> findLiked(
             final String targetType, final long memberId, final @Nullable Long cursorLikeId, final int size) {
-        // size가 0이면 LikeRepository.findLiked의 subList(0, 0)·getLast()가 NoSuchElementException으로 터진다. 계약
-        // 위반이 구현 세부 예외로 새어 나가지 않도록 공개 계약을 구현하는 여기서 끊는다.
-        if (size < 1) {
-            throw new IllegalArgumentException("size는 1 이상이어야 합니다: " + size);
-        }
-        return likeRepository
-                .findLiked(LikeType.from(targetType), memberId, cursorLikeId, size)
-                .map(LikeQueryService::toEntry);
+        // size가 1 미만이면 PageRequest.ofSize가 저장소를 부르기 전에 IllegalArgumentException("Page size must not be
+        // less than one")으로 끊는다.
+        final Slice<Like> page = likeRepository.findByMemberIdAndLikeTypeAndIdLessThanOrderByIdDesc(
+                memberId,
+                LikeType.from(targetType),
+                cursorLikeId == null ? Long.MAX_VALUE : cursorLikeId,
+                PageRequest.ofSize(size));
+        final @Nullable Long nextPosition =
+                page.hasNext() ? page.getContent().getLast().getId() : null;
+        return new CursorPage<>(
+                page.getContent().stream().map(LikeQueryService::toEntry).toList(), page.hasNext(), nextPosition);
     }
 
     private static LikeSnapshot toEntry(final Like like) {
