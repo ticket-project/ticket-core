@@ -2,9 +2,6 @@ package com.ticket.show.usecase;
 
 import static com.ticket.shared.api.InputChecks.requirePositiveId;
 
-import java.time.LocalDateTime;
-
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,12 +27,8 @@ public class GetPerformanceSummaryUseCase implements PerformanceSummaryApi {
         }
     }
 
-    public record Output(
-            @Nullable String title,
-            @Nullable String region,
-            @Nullable LocalDateTime startTime) {}
-
-    public Output execute(final Input input) {
+    /** 응답은 공개 계약의 {@link PerformanceSummarySnapshot} 그대로다 — HTTP 응답과 booking이 받는 값이 같다. */
+    public PerformanceSummarySnapshot execute(final Input input) {
         final PerformanceShowRow performance = showQuerydslRepository
                 .findPerformanceShow(input.performanceId())
                 .orElseThrow(() -> new PerformanceNotFoundException(input.performanceId()));
@@ -43,12 +36,11 @@ public class GetPerformanceSummaryUseCase implements PerformanceSummaryApi {
         final VenueSnapshot venue = venueLookupApi.getVenueSnapshot(performance.requireVenueId());
         final String region = venue.region() == null ? null : venue.region().name();
 
-        return new Output(performance.title(), region, performance.startTime());
+        return new PerformanceSummarySnapshot(performance.title(), region, performance.startTime());
     }
 
     @Override
     public PerformanceSummarySnapshot getPerformanceSummary(final long performanceId) {
-        final Output output = execute(new Input(performanceId));
-        return new PerformanceSummarySnapshot(output.title(), output.region(), output.startTime());
+        return execute(new Input(performanceId));
     }
 }
