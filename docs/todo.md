@@ -404,6 +404,21 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
 - **공개 저장소의 AWS ID.** `ops/terraform`에 계정·VPC·서브넷·보안 그룹 ID와 상태 버킷 이름이 있다(2026-11-17 그대로 올리기로 함).
   자격 증명은 없다. 운영 전 다시 볼지 정한다.
 
+## 수용량 측정·블로그(2026-11-19)에서 남은 것
+
+2026-11-19 운영(ECS) Core 2대에서 좌석 알림 송신 두 변경(R1, 측정 시나리오의 구독 끊기 A2)을 잰 뒤 남은 일이다. 측정 결과는
+[gatling-test 일지](https://github.com/ticket-project/gatling-test/blob/master/docs/capacity-log/2026-11-19-prod-ecs-core2-r1-a2.md)에 있다.
+
+- **350 u/s 3분 확인.** R1 + A2(프로파일러 켬) 30초 사다리의 마지막 PASS는 350이다(370 FAIL, 재현 INVALID, 360 FAIL). 350을
+  3분 유지하는 확인은 사용자 지시로 도중에 멈추고 환경을 꺼서 하지 못해, 최대 수용량 350은 아직 확정이 아니다. 다음에 운영
+  측정 환경을 켤 때 같은 조건(Core 2대, 03-3, `-SeatUnsubscribeAfterSelect`)으로 잰다.
+- **요청 처리 줄이기(3차 후보).** 좌석 알림 송신 다음 차례로 정한 요청 처리(CPU 48%) 후보 다섯 개가
+  [Core 사용자당 CPU](plans/core-cpu-per-user.md#요청-처리-후보)에 있다. 구현 전에 R1 + A2 상태의 새 프로파일로 순서를 다시 정한다.
+- **확장 효율 글의 비교 측정.** 블로그 글 "서버 2대면 수용량도 2배 아닌가?"([사례 14·15](../blog-drafts/cases.md#14-ecs로-옮겨-수평-확장했다))는
+  결론을 쓰기 전에 같은 총부하로 Core 1대·2대 프로파일을 비교해야 한다. 2대의 사용자당 CPU가 1대보다 약 16% 많은 원인을 아직
+  모른다(후보: JVM마다 따로 하는 JIT, 좌석 다툼). Core마다 똑같이 하는 일(알림 수신·선택 만료)은 CPU 약 1.7%라 그것만으로는
+  설명되지 않는다.
+
 ## 다른 저장소
 
 - gatling-test의 capacity 스크립트 README(`../gatling-test/scripts/capacity/README.md`)는 03 시나리오를 다섯 요청으로, 조회 응답에 공연 요약·주문 조회를 넣어
