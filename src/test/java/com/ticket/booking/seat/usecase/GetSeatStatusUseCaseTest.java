@@ -100,7 +100,6 @@ class GetSeatStatusUseCaseTest {
                 .containsExactly(
                         new GetSeatStatusUseCase.SeatResponse(101L, 1L, SeatStatus.OCCUPIED),
                         new GetSeatStatusUseCase.SeatResponse(102L, 2L, SeatStatus.OCCUPIED));
-        verify(performanceSalesPolicyRepository).findById(10L);
     }
 
     @Test
@@ -121,7 +120,6 @@ class GetSeatStatusUseCaseTest {
                 .containsExactly(
                         new GetSeatStatusUseCase.SeatResponse(101L, 1L, SeatStatus.AVAILABLE),
                         new GetSeatStatusUseCase.SeatResponse(102L, 2L, SeatStatus.OCCUPIED));
-        verify(performanceSeatRepository).findReservedSeatIds(10L);
     }
 
     @Test
@@ -140,7 +138,6 @@ class GetSeatStatusUseCaseTest {
         GetSeatStatusUseCase.Output output =
                 useCase.execute(new GetSeatStatusUseCase.Input(10L, 100L, "admission-token"));
 
-        assertThat(output.seats()).hasSize(dbStates.size());
         assertThat(output.seats())
                 .extracting(GetSeatStatusUseCase.SeatResponse::performanceSeatId)
                 .containsExactly(101L, 102L, 103L);

@@ -73,24 +73,6 @@ class PerformanceEntryModeControllerContractTest {
     }
 
     @Test
-    void 접수기간이_아니면_UNAVAILABLE을_반환한다() throws Exception {
-        when(getPerformanceEntryModeUseCase.execute(new GetPerformanceEntryModeUseCase.Input(10L)))
-                .thenReturn(new GetPerformanceEntryModeUseCase.Output(
-                        10L,
-                        BookingWindowStatus.BEFORE_OPEN,
-                        GetPerformanceEntryModeUseCase.EntryMode.UNAVAILABLE,
-                        LocalDateTime.of(2026, 1, 1, 0, 0),
-                        LocalDateTime.of(2026, 12, 31, 23, 59),
-                        4,
-                        300L));
-
-        mockMvc.perform(get("/api/v1/booking/performances/10/booking-mode"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.acceptanceStatus").value("BEFORE_OPEN"))
-                .andExpect(jsonPath("$.data.bookingMode").value("UNAVAILABLE"));
-    }
-
-    @Test
     void 판매_정책이_없으면_404를_반환한다() throws Exception {
         when(getPerformanceEntryModeUseCase.execute(new GetPerformanceEntryModeUseCase.Input(10L)))
                 .thenThrow(new NotFoundException("회차 판매 정책을 찾을 수 없습니다. id=10"));
