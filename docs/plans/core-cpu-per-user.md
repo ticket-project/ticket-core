@@ -140,7 +140,7 @@ GET /api/v1/performances/{performanceId}/seats/occupancy
 
 - **보안 계측(Spring Security Observation)을 끈다**: 요청마다 보안 필터 묶음·인증·권한 확인 계측이 붙고 필터마다 계측 포장이 감싼다. 읽는 곳이 없다. 사용자당 약 0.5ms(추정).
 - **남기는 것**: 요청 시간 계측(`http.server.requests`). gatling 판정 도구가 읽는다.
-- **하지 않은 것**: 모듈 계측(Spring Modulith insight) 끄기, 보안 필터 줄이기.
+- **하지 않은 것**: 모듈 계측(Spring Modulith insight) 끄기(2026-11-19 아래 2차 후보 4번으로 적용), 보안 필터 줄이기.
 
 ## 7. 백그라운드
 
@@ -172,7 +172,7 @@ DB 쿼리 속도는 CPU에 효과가 작다. 스레드가 RDS 응답을 기다�
 | 1 | HTTPS를 ALB로 | TLS 핸드셰이크(사용자마다 WebSocket 새 연결)·암호화를 서버 밖으로 | 약 1.5~2.5ms | 인프라(D0) | ALB 비용, 인증서 ACM 이전 |
 | 2 | 배치도·venue-layout nginx 캐시 | `proxy_cache` 60초, 키에 `Accept-Encoding`, `proxy_cache_lock`, `proxy_ignore_headers Cache-Control Expires`(Spring Security가 no-store를 붙임) | 약 1~1.5ms(2요청 × 고정 비용 0.5~0.8ms) | 서버 nginx | 공연 정보 변경이 최대 60초 늦게 보임. 두 API는 `permitAll`이라 사람마다 다른 값 없음 |
 | 3 | 추적기 몫 재기·줄이기 | `DD_TRACE_ENABLED=false`로 120 u/s 한 번 비교. 크면 `repository.operation`(SQL 기록과 겹침)부터 끈다 | 약 0.5~1.5ms | 서버 compose | 끈 기록을 쓰는 대시보드 위젯 2개. 설정 이름은 dd-java-agent 문서로 확인 |
-| 4 | 모듈 계측 끄기 | `spring-modulith-starter-insight`의 AOP 계측과 `module_*` 라벨. 읽는 곳 없음 | 약 0.2~0.5ms | Core(build.gradle 74행) | 136~140행 확인 테스트 수정, `/actuator/modulith` 사라짐 |
+| 4 | 모듈 계측 끄기(**적용함(2026-11-19)**) | `spring-modulith-starter-insight`의 AOP 계측과 `module_*` 라벨. 읽는 곳 없음 | 약 0.2~0.5ms | Core(build.gradle) | starter를 빼고 module별 Flyway에 필요한 `spring-modulith-runtime`만 남김, 확인 테스트 삭제, `/actuator/modulith` 사라짐 |
 | 5 | 주문 왕복 줄이기 | 지금 DB 4번(회원 확인, 좌석 조회, 주문·주문 좌석 INSERT)·Redis 2번 | 약 0.3~0.45ms | Core | 회원 확인 합치기는 모듈 경계를 넘는 SQL, INSERT 묶기는 `IDENTITY`→`SEQUENCE` 마이그레이션, 회원 확인 캐시는 판정 경로라 하지 않음 |
 | 6 | 좌석 알림 대상 줄이기 | `/seats/batch`를 고르는 중인 사람에게만(11-06 결정, 미구현). 130 u/s에서 계산상 초당 최대 약 5,000 메시지 | 재 봐야 앎(사용자 많을수록 큼) | Core 설계 | "고르는 중"을 서버가 아는 방법. 옛 주소는 FE 호환으로 그대로 |
 | 7 | 작은 것들 | 지표 문서 축소(`perf/http-histogram-buckets` 29af4f53, 배포 전), 인증서 RSA면 ECDSA, nginx 접근 로그 버퍼·제외, 에이전트 프로세스 수집 끄기, JVM(`-Xms`=`-Xmx`, `UseCompactObjectHeaders`, AOT 캐시) | 각각 작음 | 서버·Core 설정 | - |

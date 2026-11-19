@@ -71,7 +71,9 @@ dependencyManagement {
 dependencies {
     // Spring Modulith
     implementation libs.spring.modulith.starter.jpa
-    runtimeOnly libs.spring.modulith.starter.insight
+    // module별 Flyway 이력(spring.modulith.runtime.flyway-enabled)을 적용하는 SpringModulithFlywayMigrationStrategy가 여기 있다.
+    // 지우면 운영 기동이 module 전략 없이 Spring Boot 기본 Flyway로 돈다(테스트는 starter-test가 가져와 통과하므로 못 잡는다).
+    runtimeOnly 'org.springframework.modulith:spring-modulith-runtime'
     testImplementation libs.spring.modulith.starter.test
 
     // Web / API
@@ -131,7 +133,7 @@ dependencies {
     testImplementation libs.archunit.junit5
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
     // module-aware Flyway 분기(SpringModulithFlywayMigrationStrategy)를 실제 운영과 같은 class로
-    // 검증한다. spring-modulith-starter-jpa가 runtime scope로 이미 가져오는 module이다.
+    // 검증한다. 위 runtimeOnly로 이미 가져오는 module이다.
     testCompileOnly 'org.springframework.modulith:spring-modulith-runtime'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

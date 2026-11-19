@@ -23,7 +23,6 @@ palantir-java-format = "2.91.0"
 [libraries]
 spring-modulith-bom = { module = "org.springframework.modulith:spring-modulith-bom", version.ref = "spring-modulith" }
 spring-modulith-starter-jpa = { module = "org.springframework.modulith:spring-modulith-starter-jpa" }
-spring-modulith-starter-insight = { module = "org.springframework.modulith:spring-modulith-starter-insight" }
 spring-modulith-starter-test = { module = "org.springframework.modulith:spring-modulith-starter-test" }
 
 # Querydsl은 jakarta classifier 변형을 쓴다. build.gradle의 variantOf가 이를 붙인다.
