@@ -202,8 +202,8 @@ health UP, Hikari pending 0, 바쁜 요청 스레드 5개 이하. 돌아오지 �
 - **Datadog 프로파일러(ECS).** Core 태스크 정의가 CPU 표본과 메모리 할당만 켠다([operations.md](../../../docs/operations.md#core-용량-관측)).
   어느 코드가 CPU를 쓰는지는 Profiler 화면의 CPU 플레임 그래프, API별로는 엔드포인트 보기, 사용자당 할당은 할당 플레임 그래프로 본다.
   실행 조건(`server-conditions.txt`)에 `DD_PROFILING_*` 값이 남는다. 켠 실행과 끈 실행의 숫자는 섞어 비교하지 않는다.
-  켠 설정의 부담(같은 부하에서 끈 상태 대비 사용자당 CPU)은 아직 재지 않았다. 처음 켠 측정에서 1대 200 u/s × 30초를 끈 태스크 정의와
-  켠 태스크 정의로 세 번씩 재고, 3% 넘게 늘면 수용량 확정 실행에서는 끈다(사용자 결정 2026-11-18, 기준 3%는 제안).
+  수용량 측정은 프로파일러를 켠 채로 한다. 켜면 같은 부하에서 사용자당 CPU가 약 10% 늘지만(gatling P-041), "측정은 끈 채로"
+  규칙은 지웠다(사용자 결정 2026-11-19).
 - **호스트.** Core는 `ticket-core-prod`, 부하 발생기는 `loadgen-1`이다. Datadog은 10~15초 단위라 1초 단위 멈춤은 사용자가 Core EC2에서
   `top -b -d 1`로 본다. 15초마다 튀던 CPU(Agent의 docker 수집, 2026-11-10)는 꺼 두었다. 다시 보이면 그 마운트부터 확인한다.
 - **RDS.** 느린 SQL(100ms 넘음)·`auto_explain` 계획(200ms 넘음)·락 대기 로그는 Datadog Logs `source:postgresql` 또는 CloudWatch Logs
