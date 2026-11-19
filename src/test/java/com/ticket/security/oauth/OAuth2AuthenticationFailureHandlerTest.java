@@ -11,7 +11,8 @@ import org.springframework.security.core.AuthenticationException;
 class OAuth2AuthenticationFailureHandlerTest {
     @Test
     void 로컬_프론트에서_시작한_로그인_실패는_로컬_프론트로_리다이렉트한다() throws Exception {
-        OAuth2FrontendRedirectResolver resolver = new OAuth2FrontendRedirectResolver("http://localhost:3000", "https://oneticket.site");
+        OAuth2FrontendRedirectResolver resolver =
+                new OAuth2FrontendRedirectResolver("http://localhost:3000", "https://oneticket.site");
         OAuth2AuthenticationFailureHandler handler = new OAuth2AuthenticationFailureHandler(resolver);
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();

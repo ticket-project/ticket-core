@@ -108,8 +108,7 @@ class ApiSecurityConfigTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("무효_만료_형식오류_Authorization_header")
-    void 토큰이_무효거나_만료됐거나_형식이_잘못되면_보호_api가_401을_반환한다(final String authorization, final String reason)
-            throws Exception {
+    void 토큰이_무효거나_만료됐거나_형식이_잘못되면_보호_api가_401을_반환한다(final String authorization, final String reason) throws Exception {
         Mockito.when(accessTokenReader.authenticate(Mockito.anyString()))
                 .thenThrow(new AuthException(SecurityErrorCode.E1000, reason));
 
