@@ -25,7 +25,6 @@ spring:
   data:
     redis:
       host: 127.0.0.1
-      port: 6379
   modulith:
     events:
       completion-mode: archive
@@ -66,8 +65,6 @@ spring:
             scope:
               - profile_nickname
               - account_email
-            client-name: Kakao
-            provider: kakao
         provider:
           kakao:
             authorization-uri: https://kauth.kakao.com/oauth/authorize
@@ -77,8 +74,6 @@ spring:
   flyway:
     enabled: false
     locations: classpath:db/migration-vendor/postgresql
-    clean-disabled: true
-    validate-on-migrate: true
     # Flyway 기본값(트랜잭션 잠금)은 잠금용 트랜잭션을 migration 내내 열어 둔다. CREATE INDEX CONCURRENTLY는 열린 트랜잭션이
     # 끝나기를 기다리므로 서로 기다리며 기동이 멈춘다(2026-11-17 테스트에서 재현). 세션 잠금도 인스턴스끼리 migration을 줄 세운다.
     postgresql:
@@ -104,10 +99,6 @@ management:
     web:
       exposure:
         include: health,info,prometheus
-  endpoint:
-    health:
-      probes:
-        enabled: true
   metrics:
     tags:
       service: ${DD_SERVICE:ticket-be}

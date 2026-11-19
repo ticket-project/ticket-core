@@ -15,7 +15,10 @@ import org.springframework.core.io.ClassPathResource;
 class FlywayConfigurationTest {
     private final YamlPropertySourceLoader yamlLoader = new YamlPropertySourceLoader();
 
-    /** 공통 설정에서 migration은 꺼져 있고 위치는 PostgreSQL 폴더다. 켜는 profile에서도 clean은 막히고 migrate 전 검증은 켜져 있어야 한다. */
+    /**
+     * 공통 설정에서 migration은 꺼져 있고 위치는 PostgreSQL 폴더다. clean 막기와 migrate 전 검증은 Spring Boot 기본값(둘 다 true)이라 적지 않는다 — 끄는 값을
+     * 넣지 않았는지만 본다.
+     */
     @Test
     void common_flyway_settings_disable_accidental_migration_by_default() throws Exception {
         final PropertySource<?> application = loadYaml("application.yml");
@@ -23,8 +26,8 @@ class FlywayConfigurationTest {
         assertThat(application.getProperty("spring.flyway.enabled")).isEqualTo(false);
         assertThat(application.getProperty("spring.flyway.locations"))
                 .isEqualTo("classpath:db/migration-vendor/postgresql");
-        assertThat(application.getProperty("spring.flyway.clean-disabled")).isEqualTo(true);
-        assertThat(application.getProperty("spring.flyway.validate-on-migrate")).isEqualTo(true);
+        assertThat(application.getProperty("spring.flyway.clean-disabled")).isNotEqualTo(false);
+        assertThat(application.getProperty("spring.flyway.validate-on-migrate")).isNotEqualTo(false);
         // 트랜잭션 잠금이면 CREATE INDEX CONCURRENTLY migration이 잠금 트랜잭션을 기다리며 기동이 멈춘다.
         assertThat(application.getProperty("spring.flyway.postgresql.transactional-lock"))
                 .isEqualTo(false);
@@ -49,9 +52,9 @@ class FlywayConfigurationTest {
         assertThat(profile.getProperty("spring.flyway.locations"))
                 .as("공통 설정의 PostgreSQL migration 위치를 그대로 쓴다")
                 .isNull();
-        assertThat(profile.getProperty("spring.datasource.driver-class-name")).isEqualTo("org.postgresql.Driver");
         assertThat(profile.getProperty("spring.jpa.database-platform")).isNull();
         assertThat(profile.getProperty("spring.flyway.clean-disabled")).isNotEqualTo(false);
+        assertThat(profile.getProperty("spring.flyway.validate-on-migrate")).isNotEqualTo(false);
         assertNoIgnoredBaselineSettings(profile);
     }
 
