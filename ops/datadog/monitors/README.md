@@ -1,7 +1,7 @@
 # Datadog 알림(모니터) 정의
 
 이 폴더의 JSON 하나가 알림 하나다. 반영은 `../apply.py`로 한다(`../README.md`의 "반영").
-옛 알림 원본은 `../backup-2026-11-12/monitors/<id>.json`에 있다.
+옛 알림 원본(2026-11-12 정리 전)은 git 커밋 `b794a7ea`의 `ops/datadog/backup-2026-11-12/monitors/<id>.json`에 있다.
 
 공통 설정:
 
