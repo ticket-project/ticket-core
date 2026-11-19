@@ -29,7 +29,7 @@ DAG의 원본은 `com.ticket.ModularityTests`, 공개 named interface의 원본�
   JPA entity를 직접 import하지 않는다. JPA entity, Redis/JWT/Spring Web 타입은 공개 계약에 두지
   않는다.
 - 자동으로 강제되는 규칙은 `architecture` 태그가 붙은 구조 테스트가 원본이다 — `src/test/java/com/ticket`
-  바로 아래의 `ModularityTests`, `ArchitectureRulesTest`, `DomainIsolationTest`, `AggregateAssociationTest`와
+  바로 아래의 `ModularityTests`, `ArchitectureRulesTest`, `AggregateAssociationTest`와
   `SharedModulePurityTest`, `ExceptionHandlerScopeTest`, `ErrorCodeUniquenessTest`다.
   테스트에 없는 규칙도 자동으로 폐기하지 않는다.
 
