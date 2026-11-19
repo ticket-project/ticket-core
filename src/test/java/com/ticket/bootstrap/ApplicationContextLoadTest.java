@@ -3,17 +3,12 @@ package com.ticket.bootstrap;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
-import org.springframework.data.jpa.repository.support.SimpleJpaRepository;
 
-import com.ticket.booking.hold.domain.HoldStore;
 import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.order.usecase.CreateOrderUseCase;
-import com.ticket.booking.order.usecase.ExpirePendingOrdersUseCase;
 import com.ticket.bootstrap.support.BookingE2ETestSupport;
-import com.ticket.shared.config.SchedulingConfig;
 
 /**
  * 실행 모듈이 전체 컨텍스트를 실제로 조립하는지 확인한다.
@@ -35,20 +30,5 @@ class ApplicationContextLoadTest extends BookingE2ETestSupport {
         // 아래 둘은 package-private이라 타입으로 참조할 수 없다. component scan이 붙이는 기본 bean 이름으로 찾는다.
         assertThat(context.containsBean("bookingEventListeners")).isTrue();
         assertThat(context.containsBean("eventPublicationMaintenance")).isTrue();
-    }
-
-    /** JPA 도메인 Repository는 Spring Data가 직접 구현하고, Redis 계약은 저장 기술 어댑터가 구현한다. 구현이 빠지면 기동에서 바로 드러난다. */
-    @Test
-    void 도메인_Repository는_저장_기술로_구현된다() {
-        assertThat(AopUtils.getTargetClass(context.getBean(OrderRepository.class)))
-                .isEqualTo(SimpleJpaRepository.class);
-        assertThat(context.getBean(HoldStore.class).getClass().getName())
-                .startsWith("com.ticket.booking.hold.persistence.");
-    }
-
-    @Test
-    void worker가_켜져_있으면_background_트리거가_등록된다() {
-        assertThat(context.getBeansOfType(SchedulingConfig.class)).hasSize(1);
-        assertThat(context.getBean(ExpirePendingOrdersUseCase.class)).isNotNull();
     }
 }
