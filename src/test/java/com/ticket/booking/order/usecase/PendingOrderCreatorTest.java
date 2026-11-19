@@ -91,20 +91,6 @@ class PendingOrderCreatorTest {
         verify(orderRepository, never()).save(any(Order.class));
     }
 
-    @Test
-    void 주문을_저장하고_선점_이력은_쓰지_않는다() {
-        final PerformanceSeat seat = performanceSeat(501L, 201L, 1L, BigDecimal.TEN);
-        final List<PerformanceSeat> seats = List.of(seat);
-        final Hold hold = hold();
-        saveAssigningId(55L);
-
-        final String orderKey = pendingOrderCreator.create(20L, 10L, hold, seats, saleSnapshot());
-
-        assertThat(orderKey).startsWith("ORDER-");
-        verify(orderRepository).save(any(Order.class));
-        // 후처리는 커밋 뒤 CreateOrderUseCase가 바로 한다. 이 트랜잭션에는 event publication이 없다.
-    }
-
     /** 옛 {@code OrderCreatorTest}의 조립 계약이다. 금액은 show의 표시값이 아니라 좌석 단가만으로 누적한다(ADR 0005). */
     @Test
     void 좌석_단가_합계로_pending_주문과_orderSeat를_조립한다() {
@@ -116,9 +102,8 @@ class PendingOrderCreatorTest {
                 pendingOrderCreator.create(1L, 10L, hold(), List.of(firstSeat, secondSeat), saleSnapshot());
 
         final Order order = savedOrder();
-        // 없어진 OrderKeyGeneratorTest가 고정하던 주문 키 형식이다.
+        // 키 형식은 TimeOrderedKeysTest가 본다. 여기서는 주문 키 접두어와 저장된 키가 같은지만 본다.
         assertThat(orderKey).startsWith("ORDER-");
-        assertThat(orderKey.substring("ORDER-".length())).hasSize(32).doesNotContain("-");
         assertThat(order.getOrderKey()).isEqualTo(orderKey);
         assertThat(order.getStatus()).isEqualTo(OrderState.PENDING);
         assertThat(order.getMemberId()).isEqualTo(1L);
@@ -161,21 +146,6 @@ class PendingOrderCreatorTest {
         final String second = pendingOrderCreator.create(1L, 10L, hold(), seats, saleSnapshot());
 
         assertThat(first).isNotEqualTo(second);
-    }
-
-    @Test
-    void 주문_좌석_컬렉션은_밖에서_직접_바꿀_수_없다() {
-        final Order order = new Order(
-                1L,
-                10L,
-                "ORDER-KEY",
-                "hold-key",
-                EXPIRES_AT,
-                "show-title",
-                LocalDateTime.of(2026, 3, 20, 19, 0),
-                "venue-name");
-
-        assertThatThrownBy(() -> order.getOrderSeats().add(null)).isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test

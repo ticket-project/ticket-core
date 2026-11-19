@@ -121,6 +121,13 @@ class OrderTest {
 
     /** 총액은 좌석 단가의 합으로만 정의된다 — 바깥에서 계산한 값을 받지 않으므로 어긋날 경로가 없다. */
     @Test
+    void 주문_좌석_컬렉션은_밖에서_직접_바꿀_수_없다() {
+        Order order = createOrder(LocalDateTime.of(2026, 3, 15, 12, 30));
+
+        assertThatThrownBy(() -> order.getOrderSeats().add(null)).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
     void 총액은_추가한_좌석_단가의_합이다() {
         Order order = createOrder(LocalDateTime.of(2026, 3, 15, 12, 30));
 
