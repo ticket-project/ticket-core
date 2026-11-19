@@ -41,10 +41,7 @@ class GetSaleOpeningSoonShowsUseCaseTest {
                         5,
                         ShowSort.SALE_START_APPROACHING))
                 .thenReturn(new CursorPage<>(rows, false, null));
-        when(venueLookupApi.getSummaries(Set.of(7L)))
-                .thenReturn(Map.of(
-                        7L,
-                        ShowFixture.venue(7L, "venue", null)));
+        when(venueLookupApi.getSummaries(Set.of(7L))).thenReturn(Map.of(7L, ShowFixture.venue(7L, "venue", null)));
 
         GetSaleOpeningSoonShowsUseCase.Output output =
                 useCase.execute(new GetSaleOpeningSoonShowsUseCase.Input("CONCERT", 5));

@@ -53,10 +53,7 @@ class GetShowsUseCaseTest {
         when(showQuerydslRepository.findAllBySearch(param, null, 10, ShowSort.POPULAR))
                 .thenReturn(result);
         when(showRepository.findGenreNamesByShowIds(List.of(1L))).thenReturn(Map.of(1L, List.of("rock")));
-        when(venueLookupApi.getSummaries(Set.of(7L)))
-                .thenReturn(Map.of(
-                        7L,
-                        ShowFixture.venue(7L, "venue", null)));
+        when(venueLookupApi.getSummaries(Set.of(7L))).thenReturn(Map.of(7L, ShowFixture.venue(7L, "venue", null)));
 
         CursorPage<GetShowsUseCase.ShowResponse, ShowCursor> output =
                 useCase.execute(new GetShowsUseCase.Input(param, 10, ShowSort.from("popular")));

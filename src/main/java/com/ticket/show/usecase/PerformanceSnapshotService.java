@@ -62,8 +62,8 @@ public class PerformanceSnapshotService implements PerformanceSaleInfoApi, Perfo
     /**
      * 회차·공연·등급 표시값은 주문 표시값과 같은 {@link PerformanceSaleHeaderReader}(회차별 10분 재사용)에서 꺼낸다. 공연장 배치·좌석 좌표는 venue가 준다.
      *
-     * <p>트랜잭션을 남겨 둔다. 캐시를 채우는 요청이 이미 쥔 connection으로 읽게 해, {@code sync = true}로 기다리는 다른 요청이 connection을 다 쥔 채 적재 요청이
-     * 새 connection을 기다리는 고리(gatling-test capacity-log P-022)를 만들지 않는다 — {@link #getSaleSnapshot}과 같은 조건이다.
+     * <p>트랜잭션을 남겨 둔다. 캐시를 채우는 요청이 이미 쥔 connection으로 읽게 해, {@code sync = true}로 기다리는 다른 요청이 connection을 다 쥔 채 적재 요청이 새
+     * connection을 기다리는 고리(gatling-test capacity-log P-022)를 만들지 않는다 — {@link #getSaleSnapshot}과 같은 조건이다.
      */
     @Override
     @Transactional(readOnly = true)

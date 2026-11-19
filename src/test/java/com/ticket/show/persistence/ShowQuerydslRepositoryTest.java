@@ -92,8 +92,8 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     }
 
     /**
-     * 카테고리·장르 조건은 공연을 장르와 조인하지 않고 EXISTS로 건다. 그래서 한 공연에 그 카테고리의 장르가 여러 개여도 공연 행이 늘지 않는다 -- 조인으로 바뀌면 같은 공연이 목록에 여러
-     * 번 나오고 페이지 크기 계산도 어긋난다.
+     * 카테고리·장르 조건은 공연을 장르와 조인하지 않고 EXISTS로 건다. 그래서 한 공연에 그 카테고리의 장르가 여러 개여도 공연 행이 늘지 않는다 -- 조인으로 바뀌면 같은 공연이 목록에 여러 번 나오고
+     * 페이지 크기 계산도 어긋난다.
      */
     @Test
     void 공연에_장르가_여러_개여도_카테고리_목록에_한_번만_나온다() {
@@ -457,15 +457,12 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
                 // 최신순이 마감 여부를 먼저 보기 전에 발급된 커서다. 그대로 이어 읽으면 마감 그룹 경계를
                 // 무시하고 등록일만으로 잘라 중복·누락이 생긴다.
                 Arguments.of(
-                        "최신순인데 마감 여부 없음",
-                        ShowSort.LATEST,
-                        new ShowCursor(ShowSort.LATEST, "DESC", T, 1L, null, T)));
+                        "최신순인데 마감 여부 없음", ShowSort.LATEST, new ShowCursor(ShowSort.LATEST, "DESC", T, 1L, null, T)));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("rejectedCursors")
-    void 형식이_틀린_cursor는_INVALID_INPUT_예외를_던진다(
-            final String reason, final ShowSort sort, final ShowCursor cursor) {
+    void 형식이_틀린_cursor는_INVALID_INPUT_예외를_던진다(final String reason, final ShowSort sort, final ShowCursor cursor) {
         assertThatThrownBy(() -> findAllBySearch(seoulParam(cursor), 10, sort))
                 .isInstanceOf(InvalidRequestException.class);
     }

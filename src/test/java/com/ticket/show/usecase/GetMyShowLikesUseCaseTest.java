@@ -53,10 +53,7 @@ class GetMyShowLikesUseCaseTest {
         LocalDate endDate = startDate.plusDays(1);
         Show show = ShowFixture.show(2L, "공연", 7L, startDate, endDate, null, 0L, LocalDateTime.now());
         when(showRepository.findSummaries(Set.of(2L))).thenReturn(Map.of(2L, show));
-        when(venueLookupApi.getSummaries(Set.of(7L)))
-                .thenReturn(Map.of(
-                        7L,
-                        ShowFixture.venue(7L, "장소", null)));
+        when(venueLookupApi.getSummaries(Set.of(7L))).thenReturn(Map.of(7L, ShowFixture.venue(7L, "장소", null)));
 
         CursorPage<GetMyShowLikesUseCase.ShowLikeResponse, Long> output =
                 useCase.execute(new GetMyShowLikesUseCase.Input(1L, 10L, 20));

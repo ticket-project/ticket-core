@@ -68,8 +68,7 @@ class GetPerformanceSummaryUseCaseTest {
         LocalDateTime startTime = LocalDateTime.of(2026, 3, 20, 19, 30);
         when(showQuerydslRepository.findPerformanceShow(1L))
                 .thenReturn(Optional.of(new PerformanceShowRow(7L, startTime, "싱어게인", 5L)));
-        when(venueLookupApi.getVenueSnapshot(5L))
-                .thenReturn(ShowFixture.venue(5L, "venue", null));
+        when(venueLookupApi.getVenueSnapshot(5L)).thenReturn(ShowFixture.venue(5L, "venue", null));
 
         PerformanceSummarySnapshot output = useCase.execute(new GetPerformanceSummaryUseCase.Input(1L));
 

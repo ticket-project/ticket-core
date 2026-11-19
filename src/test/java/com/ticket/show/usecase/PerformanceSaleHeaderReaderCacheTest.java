@@ -20,7 +20,6 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.ticket.shared.config.CacheConfig;
 import com.ticket.show.persistence.ShowQuerydslRepository;
 import com.ticket.venue.api.VenueLookupApi;
-import com.ticket.venue.api.VenueSnapshot;
 
 /** 주문마다 읽던 회차 단위 표시값(회차·공연, 공연장, 등급)을 회차별로 한 번만 읽는지 본다. */
 @SuppressWarnings("NonAsciiCharacters")
@@ -50,8 +49,7 @@ class PerformanceSaleHeaderReaderCacheTest {
     void 같은_회차는_캐시가_살아_있는_동안_회차_공연장_등급을_한_번만_읽는다() {
         when(showQuerydslRepository.findPerformanceShow(1L))
                 .thenReturn(Optional.of(new PerformanceShowRow(2L, LocalDateTime.of(2026, 3, 20, 19, 30), "show", 3L)));
-        when(venueLookupApi.getVenueSnapshot(3L))
-                .thenReturn(ShowFixture.venue(3L, "공연장", null));
+        when(venueLookupApi.getVenueSnapshot(3L)).thenReturn(ShowFixture.venue(3L, "공연장", null));
         when(showQuerydslRepository.findPerformanceGrades(1L)).thenReturn(List.of());
 
         final PerformanceSaleHeaderReader.Header first = reader.read(1L);

@@ -44,8 +44,8 @@ public class GetSaleOpeningSoonShowsUseCase {
                         input.size(),
                         ShowSort.SALE_START_APPROACHING)
                 .items();
-        final Map<Long, VenueSnapshot> venuesById = venueLookupApi.getSummaries(
-                shows.stream().map(Show::getVenueId).collect(Collectors.toSet()));
+        final Map<Long, VenueSnapshot> venuesById =
+                venueLookupApi.getSummaries(shows.stream().map(Show::getVenueId).collect(Collectors.toSet()));
         return new Output(
                 shows.stream().map(show -> toResponse(show, venuesById)).toList());
     }
