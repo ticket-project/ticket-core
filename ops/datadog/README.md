@@ -8,7 +8,9 @@ Datadog(us5, GitHub 학생 팩 Pro)에 올린 대시보드·알림의 원본이�
 | `monitors/` | 알림 30개와 바꾼 기록(`monitors/README.md`) |
 | `apply.py` | 위 두 폴더를 Datadog에 반영하는 스크립트(아래 "반영") |
 | `next-start-runbook.md` | 다음 부하 테스트 때 서버를 켠 직후 한 번 하는 관측 설정과, 측정마다 하는 확인 |
-| `backup-2026-11-12/` | 정리 전 대시보드 4개·알림 26개(SDK 응답 그대로, 필드가 camelCase). 되살릴 때는 Datadog API 형식(snake_case)으로 바꿔야 한다 |
+
+정리 전 대시보드 4개·알림 26개(2026-11-12 백업, SDK 응답 그대로라 필드가 camelCase)는 git 커밋 `b794a7ea`의 `ops/datadog/backup-2026-11-12/`에 있다.
+되살릴 때는 Datadog API 형식(snake_case)으로 바꿔야 한다.
 
 ## 반영
 
