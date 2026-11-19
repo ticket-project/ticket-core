@@ -131,7 +131,7 @@ capacity-log P-015). 이 스레드는 요청과 같은 Hikari 풀에서 연결�
 | 캐시 | 담는 값 | 유지 시간 | 상한 | 반영 지연 |
 | --- | --- | --- | --- | --- |
 | `salesPolicy` | booking 회차 판매 정책(`PerformanceSaleFinder`) | 쓴 뒤 1초 | 1,000개 | 판매 기간·대기열 정책 변경이 서버마다 최대 1초 늦다 |
-| `performanceDisplay` | show 회차 표시값: 공연·회차, 공연장 이름, 회차 시작 시각, 등급(`PerformanceSaleHeaderReader`) | 쓴 뒤 10분 | 1,000개 | 주문 표시값과 잔여석 조회의 등급 정보에 최대 10분 옛 값이 남는다 |
+| `performanceDisplay` | show 회차 표시값: 공연·회차, 공연장 이름, 회차 시작 시각, 등급(`PerformanceSaleHeaderReader`) | 쓴 뒤 10분 | 1,000개 | 주문 표시값, 잔여석 조회와 회차 seat-map의 등급 정보에 최대 10분 옛 값이 남는다 |
 | `venueSeats` | venue 공연장 좌석 전체(`VenueSeatReader`) | 쓴 뒤 10분 | 좌석 60,000개(무게) | 공연장에 더한 좌석의 주문이 최대 10분 실패한다 |
 | `showSeatMap` | booking 공연 좌석 배치도 응답 본문, 좌석 상태 없음(`ShowSeatMapBody`) | 쓴 뒤 10분 | 10개 | 등급 이름·가격·좌표 변경이 화면에 최대 10분 늦다 |
 | `performanceSeatIds` | booking 회차 판매 편성 좌석 ID(`PerformanceSeatIdsReader`) | 쓴 뒤 10분 | 좌석 150,000개(무게) | 편성에 더한 좌석이 좌석 상태 응답에 최대 10분 없다 |
