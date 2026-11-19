@@ -172,10 +172,6 @@ app:
     frontend:
       local-base-url: ${APP_AUTH_FRONTEND_LOCAL_BASE_URL:http://localhost:3000}
       prod-base-url: ${APP_AUTH_FRONTEND_PROD_BASE_URL:https://oneticket.site}
-    oauth2-success-redirect-uri: ${OAUTH2_SUCCESS_REDIRECT_URI}
-    oauth2-failure-redirect-uri: ${OAUTH2_FAILURE_REDIRECT_URI}
-    oauth2-success-redirect-path: ${APP_AUTH_OAUTH2_SUCCESS_REDIRECT_PATH:/auth/callback}
-    oauth2-failure-redirect-path: ${APP_AUTH_OAUTH2_FAILURE_REDIRECT_PATH:/auth/callback}
     # 소셜 로그인 진행 정보를 담는 암호화 쿠키의 AES 키(Base64로 인코딩한 32바이트). 모든 인스턴스가 같은 값을 쓴다.
     # 기본값이 없어 넣지 않으면 기동이 실패한다. 바꾸면 그 순간 로그인 중이던 사람만 다시 시작한다.
     oauth2-request-cookie-key: ${OAUTH2_REQUEST_COOKIE_KEY}

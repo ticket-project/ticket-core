@@ -30,7 +30,7 @@ public class OAuth2AuthenticationFailureHandler extends SimpleUrlAuthenticationF
             throws IOException {
         log.warn("소셜 로그인 OAuth2 인증에 실패했습니다. 사유={}", exception.getMessage(), exception);
         final String targetUrl = UriComponentsBuilder.fromUriString(
-                        frontendRedirectResolver.resolveFailureRedirectUri(request))
+                        frontendRedirectResolver.resolveRedirectUri(request))
                 .queryParam("error", DEFAULT_ERROR_CODE)
                 .encode()
                 .build()

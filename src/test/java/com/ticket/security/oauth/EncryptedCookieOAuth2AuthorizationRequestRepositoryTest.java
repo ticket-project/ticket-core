@@ -30,13 +30,7 @@ class EncryptedCookieOAuth2AuthorizationRequestRepositoryTest {
     private static final Instant NOW = Instant.parse("2026-11-09T00:00:00Z");
     private static final String GOOGLE_CALLBACK = "/api/v1/auth/oauth2/callback/google";
 
-    private final OAuth2FrontendRedirectResolver resolver = new OAuth2FrontendRedirectResolver(
-            "http://localhost:3000",
-            "https://oneticket.site",
-            "/auth/callback",
-            "/auth/callback",
-            "https://oneticket.site/auth/callback",
-            "https://oneticket.site/auth/callback");
+    private final OAuth2FrontendRedirectResolver resolver = new OAuth2FrontendRedirectResolver("http://localhost:3000", "https://oneticket.site");
 
     @Test
     void 저장한_요청을_같은_키를_가진_다른_인스턴스가_콜백에서_꺼낸다() {

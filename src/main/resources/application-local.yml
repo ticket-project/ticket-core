@@ -24,7 +24,3 @@ decorator:
 
 # 초기 데이터는 기동 시 자동으로 들어가지 않는다. 서버 기동이 끝난 뒤
 # `.\gradlew.bat seedLocal`을 따로 실행한다 -- 자세한 내용은 seed/README.md.
-app:
-  auth:
-    oauth2-success-redirect-uri: ${OAUTH2_SUCCESS_REDIRECT_URI:http://localhost:3000/auth/callback}
-    oauth2-failure-redirect-uri: ${OAUTH2_FAILURE_REDIRECT_URI:http://localhost:3000/auth/callback}
