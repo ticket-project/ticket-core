@@ -12,7 +12,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -30,7 +29,8 @@ import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.core.types.dsl.NumberExpression;
-import com.querydsl.jpa.impl.JPAQuery;
+import com.querydsl.jpa.JPAExpressions;
+import com.querydsl.jpa.JPQLQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import com.ticket.shared.api.CursorPage;
 import com.ticket.shared.exception.InvalidRequestException;
@@ -99,9 +99,8 @@ public class ShowQuerydslRepository {
 
     public long countSearchShows(final ShowSearchCriteria criteria, final @Nullable Set<Long> venueIds) {
         final BooleanBuilder where = searchCondition(criteria, venueIds, null);
-        final Long count = fromShowJoiningCategory(queryFactory.select(show.id.countDistinct()))
-                .where(where)
-                .fetchOne();
+        final Long count =
+                queryFactory.select(show.count()).from(show).where(where).fetchOne();
         return count != null ? count : 0L;
     }
 
@@ -115,9 +114,8 @@ public class ShowQuerydslRepository {
     private BooleanBuilder mainListCondition(
             final ShowListParam param, final @Nullable Set<Long> venueIds, final SortOrder sortOrder) {
         final BooleanBuilder where = new BooleanBuilder();
-        where.and(categoryCodeEq(param.category()));
+        where.and(hasGenreIn(param.category(), param.genre()));
         where.and(venueIdIn(venueIds));
-        where.and(genreCodeEq(param.genre()));
         appendShowStartApproachingCondition(where, sortOrder, LocalDate.now(clock));
         return where;
     }
@@ -127,7 +125,7 @@ public class ShowQuerydslRepository {
             final SaleOpeningSoonSearchParam param, final @Nullable Set<Long> venueIds) {
         final BooleanBuilder where = new BooleanBuilder();
         where.and(show.displaySaleWindow.startsAt.goe(LocalDateTime.now(clock)));
-        where.and(categoryCodeEq(param.category()));
+        where.and(hasGenreIn(param.category(), null));
         where.and(venueIdIn(venueIds));
         where.and(titleContains(param.title()));
 
@@ -155,7 +153,7 @@ public class ShowQuerydslRepository {
         final BooleanBuilder where = new BooleanBuilder();
         final LocalDateTime now = LocalDateTime.now(clock);
         where.and(titleContains(criteria.keyword()));
-        where.and(categoryCodeEq(criteria.category()));
+        where.and(hasGenreIn(criteria.category(), null));
         where.and(venueIdIn(venueIds));
 
         final LocalDate startDateFrom = criteria.startDateFrom();
@@ -186,13 +184,31 @@ public class ShowQuerydslRepository {
         }
     }
 
-    /** 값이 없거나 공백이면 조건을 걸지 않는다 — 빈 문자열을 일치 조건으로 바꾸면 결과가 통째로 0건이 된다. */
-    private static @Nullable BooleanExpression categoryCodeEq(final @Nullable String categoryCode) {
-        return StringUtils.hasText(categoryCode) ? category.code.eq(categoryCode) : null;
-    }
-
-    private static @Nullable BooleanExpression genreCodeEq(final @Nullable String genreCode) {
-        return StringUtils.hasText(genreCode) ? genre.code.eq(genreCode) : null;
+    /**
+     * 공연이 이 카테고리(와 장르)의 장르를 하나라도 가졌는지를 EXISTS 하나로 본다. 둘 다 주면 같은 장르 행이 두 조건을 함께 만족해야 한다. 공연을 장르와 조인하지 않으므로 장르가 여러
+     * 개여도 공연 행이 늘지 않아 GROUP BY·DISTINCT가 필요 없다.
+     *
+     * <p>값이 없거나 공백이면 조건을 걸지 않는다 — 빈 문자열을 일치 조건으로 바꾸면 결과가 통째로 0건이 된다. 둘 다 없으면 서브쿼리도 없다.
+     */
+    private static @Nullable BooleanExpression hasGenreIn(
+            final @Nullable String categoryCode, final @Nullable String genreCode) {
+        final boolean byCategory = StringUtils.hasText(categoryCode);
+        final boolean byGenre = StringUtils.hasText(genreCode);
+        if (!byCategory && !byGenre) {
+            return null;
+        }
+        final JPQLQuery<Integer> genres = JPAExpressions.selectOne()
+                .from(showGenre)
+                .join(genre)
+                .on(genre.id.eq(showGenre.genreId))
+                .where(showGenre.showId.eq(show.id));
+        if (byCategory) {
+            genres.join(category).on(category.id.eq(genre.categoryId)).where(category.code.eq(categoryCode));
+        }
+        if (byGenre) {
+            genres.where(genre.code.eq(genreCode));
+        }
+        return genres.exists();
     }
 
     /** <b>검색 키워드는 제목만 본다</b> — 부제·출연자·공연장 이름은 대상이 아니다. 대소문자는 무시한다. */
@@ -268,7 +284,7 @@ public class ShowQuerydslRepository {
         return new SortOrder(sort, direction, resolveSaleClosedEvaluatedAt(sort, cursor));
     }
 
-    /** ORDER BY에 그대로 넘길 정렬 키 전체다. 페이지 조회와 결과 재조회가 같은 배열을 쓴다. */
+    /** ORDER BY에 그대로 넘길 정렬 키 전체다. */
     private OrderSpecifier<?>[] orderSpecifiers(final SortOrder sortOrder) {
         if (ShowSort.LATEST.equals(sortOrder.key())) {
             return new OrderSpecifier<?>[] {saleClosedRank(sortOrder).asc(), show.createdAt.desc(), show.id.desc()};
@@ -339,10 +355,8 @@ public class ShowQuerydslRepository {
         }
     }
 
-    private static ShowCursor buildNextPosition(final List<Tuple> rows, final int size, final SortOrder sortOrder) {
-        final Tuple lastRow = rows.get(size - 1);
-        // show.id는 이 projection에 항상 들어 있는 PK라 조회된 행에서는 값이 비어 있을 수 없다.
-        final Long lastId = required(lastRow, show.id);
+    private static ShowCursor buildNextPosition(final Show lastRow, final SortOrder sortOrder) {
+        final Long lastId = lastRow.getId();
         final String lastValue = resolveLastValue(lastRow, sortOrder);
         if (!ShowSort.LATEST.equals(sortOrder.key())) {
             return new ShowCursor(sortOrder.key(), sortOrder.direction().name(), lastValue, lastId);
@@ -360,10 +374,8 @@ public class ShowQuerydslRepository {
     }
 
     /** 마지막 행의 마감 여부다. 판정은 {@link DisplaySaleWindow#statusAt}이 한다 — SQL 쪽 {@code CASE}와 같은 규칙이어야 커서 경계가 정렬과 어긋나지 않는다. */
-    private static int saleClosedRankOf(final Tuple lastRow, final LocalDateTime evaluatedAt) {
-        final DisplaySaleWindow window = new DisplaySaleWindow(
-                lastRow.get(show.displaySaleWindow.startsAt), lastRow.get(show.displaySaleWindow.endsAt));
-        return SaleDisplayStatus.CLOSED.equals(window.statusAt(evaluatedAt)) ? 1 : 0;
+    private static int saleClosedRankOf(final Show lastRow, final LocalDateTime evaluatedAt) {
+        return SaleDisplayStatus.CLOSED.equals(lastRow.saleDisplayStatusAt(evaluatedAt)) ? 1 : 0;
     }
 
     private static void validateCursorMatchesRequest(final ShowCursor cursor, final SortOrder sortOrder) {
@@ -417,99 +429,39 @@ public class ShowQuerydslRepository {
         };
     }
 
-    private static String resolveLastValue(final Tuple lastRow, final SortOrder sortOrder) {
+    private static String resolveLastValue(final Show lastRow, final SortOrder sortOrder) {
         return switch (sortOrder.key()) {
-            case POPULAR -> String.valueOf(required(lastRow, show.viewCount));
-            case LATEST -> required(lastRow, show.createdAt).toString();
+            case POPULAR -> String.valueOf(lastRow.getViewCount());
+            case LATEST -> Objects.requireNonNull(lastRow.getCreatedAt()).toString();
             // 이 정렬이면 조건에 startDate >= 오늘이 붙어(appendShowStartApproachingCondition) 값이 있다.
             // 그 조건이 없는 오픈 예정 목록은 아직 이 정렬을 받는다(GetSaleOpeningSoonShowsPageUseCase 참고).
             case SHOW_START_APPROACHING ->
-                Objects.requireNonNull(lastRow.get(show.startDate)).toString();
+                Objects.requireNonNull(lastRow.getStartDate()).toString();
             // 판매 시작이 있는 행만 거르는 오픈 예정 목록만 이 정렬을 받는다(ShowSort#requireOneOf).
             case SALE_START_APPROACHING ->
-                Objects.requireNonNull(lastRow.get(show.displaySaleWindow.startsAt))
-                        .toString();
+                Objects.requireNonNull(lastRow.getDisplaySaleStartsAt()).toString();
         };
     }
 
     // 페이지 조회 --------------------------------------------------------------
 
-    /**
-     * 커서 페이지 한 장을 읽는다. 1단계에서 정렬·커서로 id를 뽑고, 2단계에서 그 id로 본문을 다시 읽는다.
-     *
-     * <p><b>2단계에도 1단계와 같은 {@code orderSpecifiers}를 건다.</b> {@code IN (...)} 조회가 돌려주는 순서를 믿지 않기 위해서다. 1단계 query, 페이지 크기
-     * 계산, 다음 커서는 여기서 한 번만 정의한다.
-     */
+    /** 커서 페이지 한 장을 한 번의 조회로 읽는다. {@code size + 1}건을 읽어 다음 페이지가 있는지 본다. */
     private CursorPage<Show, ShowCursor> findCursorPage(
             final int size, final @Nullable ShowCursor cursor, final BooleanBuilder where, final SortOrder sortOrder) {
         applyCursor(where, cursor, sortOrder);
 
-        final OrderSpecifier<?>[] orderSpecifiers = orderSpecifiers(sortOrder);
-
-        final List<Tuple> rows = fetchShowPageRows(where, orderSpecifiers, size);
-        final List<Long> showIds = extractShowIds(rows);
-        if (showIds.isEmpty()) {
-            return CursorPage.empty();
-        }
-
-        final List<Show> results = new ArrayList<>(fetchShows(showIds, orderSpecifiers));
+        final List<Show> results = queryFactory
+                .selectFrom(show)
+                .where(where)
+                .orderBy(orderSpecifiers(sortOrder))
+                .limit(size + 1L)
+                .fetch();
         final boolean hasNext = results.size() > size;
         final List<Show> pageResults = hasNext ? results.subList(0, size) : results;
 
-        final ShowCursor nextPosition = hasNext ? buildNextPosition(rows, size, sortOrder) : null;
+        final ShowCursor nextPosition = hasNext ? buildNextPosition(pageResults.getLast(), sortOrder) : null;
 
         return new CursorPage<>(List.copyOf(pageResults), hasNext, nextPosition);
-    }
-
-    /** 공연 → 장르 연결 → 장르 → 카테고리 left join이다. 카테고리 조건과 결과 행 중복 제거(DISTINCT·GROUP BY)는 각 조회가 정한다. */
-    private <T> JPAQuery<T> fromShowJoiningCategory(final JPAQuery<T> query) {
-        return query.from(show)
-                .leftJoin(showGenre)
-                .on(showGenre.showId.eq(show.id))
-                .leftJoin(genre)
-                .on(showGenre.genreId.eq(genre.id))
-                .leftJoin(category)
-                .on(genre.categoryId.eq(category.id));
-    }
-
-    private List<Tuple> fetchShowPageRows(
-            final BooleanBuilder where, final OrderSpecifier<?>[] orderSpecifiers, final int size) {
-        return fromShowJoiningCategory(queryFactory.select(pageRowColumns()))
-                .where(where)
-                // DISTINCT가 아니라 GROUP BY로 장르 조인의 행 중복을 없앤다. SELECT DISTINCT는
-                // ORDER BY에 쓴 식이 select 목록에 "그대로" 있어야 하는데(PostgreSQL도 같다),
-                // 최신순의 마감 여부 CASE는 바인딩 파라미터를 써서 두 자리가 같은 식으로 인정되지
-                // 않는다. GROUP BY는 그 제약을 받지 않는다.
-                .groupBy(pageRowColumns())
-                .orderBy(orderSpecifiers)
-                .limit(size + 1L)
-                .fetch();
-    }
-
-    /** select와 GROUP BY가 같아야 조인으로 늘어난 행이 정확히 하나로 접힌다. */
-    private static Expression<?>[] pageRowColumns() {
-        return new Expression<?>[] {
-            show.id,
-            show.startDate,
-            show.createdAt,
-            show.displaySaleWindow.startsAt,
-            // 다음 커서의 마감 여부 판정에 쓴다(buildNextPosition).
-            show.displaySaleWindow.endsAt,
-            show.viewCount
-        };
-    }
-
-    /** 페이지 2단계다. 1단계가 고른 id의 {@code Show}를 1단계와 같은 정렬로 한 번에 읽는다. */
-    private List<Show> fetchShows(final List<Long> showIds, final OrderSpecifier<?>[] orderSpecifiers) {
-        return queryFactory
-                .selectFrom(show)
-                .where(show.id.in(showIds))
-                .orderBy(orderSpecifiers)
-                .fetch();
-    }
-
-    private List<Long> extractShowIds(final List<Tuple> rows) {
-        return rows.stream().map(tuple -> tuple.get(show.id)).toList();
     }
 
     // 상세 조회 조각 ------------------------------------------------------------
