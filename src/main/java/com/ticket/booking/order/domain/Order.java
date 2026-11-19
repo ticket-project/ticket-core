@@ -87,7 +87,7 @@ public class Order extends AuditedEntity {
      * <p>{@code @BatchSize}는 주문 만료 청소가 잠근 주문 최대 100건의 좌석을 IN 조회 한 번으로 채우게 한다. 주문 한 건만 읽는 경로에는 영향이 없다.
      */
     @Getter(AccessLevel.NONE)
-    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
     @OrderBy("id ASC")
     @BatchSize(size = 100)
     private List<OrderSeat> orderSeats = new ArrayList<>();
@@ -123,7 +123,7 @@ public class Order extends AuditedEntity {
      *
      * <p>PENDING일 때만 좌석을 추가할 수 있다 — 종료된 주문의 좌석과 금액은 바뀌지 않는다.
      */
-    public OrderSeat addOrderSeat(
+    public void addOrderSeat(
             final Long performanceSeatId,
             final Long seatId,
             final BigDecimal unitPrice,
@@ -131,11 +131,9 @@ public class Order extends AuditedEntity {
             final String gradeNameSnapshot,
             final String seatLabelSnapshot) {
         validatePending("좌석을 추가");
-        final OrderSeat orderSeat = new OrderSeat(
-                this, performanceSeatId, seatId, unitPrice, gradeCodeSnapshot, gradeNameSnapshot, seatLabelSnapshot);
-        orderSeats.add(orderSeat);
+        orderSeats.add(new OrderSeat(
+                this, performanceSeatId, seatId, unitPrice, gradeCodeSnapshot, gradeNameSnapshot, seatLabelSnapshot));
         this.totalAmount = this.totalAmount.add(unitPrice);
-        return orderSeat;
     }
 
     /** 밖에서 컬렉션을 직접 바꾸지 못하게 읽기 전용 view로 준다 — 좌석 추가는 {@link #addOrderSeat}만 통한다. */

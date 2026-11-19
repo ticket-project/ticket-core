@@ -413,7 +413,7 @@ class CreateOrderUseCaseTest {
     void 선택이_없는데_그사이_같은_회원의_pending_주문이_생겼으면_진행중_주문_오류다() {
         final List<Long> seatIds = List.of(1L, 2L);
         stubNotSelected(seatIds);
-        when(orderRepository.existsPendingByMemberIdAndPerformanceId(MEMBER_ID, PERFORMANCE_ID))
+        when(orderRepository.existsByMemberIdAndPerformanceIdAndStatus(MEMBER_ID, PERFORMANCE_ID, OrderState.PENDING))
                 .thenReturn(true);
 
         assertError(seatIds, BookingErrorCode.E5004);

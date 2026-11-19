@@ -9,17 +9,15 @@ import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 
 import org.springframework.data.domain.Limit;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.Repository;
-import org.springframework.data.repository.query.Param;
 
 /**
  * 주문 aggregate의 저장과 복원을 담당하는 도메인 Repository다.
  *
- * <p>구현은 Spring Data JPA가 만든다. 비관적 락과 JPQL은 메서드의 {@code @Lock}/{@code @Query}에, 상태 고정 인자 같은 작은 변환은 {@code default} 메서드에
- * 둔다.
+ * <p>구현은 Spring Data JPA가 만든다. 비관적 락은 메서드의 {@code @Lock}에, 상태 고정 인자 같은 작은 변환은 {@code default} 메서드에 둔다.
  */
 public interface OrderRepository extends Repository<Order, Long> {
     <S extends Order> S save(S order);
@@ -29,35 +27,17 @@ public interface OrderRepository extends Repository<Order, Long> {
 
     /** 주문을 잠근 뒤 반환한다. 상태 전이 전에 동시 갱신을 막기 위해 쓴다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-            select o
-            from Order o
-            where o.orderKey = :orderKey
-              and o.memberId = :memberId
-            """)
-    Optional<Order> findByOrderKeyAndMemberIdForUpdate(
-            @Param("orderKey") String orderKey, @Param("memberId") Long memberId);
+    Optional<Order> findForUpdateByOrderKeyAndMemberId(String orderKey, Long memberId);
 
     /** 잠금 없이 주문을 조회한다. 상태 조회처럼 읽기만 하는 경로가 쓴다 — 상태 전이 경로는 {@code *ForUpdate}를 쓴다. */
     Optional<Order> findByOrderKeyAndMemberId(String orderKey, Long memberId);
 
     /**
-     * 좌석까지 한 번에 채워 주문을 조회한다. 주문 상세처럼 좌석을 모두 읽는 경로가 쓴다. {@code join fetch}라 쿼리는 한 개이고, 좌석 순서는 {@code Order.orderSeats}의
-     * {@code @OrderBy("id ASC")}가 fetch join SQL에 그대로 붙어 보존된다.
+     * 좌석까지 한 번에 채워 주문을 조회한다. 주문 상세처럼 좌석을 모두 읽는 경로가 쓴다. entity graph라 쿼리는 한 개(left join fetch)이고, 좌석 순서는
+     * {@code Order.orderSeats}의 {@code @OrderBy("id ASC")}가 SQL에 그대로 붙어 보존된다. 빈 주문은 없으므로 inner join이던 때와 결과가 같다.
      */
-    @Query("""
-            select o
-            from Order o
-            join fetch o.orderSeats
-            where o.orderKey = :orderKey
-              and o.memberId = :memberId
-            """)
-    Optional<Order> findDetailByOrderKeyAndMemberId(
-            @Param("orderKey") String orderKey, @Param("memberId") Long memberId);
-
-    default boolean existsPendingByMemberIdAndPerformanceId(final Long memberId, final Long performanceId) {
-        return existsByMemberIdAndPerformanceIdAndStatus(memberId, performanceId, OrderState.PENDING);
-    }
+    @EntityGraph(attributePaths = "orderSeats")
+    Optional<Order> findDetailByOrderKeyAndMemberId(String orderKey, Long memberId);
 
     boolean existsByMemberIdAndPerformanceIdAndStatus(Long memberId, Long performanceId, OrderState status);
 

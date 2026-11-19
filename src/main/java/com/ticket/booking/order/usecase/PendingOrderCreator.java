@@ -57,7 +57,7 @@ public class PendingOrderCreator {
         final Order order = new Order(
                 memberId,
                 performanceId,
-                generateOrderKey(),
+                timeOrderedKeys.next("ORDER-"),
                 hold.holdKey(),
                 hold.expiresAt(),
                 // ORDERS의 이 세 컬럼은 NOT NULL이다 -- 표시값이 없는 공연은 주문이 성립하지 않는다.
@@ -81,10 +81,6 @@ public class PendingOrderCreator {
         if (leased != ids.size()) {
             throw new BookingException(BookingErrorCode.E6000);
         }
-    }
-
-    private String generateOrderKey() {
-        return timeOrderedKeys.next("ORDER-");
     }
 
     /** 주문 좌석마다 좌석 표시값과 등급 표시값을 붙여 Order에 더한다. 총액은 {@code addOrderSeat}가 좌석 단가로 누적한다. */
