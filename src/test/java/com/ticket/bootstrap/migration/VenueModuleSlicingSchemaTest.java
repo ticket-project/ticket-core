@@ -17,8 +17,8 @@ import com.ticket.venue.domain.Venue;
 
 /**
  * {@code venue} module이 {@code __root} + 자신의 migration만으로(booking·member·show 등 다른 module의 migration 없이)
- * {@link Seat}/{@link Venue} 매핑과 실제로 맞는 schema를 만들고, Venue별 좌석 주소 unique 제약이 실제로 동작하는지 검증한다.
- * 뼈대는 {@link ModulithFlywayTestSupport#withValidatedModuleSchema}다.
+ * {@link Seat}/{@link Venue} 매핑과 실제로 맞는 schema를 만들고, Venue별 좌석 주소 unique 제약이 실제로 동작하는지 검증한다. 뼈대는
+ * {@link ModulithFlywayTestSupport#withValidatedModuleSchema}다.
  */
 class VenueModuleSlicingSchemaTest {
     @Test

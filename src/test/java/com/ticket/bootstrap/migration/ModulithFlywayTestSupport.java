@@ -77,8 +77,8 @@ public final class ModulithFlywayTestSupport {
     }
 
     /**
-     * 감사 필드를 채워 {@code entity}를 저장하고 commit한다. {@code shared.jpa.AuditedEntity}의 감사 필드는 Spring Data JPA auditing이
-     * 채우는데, slicing 테스트는 Spring context가 없어 직접 채운다. 제약 위반이면 rollback하고 예외를 그대로 던진다.
+     * 감사 필드를 채워 {@code entity}를 저장하고 commit한다. {@code shared.jpa.AuditedEntity}의 감사 필드는 Spring Data JPA auditing이 채우는데,
+     * slicing 테스트는 Spring context가 없어 직접 채운다. 제약 위반이면 rollback하고 예외를 그대로 던진다.
      */
     public static void persistAudited(final Session session, final Object entity) {
         ReflectionTestUtils.setField(entity, "createdAt", LocalDateTime.now());
