@@ -44,7 +44,7 @@ class LikeQueryServiceTest {
         verifyNoInteractions(likeRepository);
     }
 
-    /** size 0은 예전에 adapter의 {@code subList(0, 0)} + {@code getLast()}에서 NoSuchElementException으로 터졌다. */
+    /** size 1 미만은 {@code PageRequest.ofSize}가 저장소를 부르기 전에 끊는다(Spring 문구 "Page size must not be less than one"). */
     @ParameterizedTest
     @ValueSource(ints = {0, -1})
     void size가_1_미만이면_계약_위반으로_끊는다(final int size) {
