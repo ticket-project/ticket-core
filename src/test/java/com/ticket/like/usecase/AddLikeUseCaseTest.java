@@ -3,7 +3,7 @@ package com.ticket.like.usecase;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -20,6 +20,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
+import com.ticket.like.domain.Like;
 import com.ticket.like.domain.LikeRepository;
 import com.ticket.like.domain.LikeType;
 import com.ticket.like.exception.LikeErrorCode;
@@ -46,7 +47,7 @@ class AddLikeUseCaseTest {
         assertThat(output.targetId()).isEqualTo(2L);
         assertThat(output.liked()).isTrue();
         assertThat(output.likeCount()).isEqualTo(5L);
-        verify(likeRepository).like(1L, LikeType.SHOW, 2L);
+        verify(likeRepository).save(likeOf(1L, 2L));
     }
 
     @Test
@@ -59,7 +60,7 @@ class AddLikeUseCaseTest {
 
         assertThat(output.liked()).isTrue();
         assertThat(output.likeCount()).isEqualTo(5L);
-        verify(likeRepository, never()).like(anyLong(), any(), anyLong());
+        verify(likeRepository, never()).save(any());
     }
 
     /**
@@ -70,7 +71,7 @@ class AddLikeUseCaseTest {
     void unique_제약을_위반하면_찜_중복_예외로_바꿔_던진다() {
         when(likeRepository.existsByMemberIdAndLikeTypeAndTargetId(1L, LikeType.SHOW, 2L))
                 .thenReturn(false);
-        when(likeRepository.like(1L, LikeType.SHOW, 2L))
+        when(likeRepository.save(likeOf(1L, 2L)))
                 .thenThrow(new DataIntegrityViolationException("UK_LIKES_MEMBER_TARGET"));
 
         assertThatThrownBy(() -> useCase.execute(new LikeInput(1L, LikeType.SHOW, 2L)))
@@ -88,7 +89,7 @@ class AddLikeUseCaseTest {
         LikeStatus output = useCase.execute(new LikeInput(1L, LikeType.SHOW, 999L));
 
         assertThat(output.liked()).isTrue();
-        verify(likeRepository).like(1L, LikeType.SHOW, 999L);
+        verify(likeRepository).save(likeOf(1L, 999L));
     }
 
     @ParameterizedTest
@@ -107,6 +108,12 @@ class AddLikeUseCaseTest {
     @Test
     void execute에_Input을_넘기지_않으면_NPE가_난다() {
         assertThatThrownBy(() -> useCase.execute(null)).isInstanceOf(NullPointerException.class);
+    }
+
+    private static Like likeOf(final long memberId, final long targetId) {
+        return argThat(like -> like.getMemberId() == memberId
+                && like.getLikeType() == LikeType.SHOW
+                && like.getTargetId() == targetId);
     }
 
     private static Stream<Arguments> invalidComponents() {
