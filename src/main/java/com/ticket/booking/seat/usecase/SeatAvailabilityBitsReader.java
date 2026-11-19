@@ -7,6 +7,7 @@ import java.util.Set;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 
+import com.ticket.booking.seat.domain.PerformanceSeatIdRow;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.domain.SeatOccupancy;
 import com.ticket.shared.api.CacheNames;
@@ -42,7 +43,7 @@ public class SeatAvailabilityBitsReader {
     @Cacheable(cacheNames = CacheNames.SEAT_AVAILABILITY_BITS, key = "#performanceId", sync = true)
     public Snapshot read(final long performanceId) {
         final List<Long> seatIds = performanceSeatIdsReader.read(performanceId).stream()
-                .map(PerformanceSeatIdsReader.SeatIds::seatId)
+                .map(PerformanceSeatIdRow::seatId)
                 .toList();
         final Set<Long> unavailable = new HashSet<>(performanceSeatRepository.findReservedSeatIds(performanceId));
         unavailable.addAll(seatOccupancy.occupiedSeatIds(performanceId));

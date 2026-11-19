@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import com.ticket.booking.admission.BookingEntryGuard;
+import com.ticket.booking.seat.domain.PerformanceSeatIdRow;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.domain.SeatOccupancy;
 
@@ -60,7 +61,7 @@ public class GetSeatStatusUseCase {
 
         bookingEntryGuard.check(performanceId, input.memberId(), input.admissionToken(), now);
 
-        final List<PerformanceSeatIdsReader.SeatIds> performanceSeats = performanceSeatIdsReader.read(performanceId);
+        final List<PerformanceSeatIdRow> performanceSeats = performanceSeatIdsReader.read(performanceId);
         final Set<Long> occupiedSeatIds = new HashSet<>(performanceSeatRepository.findReservedSeatIds(performanceId));
 
         occupiedSeatIds.addAll(seatOccupancy.occupiedSeatIds(performanceId));
