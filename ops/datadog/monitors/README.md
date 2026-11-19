@@ -48,54 +48,10 @@ ECS 서버는 켤 때마다 인스턴스 ID가 바뀌어 `host:ticket-core-prod`
 | `redis-connections-high.json` | [redis] ElastiCache 연결 수 많음 | 2,000 초과(경고 1,000). 평소 약 30이라 연결 누수를 잡는다 |
 | `infra-nat-errors.json` | [infra] NAT Gateway 포트 부족·패킷 버림 | 태스크가 밖으로 못 나가는 경우. AWS 연동에 NAT를 켜야 지표가 들어온다(아래) |
 
-## 2026-11-12 옛 알림 처리
+## 2026-11-12 정리
 
-이 절과 다음 절의 파일 이름은 그날 기준이다. 2026-11-17에 이름이 바뀌거나 지워진 것은 위 "2026-11-17 ECS 전환" 표에 있다.
-
-| 옛 id | 옛 이름 | 처리 | 새 파일 |
-| --- | --- | --- | --- |
-| 20935492 | [ticket-queue] Redis cluster state degraded | 삭제(Azure 클러스터 Redis 시절, 지금은 단일 서버) | - |
-| 20935493 | [ticket-queue] Redis cluster slots failing | 삭제(같은 이유) | - |
-| 20935494 | [ticket-queue] Redis ping latency high | 삭제(같은 이유) | - |
-| 20935495 | [ticket-queue] Redis memory fragmentation high | 삭제(같은 이유) | - |
-| 20935496 | [ticket-queue] Redis keys evicted | 삭제(같은 이유) | - |
-| 20935497 | [ticket-queue] Redis rejected connections | 삭제(같은 이유). 단일 서버용으로 새로 만듦 | `queue-redis-rejected-connections.json` |
-| 21661952 | [ticket-core][DB] Autonomous DB CPU high | 삭제(Oracle `oci.*`, RDS로 이전) | - |
-| 21661953 | [ticket-core][DB] Session utilization high | 삭제(같은 이유) | - |
-| 21661954 | [ticket-core][DB] Storage utilization high | 삭제(같은 이유) | - |
-| 21661955 | [ticket-core][DB] Blocking sessions detected | 삭제(같은 이유) | - |
-| 21661956 | [ticket-core][DB] Queued statements detected | 삭제(같은 이유) | - |
-| 21661957 | [ticket-core][DB] Failed connections detected | 삭제(같은 이유) | - |
-| 21661958 | [ticket-core][DB] Server-dropped connections detected | 삭제(같은 이유) | - |
-| 21661960 | [ticket-core][DB Path] Hikari pending connections | 고침: 한 번 0 초과 → 1분 내내 0 초과 | `core-hikari-pending.json` |
-| 21661961 | [ticket-core][DB Path] Hikari connection timeouts | 고침: 이름·태그만 | `core-hikari-timeout.json` |
-| 21661962 | [ticket-core][DB Path] PostgreSQL APM latency high | 고침: 기준 0.25초 → 0.1초(경고 0.05초). 평소 1~6ms | `core-postgres-apm-latency.json` |
-| 21661963 | [ticket-core] Telemetry missing | 고침: no-data 방식은 서버를 끄면 울리므로, 호스트가 켜진 상태에서 운영 컨테이너 6개 중 일부가 안 떠 있는지로 바꿈(docker 체크를 꺼서 `container.uptime`으로 셈) | `core-containers-missing.json` |
-| 21661964 | [ticket-core] HTTP 5xx burst | 고침: 이름·태그만 | `core-http-5xx-burst.json` |
-| 21662062 | [ticket-core] Container OOM detected | 고침: ticket-be만 → Core 호스트 컨테이너별. `oom_events`는 gauge라 `as_count` 대신 `max` | `core-container-oom.json` |
-| 21662064 | [ticket-core] Error logs burst | 고침: 이름·태그만 | `core-error-logs-burst.json` |
-| 21662239 | [ticket-core] Datadog Agent check degraded | 고침: 호스트 이름, no-data 끔, 깨진 메시지 다시 씀 | `core-agent-check-degraded.json` |
-| 21662361 | [ticket-core][Host] Disk utilization high | 고침: 호스트 이름, no-data 끔 | `core-host-disk.json` |
-| 21662364 | [ticket-core][Host] CPU saturation | 고침: 호스트 이름, no-data 끔 | `core-host-cpu.json` |
-| 21662365 | [ticket-core][Host] Memory low | 고침: 호스트 이름, no-data 끔 | `core-host-memory.json` |
-| 21662366 | [ticket-core][Host] Normalized load high | 고침: 호스트 이름, no-data 끔 | `core-host-load.json` |
-| 21662367 | [ticket-core] Container restart loop | 고침: docker 체크를 꺼서 `container.restarts`가 없다 → 15분 동안 `container.uptime`이 10분을 못 넘으면 재시작 반복, 컨테이너별 | `core-container-restart-loop.json` |
-
-## 2026-11-12 새 알림
-
-| 파일 | 이름 | 목적 |
-| --- | --- | --- |
-| `db-rds-cpu-credit-low.json` | [db] RDS CPU 크레딧 부족 | t4g.micro 크레딧이 바닥나 CPU가 기준선으로 묶이기 전에 안다 |
-| `db-rds-free-storage-low.json` | [db] RDS 디스크 여유 부족 | 남은 디스크 2GiB 아래(경고 4GiB) |
-| `db-rds-connections-high.json` | [db] RDS 연결 수 많음 | 정상 상한(Hikari 10 × 4대 = 40)을 넘는 연결(경고 50, 위험 70) |
-| `db-rds-read-latency-high.json` | [db] RDS 읽기 지연 높음 | 디스크 읽기 평균 20ms 초과(경고 10ms) |
-| `infra-rds-running.json` | [infra] RDS 켜짐 | 꺼진 지 7일 뒤 AWS 자동 시작을 알아챈다 |
-| `infra-core-ec2-running.json` | [infra] Core EC2 켜짐 | 테스트 뒤 끄는 걸 잊은 경우를 알아챈다 |
-| `queue-api-5xx.json` | [queue] API 5xx 급증 | 대기열 API 5분 5xx 10건 초과 |
-| `queue-scheduler-stalled.json` | [queue] 대기 회차가 있는데 입장 0 | 대기 회차가 3분 내내 있는데 입장 허용이 0. scheduler가 죽어 지표가 끊기면 못 잡는다 |
-| `queue-redis-memory-high.json` | [queue] Redis 메모리 높음 | maxmemory 없는 단일 Redis가 호스트 메모리 절반 초과 |
-| `queue-redis-rejected-connections.json` | [queue] Redis 연결 거부 | 누적값 `redis.net.rejected`의 5분 증가분 |
-| `loadtest-loadgen-cpu-high.json` | [loadtest] 부하 발생기 CPU 90% 이상 | 측정 숫자가 발생기 한계인지 가린다 |
+2026-11-12에 옛 알림 26개를 지우거나 고치고 새 알림을 만들었다. 옛 id·이름별 처리와 그날 만든 알림 표는 커밋 `0fb58dee`의 이 파일,
+옛 알림 원본 JSON은 커밋 `b794a7ea`의 `ops/datadog/backup-2026-11-12/`에 있다. 지금 알림은 이 폴더의 JSON과 위 "2026-11-17 ECS 전환" 표가 기준이다.
 
 ## 아직 데이터가 안 들어오는 지표(2026-11-17)
 
