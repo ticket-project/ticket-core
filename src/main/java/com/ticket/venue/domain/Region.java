@@ -27,13 +27,13 @@ public enum Region {
     }
 
     /**
-     * 지역 코드 문자열을 enum으로 바꾼다. 앞뒤 공백은 지운다 — 이전에 Spring의 enum 변환기가 하던 관용을 그대로 유지한다.
+     * 지역 코드 문자열을 enum으로 바꾼다. 앞뒤 공백은 호출하는 show가 미리 지운다({@code ShowListParam.normalizeRegion}).
      *
      * @throws InvalidRequestException 값이 지역 코드가 아니면 던진다(400)
      */
     public static Region from(final String code) {
         try {
-            return Region.valueOf(code.trim());
+            return Region.valueOf(code);
         } catch (final IllegalArgumentException exception) {
             throw new InvalidRequestException("region 값이 올바르지 않습니다: " + code);
         }
