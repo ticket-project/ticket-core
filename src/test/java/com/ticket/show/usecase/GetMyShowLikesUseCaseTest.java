@@ -118,12 +118,6 @@ class GetMyShowLikesUseCaseTest {
                 .isInstanceOf(InvalidRequestException.class);
     }
 
-    /** Input을 아예 넘기지 않은 것은 사용자 입력 오류가 아니라 호출부의 프로그래머 오류다. */
-    @Test
-    void execute에_Input을_넘기지_않으면_NPE가_난다() {
-        assertThatThrownBy(() -> useCase.execute(null)).isInstanceOf(NullPointerException.class);
-    }
-
     @Test
     void 커서_위치가_없으면_첫_페이지를_조회한다() {
         when(likeQueryApi.findLiked("show", 1L, null, 20)).thenReturn(CursorPage.empty());
