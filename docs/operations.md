@@ -148,6 +148,11 @@ capacity-log P-015). 이 스레드는 요청과 같은 Hikari 풀에서 연결�
 `DD_ENV=prod`, `DD_VERSION=<배포버전>`을 동일하게 주입해야 task별 비교와 배포 전후 비교가 가능하다. 운영은 `ticket-be`이고,
 `DD_SERVICE`가 없을 때의 기본값(`application.yml`)도 `ticket-be`다.
 
+**Datadog에는 읽는 지표와 추적만 보낸다**(2026-11-19, [진행 계획](plans/core-cpu-ab-plan.md) D4). 에이전트는 `/actuator/prometheus`
+전체가 아니라 `ops/ecs/ticket-be.json`의 `includedNames`에 적은 이름만 15초마다 가져간다(대시보드·알림, 위 목록, GC 분석).
+Datadog에서 새 지표를 보려면 그 목록에 더한다. 부하 측정 도구는 따로 전체를 읽는다. WebSocket 메시지마다 남던 추적(span)은
+`DD_TRACE_WEBSOCKET_MESSAGES_ENABLED=false`로 끄고, 진행 중 요청 타이머(`http_server_requests_active_seconds`)는 만들지 않는다.
+
 **운영 프로파일러는 CPU 표본과 메모리 할당만 켠다**(2026-11-18 결정, `ops/ecs/ticket-be.json`). 어느 코드가 CPU를 쓰고
 메모리를 만드는지는 지표·트레이스로 알 수 없다. 트레이스 시간은 DB·연결·CPU 차례 기다림이 섞여, 운영 03-3에서 같은 구간 Core CPU의
 약 다섯 배였다(gatling-test capacity-log 2026-11-18). Datadog 프로파일러 화면의 CPU 플레임 그래프와 엔드포인트 보기로 본다.
