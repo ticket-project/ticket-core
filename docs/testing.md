@@ -101,7 +101,7 @@ Testcontainers를 쓰고, 그렇지 않으면 순수 단위 테스트로 둔다.
 
 ### 예매 E2E
 
-`BookingE2ETestSupport`를 상속한다. 인증 헬퍼, 좌석 상태 조회, 커밋 후 처리를 기다리는 `pollUntil`이 여기
+`BookingE2ETestSupport`를 상속한다. 인증 헬퍼와 좌석 상태 조회가 여기
 있고, Testcontainers PostgreSQL·Redis와 기동 설정은 상위 `CoreApplicationTestSupport`가 갖는다. 데이터는
 `fixture/booking-e2e-*.sql`이 만들고 `@Sql`이 메서드마다 초기화한다.
 
@@ -111,7 +111,7 @@ DB와 Redis가 함께 맞는지 본다.
 - 회차당 같은 회원은 `PENDING` 주문을 하나만 가질 수 있다. 한 테스트에서 주문을 여러 번 만들면 앞 주문을
   취소해야 한다.
 - 커밋 후 처리는 `@ApplicationModuleListener`가 요청 스레드 밖에서 비동기로 끝낸다. 고정 sleep 대신
-  `pollUntil`을 쓴다.
+  Awaitility(`await().atMost(...).until(...)`)로 조건을 기다린다.
 
 ### Core 두 대
 

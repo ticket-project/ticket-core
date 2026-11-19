@@ -1,6 +1,7 @@
 package com.ticket.bootstrap.booking;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
 
@@ -75,7 +76,7 @@ class BookingHappyPathE2ETest extends BookingE2ETestSupport {
         assertThat(order.get("status").asText()).isEqualTo("PENDING");
         // 5. 주문이 잡은 좌석은 hold로 계속 점유 상태여야 한다.
         //    선택 해제와 HELD 전파는 커밋 후 background에서 끝나므로 폴링으로 기다린다.
-        pollUntil("주문한 좌석이 hold로 점유 유지", ASYNC_TIMEOUT, () -> SEAT_OCCUPIED.equals(seatStatus(token, seatId)));
+        await("주문한 좌석이 hold로 점유 유지").atMost(ASYNC_TIMEOUT).until(() -> SEAT_OCCUPIED.equals(seatStatus(token, seatId)));
         assertThat(seatStatus(token, SEAT_IDS.get(1))).as("주문하지 않은 좌석까지 점유됐다").isEqualTo(SEAT_AVAILABLE);
         // 6. 취소.
         final ResponseEntity<JsonNode> cancel = delete("/api/v1/orders/" + orderKey, token);
@@ -86,7 +87,7 @@ class BookingHappyPathE2ETest extends BookingE2ETestSupport {
                 .isEqualTo("CANCELED");
         // 7. 취소하면 좌석이 다시 팔 수 있는 상태로 돌아와야 한다.
         //    hold 해제는 커밋 뒤 비동기 event listener 경로를 타므로 여기도 폴링한다.
-        pollUntil("취소한 좌석이 판매 가능으로 복귀", ASYNC_TIMEOUT, () -> SEAT_AVAILABLE.equals(seatStatus(token, seatId)));
+        await("취소한 좌석이 판매 가능으로 복귀").atMost(ASYNC_TIMEOUT).until(() -> SEAT_AVAILABLE.equals(seatStatus(token, seatId)));
     }
 
     /** 본인이 선택하지 않은 좌석으로는 주문할 수 없다(docs/adr/0021-order-requires-own-selection.md). */
