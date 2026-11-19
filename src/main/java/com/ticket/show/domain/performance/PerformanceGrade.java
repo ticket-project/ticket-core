@@ -12,7 +12,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-import com.ticket.shared.exception.InvalidRequestException;
 import com.ticket.shared.jpa.AuditedEntity;
 
 import lombok.AccessLevel;
@@ -25,6 +24,8 @@ import lombok.NoArgsConstructor;
  * <p>단순 join table이 아니라 회차별 가격과 표시 순서를 갖는 연결 entity다 — 가격의 원본은 이 entity이고,
  * {@code PerformanceSeat.unitPrice}/{@code OrderSeat.unitPrice}는 판매 오픈·주문 시점에 이 값을 snapshot한다. 설계 배경은
  * {@code docs/adr/0005-performance-grade-price-ownership-and-payment-ticketing-modules.md}를 본다.
+ *
+ * <p>가격이 0 이상인지는 DB {@code ck_performance_grades_price}가 막는다. 운영 코드는 이 entity를 만들지 않는다(seed가 SQL로 적재).
  */
 @Getter
 @Entity
@@ -56,14 +57,7 @@ public class PerformanceGrade extends AuditedEntity {
             final Performance performance, final Long gradeId, final BigDecimal price, final Integer sortOrder) {
         this.performance = performance;
         this.gradeId = gradeId;
-        this.price = validatePrice(price);
+        this.price = price;
         this.sortOrder = sortOrder;
-    }
-
-    private BigDecimal validatePrice(final BigDecimal price) {
-        if (price == null || price.signum() < 0) {
-            throw new InvalidRequestException("price는 0 이상이어야 합니다.");
-        }
-        return price;
     }
 }
