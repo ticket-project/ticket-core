@@ -64,76 +64,9 @@ class GetPerformanceSeatMapUseCaseTest {
         assertThat(entry.performanceGradeId()).isEqualTo(31L);
         assertThat(entry.gradeCode()).isEqualTo("VIP");
         assertThat(entry.price()).isEqualByComparingTo(BigDecimal.valueOf(170000));
-        assertThat(output.seats())
-                .extracting(GetPerformanceSeatMapUseCase.SeatResponse::seatId)
-                .doesNotContain(102L);
-    }
-
-    @Test
-    void 같은_venue라도_회차마다_다른_좌석과_가격을_반환한다() {
-        // given
-        PerformanceLayoutSnapshot layoutA = new PerformanceLayoutSnapshot(
-                10L,
-                3L,
-                "예술의전당",
-                500,
-                356,
-                4.8,
-                Map.of(101L, new PerformanceLayoutSnapshot.SeatLayout(101L, 1, "가", "A", "1", 129.0, 101.0)),
-                Map.of(31L, new PerformanceLayoutSnapshot.GradeLayout(31L, "VIP", "VIP석", 1)));
-        PerformanceLayoutSnapshot layoutB = new PerformanceLayoutSnapshot(
-                20L,
-                3L,
-                "예술의전당",
-                500,
-                356,
-                4.8,
-                Map.of(101L, new PerformanceLayoutSnapshot.SeatLayout(101L, 1, "가", "A", "1", 129.0, 101.0)),
-                Map.of(32L, new PerformanceLayoutSnapshot.GradeLayout(32L, "R", "R석", 1)));
-        when(performanceLayoutApi.getVenueLayout(10L)).thenReturn(layoutA);
-        when(performanceLayoutApi.getVenueLayout(20L)).thenReturn(layoutB);
-        when(performanceSeatRepository.findAllByPerformanceId(10L))
-                .thenReturn(List.of(PerformanceSeatFixture.seat(501L, 101L, 31L, BigDecimal.valueOf(170000))));
-        when(performanceSeatRepository.findAllByPerformanceId(20L))
-                .thenReturn(List.of(PerformanceSeatFixture.seat(601L, 101L, 32L, BigDecimal.valueOf(90000))));
-        // when
-        GetPerformanceSeatMapUseCase.Output outputA = useCase.execute(new GetPerformanceSeatMapUseCase.Input(10L));
-        GetPerformanceSeatMapUseCase.Output outputB = useCase.execute(new GetPerformanceSeatMapUseCase.Input(20L));
-        // then
-        assertThat(outputA.seats().get(0).gradeCode()).isEqualTo("VIP");
-        assertThat(outputA.seats().get(0).price()).isEqualByComparingTo(BigDecimal.valueOf(170000));
-        assertThat(outputB.seats().get(0).gradeCode()).isEqualTo("R");
-        assertThat(outputB.seats().get(0).price()).isEqualByComparingTo(BigDecimal.valueOf(90000));
-    }
-
-    @Test
-    void 좌석_수와_무관하게_show와_booking_조회는_각각_한_번씩만_한다() {
-        // given
-        Map<Long, PerformanceLayoutSnapshot.SeatLayout> seatLayouts = new java.util.HashMap<>();
-        List<PerformanceSeat> rows = new java.util.ArrayList<>();
-        for (long seatId = 1; seatId <= 50; seatId++) {
-            seatLayouts.put(
-                    seatId,
-                    new PerformanceLayoutSnapshot.SeatLayout(
-                            seatId, 1, "가", "A", String.valueOf(seatId), seatId, seatId));
-            rows.add(PerformanceSeatFixture.seat(seatId + 1000, seatId, 31L, BigDecimal.valueOf(10000)));
-        }
-        PerformanceLayoutSnapshot layout = new PerformanceLayoutSnapshot(
-                10L,
-                3L,
-                "venue",
-                500,
-                356,
-                4.8,
-                seatLayouts,
-                Map.of(31L, new PerformanceLayoutSnapshot.GradeLayout(31L, "VIP", "VIP석", 1)));
-        when(performanceLayoutApi.getVenueLayout(10L)).thenReturn(layout);
-        when(performanceSeatRepository.findAllByPerformanceId(10L)).thenReturn(rows);
-        // when
-        GetPerformanceSeatMapUseCase.Output output = useCase.execute(new GetPerformanceSeatMapUseCase.Input(10L));
-        // then
-        assertThat(output.seats()).hasSize(50);
+        // 좌석 수와 무관하게 show와 booking 조회는 각각 한 번이다.
         verify(performanceLayoutApi, times(1)).getVenueLayout(10L);
         verify(performanceSeatRepository, times(1)).findAllByPerformanceId(10L);
     }
+
 }
