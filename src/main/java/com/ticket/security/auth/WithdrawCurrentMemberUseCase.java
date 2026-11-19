@@ -2,20 +2,15 @@ package com.ticket.security.auth;
 
 import static com.ticket.shared.api.InputChecks.requirePositiveId;
 
-import java.util.List;
-
 import org.springframework.stereotype.Service;
 
 import com.ticket.member.api.MemberAccountApi;
-import com.ticket.member.api.SocialAccountSnapshot;
 import com.ticket.security.oauth.SocialAccountUnlinker;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class WithdrawCurrentMemberUseCase {
     private final MemberAccountApi memberAccountApi;
     private final SocialAccountUnlinker socialAccountUnlinker;
@@ -26,18 +21,8 @@ public class WithdrawCurrentMemberUseCase {
         }
     }
 
+    /** 연결 해제 실패는 {@link SocialAccountUnlinker} 구현이 로그로 남기고 삼킨다. 탈퇴는 이미 끝났다. */
     public void execute(final Input input) {
-        final List<SocialAccountSnapshot> socialAccounts = memberAccountApi.withdraw(input.memberId());
-        unlinkSocialAccountsSafely(input.memberId(), socialAccounts);
-    }
-
-    private void unlinkSocialAccountsSafely(final Long memberId, final List<SocialAccountSnapshot> socialAccounts) {
-        socialAccounts.forEach(connection -> {
-            try {
-                socialAccountUnlinker.unlink(connection);
-            } catch (Exception e) {
-                log.warn("회원 탈퇴 후 소셜 연동 해제에 실패했습니다. memberId={}, provider={}", memberId, connection.provider(), e);
-            }
-        });
+        memberAccountApi.withdraw(input.memberId()).forEach(socialAccountUnlinker::unlink);
     }
 }
