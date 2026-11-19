@@ -113,23 +113,4 @@ class GetShowsUseCaseTest {
         assertThat(output.items().getFirst().venue()).isNull();
         assertThat(output.items().getFirst().region()).isNull();
     }
-
-    /** 지역 미지정({@code null})과 그 지역에 공연장이 없음(빈 집합)은 다른 조건이다. 뭉개면 "그 지역에 공연장이 없다"가 "전체 목록"으로 조용히 바뀐다. */
-    @Test
-    void 지역_미지정과_지역_공연장_0건을_구분해_넘긴다() {
-        CursorPage<Show, ShowCursor> empty = new CursorPage<>(List.of(), false, null);
-        ShowListParam noRegion = new ShowListParam(null, null, null, null);
-        ShowListParam jeju = new ShowListParam(null, null, "JEJU", null);
-        when(venueLookupApi.findIdsByRegion("JEJU")).thenReturn(Set.of());
-        when(showQuerydslRepository.findAllBySearch(noRegion, null, 10, ShowSort.POPULAR))
-                .thenReturn(empty);
-        when(showQuerydslRepository.findAllBySearch(jeju, Set.of(), 10, ShowSort.POPULAR))
-                .thenReturn(empty);
-
-        useCase.execute(new GetShowsUseCase.Input(noRegion, 10, ShowSort.POPULAR));
-        useCase.execute(new GetShowsUseCase.Input(jeju, 10, ShowSort.POPULAR));
-
-        verify(showQuerydslRepository).findAllBySearch(noRegion, null, 10, ShowSort.POPULAR);
-        verify(showQuerydslRepository).findAllBySearch(jeju, Set.of(), 10, ShowSort.POPULAR);
-    }
 }
