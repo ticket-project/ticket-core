@@ -35,8 +35,7 @@ class CacheConfigTest {
 
     @ParameterizedTest(name = "{0}: {1} 뒤 만료, 상한 {2}, 좌석 수 무게 {3}")
     @MethodSource("캐시별_설정")
-    void 캐시마다_만료와_상한이_걸린다(
-            final String name, final Duration ttl, final long maximum, final boolean weighted) {
+    void 캐시마다_만료와_상한이_걸린다(final String name, final Duration ttl, final long maximum, final boolean weighted) {
         final CaffeineCache cache = (CaffeineCache) Objects.requireNonNull(cacheManager.getCache(name));
         final Policy<Object, Object> policy = cache.getNativeCache().policy();
 

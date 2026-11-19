@@ -7,7 +7,8 @@ import org.springframework.mock.web.MockHttpServletRequest;
 
 @SuppressWarnings("NonAsciiCharacters")
 class OAuth2FrontendRedirectResolverTest {
-    private final OAuth2FrontendRedirectResolver resolver = new OAuth2FrontendRedirectResolver("http://localhost:3000", "https://oneticket.site");
+    private final OAuth2FrontendRedirectResolver resolver =
+            new OAuth2FrontendRedirectResolver("http://localhost:3000", "https://oneticket.site");
 
     @Test
     void 로컬_프론트_origin이면_로컬_프론트_base_url을_고른다() {

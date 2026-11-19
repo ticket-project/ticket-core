@@ -25,8 +25,8 @@ import lombok.extern.slf4j.Slf4j;
  * Bearer access token으로 인증 주체를 채운다. 보안 filter chain({@link ApiSecurityConfig}) 안에서만 쓰며, 요청이 끝나면
  * {@code SecurityContextHolderFilter}가 context를 비운다.
  *
- * <p>토큰이 잘못돼도 요청을 끊지 않는다 — 사유만 {@link #FAILURE_ATTRIBUTE}에 남기고 chain을 계속 태운다. 접근을 막을지는 URL별 접근 정책이 정하고(공개
- * API는 토큰이 무효해도 그대로 통과한다), 막기로 한 경우에만 {@link RestAuthenticationEntryPoint}가 이 문구를 401 응답의 {@code error.data}에 싣는다.
+ * <p>토큰이 잘못돼도 요청을 끊지 않는다 — 사유만 {@link #FAILURE_ATTRIBUTE}에 남기고 chain을 계속 태운다. 접근을 막을지는 URL별 접근 정책이 정하고(공개 API는 토큰이 무효해도
+ * 그대로 통과한다), 막기로 한 경우에만 {@link RestAuthenticationEntryPoint}가 이 문구를 401 응답의 {@code error.data}에 싣는다.
  */
 @Slf4j
 public class AccessTokenAuthenticationFilter extends OncePerRequestFilter {
