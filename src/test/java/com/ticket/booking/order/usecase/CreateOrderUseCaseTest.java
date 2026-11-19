@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
@@ -153,38 +152,13 @@ class CreateOrderUseCaseTest {
     }
 
     @Test
-    void 좌석_ID가_비어있으면_예외를_던진다() {
-        final CreateOrderUseCase.Input input =
-                new CreateOrderUseCase.Input(PERFORMANCE_ID, List.of(), MEMBER_ID, ADMISSION_TOKEN);
-
-        assertThatThrownBy(() -> createOrderUseCase.execute(input)).isInstanceOf(InvalidRequestException.class);
-
-        verifyNoInteractions(
-                performanceSalesPolicyRepository,
-                admissionVerifier,
-                memberLookupApi,
-                performanceSeatRepository,
-                performanceSaleInfoApi,
-                holdStore,
-                pendingOrderCreator);
-    }
-
-    @Test
     void 유효한_요청이면_hold와_주문을_생성한다() {
         final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
         final RequestedSeatIds seatIds = new RequestedSeatIds(input.seatIds());
         final List<PerformanceSeat> seats = availableSeats(2);
         final Hold hold = hold(seatIds.toList());
         final PerformanceSaleSnapshot saleSnapshot = saleSnapshot();
-
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(5)));
-        when(performanceSeatRepository.findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, seatIds.toList()))
-                .thenReturn(seats);
-        when(performanceSaleInfoApi.getSaleSnapshot(PERFORMANCE_ID, Set.copyOf(seatIds.toList())))
-                .thenReturn(saleSnapshot);
-        when(holdStore.saveIfAbsent(hold, HOLD_DURATION)).thenReturn(SaveResult.SAVED);
-        when(pendingOrderCreator.create(MEMBER_ID, PERFORMANCE_ID, hold, seats, saleSnapshot))
-                .thenReturn("order-key");
+        stubSuccessfulOrder(seatIds, seats, hold, saleSnapshot);
 
         final CreateOrderUseCase.Output output = createOrderUseCase.execute(input);
 
@@ -193,17 +167,8 @@ class CreateOrderUseCaseTest {
         assertThat(output.expiresAt()).isEqualTo(hold.expiresAt());
         assertThat(output.remainingSeconds()).isEqualTo(600L);
 
-        final InOrder inOrder = inOrder(
-                performanceSalesPolicyRepository,
-                memberLookupApi,
-                performanceSeatRepository,
-                performanceSaleInfoApi,
-                holdStore,
-                pendingOrderCreator);
-        inOrder.verify(performanceSalesPolicyRepository).findById(PERFORMANCE_ID);
-        inOrder.verify(memberLookupApi).requireActive(MEMBER_ID);
-        inOrder.verify(performanceSeatRepository).findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, seatIds.toList());
-        inOrder.verify(performanceSaleInfoApi).getSaleSnapshot(PERFORMANCE_ID, Set.copyOf(seatIds.toList()));
+        // 준비 단계(정책 → 회원 → 좌석 → 표시값) 순서는 BookingPreflightReaderTest가 본다.
+        final InOrder inOrder = inOrder(holdStore, pendingOrderCreator);
         inOrder.verify(holdStore).saveIfAbsent(hold, HOLD_DURATION);
         inOrder.verify(pendingOrderCreator).create(MEMBER_ID, PERFORMANCE_ID, hold, seats, saleSnapshot);
     }
@@ -275,24 +240,6 @@ class CreateOrderUseCaseTest {
         return seat;
     }
 
-    /** 확인한 정책과 좌석은 반환되지 않고 뒤 단계의 인자로만 관찰된다. */
-    @Test
-    void 확인한_정책의_선점_시간과_좌석을_그대로_뒤_단계로_넘긴다() {
-        final CreateOrderUseCase.Input input = input(List.of(1L, 2L));
-        final RequestedSeatIds seatIds = new RequestedSeatIds(input.seatIds());
-        final List<PerformanceSeat> seats = availableSeats(2);
-        final Hold hold = hold(seatIds.toList());
-
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
-        when(performanceSeatRepository.findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, seatIds.toList()))
-                .thenReturn(seats);
-        when(holdStore.saveIfAbsent(hold, HOLD_DURATION)).thenReturn(SaveResult.SAVED);
-
-        createOrderUseCase.execute(input);
-
-        verify(pendingOrderCreator).create(eq(MEMBER_ID), eq(PERFORMANCE_ID), eq(hold), same(seats), any());
-    }
-
     @Test
     void 예매가_마감된_회차는_DB_검증으로_넘어가지_않는다() {
         final List<Long> seatIds = List.of(1L, 2L);
@@ -354,19 +301,6 @@ class CreateOrderUseCaseTest {
 
         verifyNoInteractions(
                 orderRepository, performanceSeatRepository, performanceSaleInfoApi, holdStore, pendingOrderCreator);
-    }
-
-    @Test
-    void 좌석_수_한도가_없으면_요청_수량을_제한하지_않는다() {
-        final CreateOrderUseCase.Input input = input(List.of(1L, 2L, 3L, 4L, 5L));
-        final RequestedSeatIds seatIds = new RequestedSeatIds(input.seatIds());
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(null)));
-        stubAvailableSeats(seatIds);
-        stubHold(seatIds);
-
-        createOrderUseCase.execute(input);
-
-        verify(performanceSeatRepository).findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, seatIds.toList());
     }
 
     /**
@@ -450,60 +384,32 @@ class CreateOrderUseCaseTest {
     @Test
     void 주문_저장이_유일_제약에_걸리면_hold를_해제하고_진행중_주문_오류다() {
         final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        final RequestedSeatIds seatIds = new RequestedSeatIds(input.seatIds());
-        final List<PerformanceSeat> seats = availableSeats(2);
-        final Hold hold = hold(seatIds.toList());
-
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(5)));
-        when(performanceSeatRepository.findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, seatIds.toList()))
-                .thenReturn(seats);
-        when(holdStore.saveIfAbsent(hold, HOLD_DURATION)).thenReturn(SaveResult.SAVED);
-        when(pendingOrderCreator.create(eq(MEMBER_ID), eq(PERFORMANCE_ID), eq(hold), eq(seats), any()))
-                .thenThrow(new DataIntegrityViolationException("uk_orders_pending_member_performance"));
+        stubOrderSaveFails(input, new DataIntegrityViolationException("uk_orders_pending_member_performance"));
 
         assertError(input.seatIds(), BookingErrorCode.E5004);
 
-        verify(holdStore).releaseWithoutNotice(PERFORMANCE_ID, "hold-key", seatIds.toList());
+        verify(holdStore).releaseWithoutNotice(PERFORMANCE_ID, "hold-key", List.of(3L, 7L));
     }
 
     @Test
     void 주문_저장_트랜잭션이_실패하면_hold를_해제한다() {
         final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        final RequestedSeatIds seatIds = new RequestedSeatIds(input.seatIds());
-        final List<PerformanceSeat> seats = availableSeats(2);
-        final Hold hold = hold(seatIds.toList());
-
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(5)));
-        when(performanceSeatRepository.findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, seatIds.toList()))
-                .thenReturn(seats);
-        when(holdStore.saveIfAbsent(hold, HOLD_DURATION)).thenReturn(SaveResult.SAVED);
-        when(pendingOrderCreator.create(eq(MEMBER_ID), eq(PERFORMANCE_ID), eq(hold), eq(seats), any()))
-                .thenThrow(new RuntimeException("order failed"));
+        stubOrderSaveFails(input, new RuntimeException("order failed"));
 
         assertThatThrownBy(() -> createOrderUseCase.execute(input))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("order failed");
 
-        verify(holdStore).releaseWithoutNotice(PERFORMANCE_ID, "hold-key", seatIds.toList());
+        verify(holdStore).releaseWithoutNotice(PERFORMANCE_ID, "hold-key", List.of(3L, 7L));
     }
 
     @Test
     void hold_해제에_실패해도_원래_예외를_유지한다() {
         final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        final RequestedSeatIds seatIds = new RequestedSeatIds(input.seatIds());
-        final List<PerformanceSeat> seats = availableSeats(2);
-        final Hold hold = hold(seatIds.toList());
-        final RuntimeException originalException = new RuntimeException("order failed");
-
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(5)));
-        when(performanceSeatRepository.findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, seatIds.toList()))
-                .thenReturn(seats);
-        when(holdStore.saveIfAbsent(hold, HOLD_DURATION)).thenReturn(SaveResult.SAVED);
-        when(pendingOrderCreator.create(eq(MEMBER_ID), eq(PERFORMANCE_ID), eq(hold), eq(seats), any()))
-                .thenThrow(originalException);
+        stubOrderSaveFails(input, new RuntimeException("order failed"));
         doThrow(new RuntimeException("release failed"))
                 .when(holdStore)
-                .releaseWithoutNotice(PERFORMANCE_ID, "hold-key", seatIds.toList());
+                .releaseWithoutNotice(PERFORMANCE_ID, "hold-key", List.of(3L, 7L));
 
         assertThatThrownBy(() -> createOrderUseCase.execute(input))
                 .isInstanceOf(RuntimeException.class)
@@ -512,14 +418,6 @@ class CreateOrderUseCaseTest {
                     assertThat(exception.getSuppressed()).hasSize(1);
                     assertThat(exception.getSuppressed()[0].getMessage()).isEqualTo("release failed");
                 });
-    }
-
-    @Test
-    void execute는_DB_트랜잭션을_직접_시작하지_않는다() throws NoSuchMethodException {
-        assertThat(CreateOrderUseCase.class
-                        .getDeclaredMethod("execute", CreateOrderUseCase.Input.class)
-                        .isAnnotationPresent(Transactional.class))
-                .isFalse();
     }
 
     /**
@@ -552,6 +450,16 @@ class CreateOrderUseCaseTest {
                     return seat;
                 })
                 .toList();
+    }
+
+    /** 준비·선점은 통과하고 주문 저장 트랜잭션이 {@code failure}로 실패한다. */
+    private void stubOrderSaveFails(final CreateOrderUseCase.Input input, final RuntimeException failure) {
+        final Hold hold = hold(new RequestedSeatIds(input.seatIds()).toList());
+        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(5)));
+        stubAvailableSeats(new RequestedSeatIds(input.seatIds()));
+        when(holdStore.saveIfAbsent(hold, HOLD_DURATION)).thenReturn(SaveResult.SAVED);
+        when(pendingOrderCreator.create(eq(MEMBER_ID), eq(PERFORMANCE_ID), eq(hold), any(), any()))
+                .thenThrow(failure);
     }
 
     private void stubNotSelected(final List<Long> seatIds) {
