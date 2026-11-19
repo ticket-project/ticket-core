@@ -21,7 +21,6 @@ import com.ticket.show.domain.show.Show;
 import com.ticket.show.domain.show.ShowRepository;
 import com.ticket.show.persistence.ShowQuerydslRepository;
 import com.ticket.venue.api.VenueLookupApi;
-import com.ticket.venue.api.VenueSnapshot;
 
 @ExtendWith(MockitoExtension.class)
 @SuppressWarnings("NonAsciiCharacters")
@@ -58,16 +57,7 @@ class GetShowsUseCaseTest {
         when(venueLookupApi.getSummaries(Set.of(7L)))
                 .thenReturn(Map.of(
                         7L,
-                        new VenueSnapshot(
-                                7L,
-                                "venue",
-                                "주소",
-                                null,
-                                null,
-                                null,
-                                null,
-                                null,
-                                new VenueSnapshot.SeatMapLayout(0, 0, 0.0))));
+                        ShowFixture.venue(7L, "venue", null)));
 
         CursorPage<GetShowsUseCase.ShowResponse, ShowCursor> output =
                 useCase.execute(new GetShowsUseCase.Input(param, 10, ShowSort.from("popular")));
