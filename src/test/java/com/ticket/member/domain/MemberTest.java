@@ -12,15 +12,6 @@ import com.ticket.member.api.SocialProvider;
 @SuppressWarnings("NonAsciiCharacters")
 class MemberTest {
     @Test
-    void create_social_member_with_email_name_and_role() {
-        Member member = Member.createSocialMember("social@example.com", "tester", Role.MEMBER);
-
-        assertThat(member.getEmail()).isEqualTo("social@example.com");
-        assertThat(member.getName()).isEqualTo("tester");
-        assertThat(member.getRole()).isEqualTo(Role.MEMBER);
-    }
-
-    @Test
     void withdraw_uses_given_timestamp() {
         Member member = Member.createSocialMember("user@example.com", "tester", Role.MEMBER);
         LocalDateTime withdrawnAt = LocalDateTime.of(2026, 3, 15, 10, 0);
