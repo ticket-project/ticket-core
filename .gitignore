@@ -38,9 +38,6 @@ out/
 .vscode/
 .worktrees/
 
-# MySQL data (Docker volume)
-mysql-data/
-
 # Local Docker Compose file with machine-local secrets
 docker-compose.yml
 

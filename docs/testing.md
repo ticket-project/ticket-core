@@ -44,7 +44,7 @@
 | 배포 산출물·push 전 전체 | [CI workflow](../.github/workflows/ci.yml)의 `Test and build` 단계 명령 |
 | 문서 | `bash scripts/check-docs.sh`, 변경 링크·anchor·명령 근거 확인, `git diff --check` |
 
-`test`는 서비스 테스트만 돌리고 `seedTest`는 따로 실행한다(`check`와 CI는 둘 다 돌린다). `compileJava`는
+`test`는 서비스 테스트만 돌리고 `seedTest`는 따로 실행한다(CI는 둘 다 돌린다). `compileJava`는
 NullAway를 함께 실행한다.
 
 **결과 보고**: 실제로 실행한 명령과 통과·실패, 실행하지 않은 범위와 이유를 구분해 보고한다. Docker 부재 등
