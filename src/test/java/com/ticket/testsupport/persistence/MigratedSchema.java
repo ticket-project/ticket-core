@@ -42,7 +42,6 @@ import com.zaxxer.hikari.HikariDataSource;
         properties = {
             "spring.jpa.hibernate.ddl-auto=validate",
             "spring.flyway.enabled=true",
-            "spring.flyway.locations=classpath:db/migration-vendor/postgresql",
             // 슬라이스 context에는 main class가 없어 Modulith가 module 목록을 만들지 못한다. 아래 전략이 목록을 직접 준다.
             "spring.modulith.runtime.flyway-enabled=false"
         })

@@ -333,7 +333,6 @@ class TwoInstanceE2ETest {
         properties.put("spring.datasource.driver-class-name", "org.postgresql.Driver");
         properties.put("spring.jpa.hibernate.ddl-auto", "validate");
         properties.put("spring.flyway.enabled", true);
-        properties.put("spring.flyway.locations", "classpath:db/migration-vendor/postgresql");
         properties.put("spring.data.redis.host", REDIS.getHost());
         properties.put("spring.data.redis.port", REDIS.getMappedPort(REDIS_PORT));
         properties.put("spring.security.oauth2.client.provider.kakao.token-uri", kakaoBase + "/token");

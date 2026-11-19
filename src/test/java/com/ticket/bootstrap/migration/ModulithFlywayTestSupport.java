@@ -1,8 +1,5 @@
 package com.ticket.bootstrap.migration;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -142,9 +139,5 @@ public final class ModulithFlywayTestSupport {
             }
         };
         tool.getSchemaValidator(configValues).doValidation(metadata, options, ContributableMatcher.ALL);
-    }
-
-    public static Connection connect(final String url) throws SQLException {
-        return DriverManager.getConnection(url, PostgreSqlTestDatabase.username(), PostgreSqlTestDatabase.password());
     }
 }
