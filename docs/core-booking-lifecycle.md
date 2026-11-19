@@ -151,6 +151,9 @@ pub/sub은 최대 한 번 전달이라 구독이 끊긴 동안의 알림은 다�
   → 메시지 26만 7,742건). 같은 좌석이 그 사이 여러 번 바뀌면 마지막 상태만 보낸다. payload는 `{"performanceId", "changes":
   [{"performanceSeatId", "seatId", "action"}]}`이고 `timestamp`는 없다. SUBSCRIBE 프레임의 `X-Admission-Token` 헤더로 예매 진입
   검사(`BookingEntryGuard`, 좌석 HTTP API와 같은 검사)를 통과해야 구독된다. 측정 시나리오가 쓰고, FE가 옮기면 옛 주소를 지운다.
+  2026-11-19부터 Simple Broker를 거치지 않는다. `SeatBatchBroadcaster`가 구독 번호가 같은 구독끼리 STOMP `MESSAGE` 프레임을 한 번 만들어
+  **바이너리 WebSocket 프레임**으로 쓴다(SockJS 세션은 텍스트). 본문 JSON과 `content-type: application/json`은 그대로이고, `message-id`는
+  `인스턴스-회차-묶음번호`로 같은 묶음이면 모든 구독자가 같은 값이다. 설계와 근거는 [좌석 묶음 알림을 한 번 만들어 보내기](plans/seat-batch-encode-once.md).
 
 ## 결제 시도와 Order 상태
 

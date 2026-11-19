@@ -38,7 +38,8 @@ import tools.jackson.databind.json.JsonMapper;
  *       메시지({@link SeatStatusBatch})로 보낸다(2026-11-06). 알림 하나를 그 회차 구독자 전원에게 하나씩 보내면 보내는 수가 "알림 수 × 구독자 수"라 사용자 수의 제곱으로
  *       는다(운영 03-3 25 u/s에서 알림 1,567건 → 메시지 26만 7,742건). 모아 보내면 구독자마다 간격당 메시지 하나라 사용자 수에 비례한다. 같은 좌석이 그 사이 여러 번 바뀌면 마지막
  *       상태만 보낸다(선택했다 바로 풀면 DESELECTED 하나) — 화면은 좌석의 지금 상태만 그린다. 대가로 알림이 최대 간격만큼 늦다. 구독할 때 입장권을
- *       검사한다({@link WebSocketAuthInterceptor}). 측정 시나리오가 쓴다.
+ *       검사한다({@link WebSocketAuthInterceptor}). 측정 시나리오가 쓴다. Simple Broker를 거치지 않고 {@link SeatBatchBroadcaster}가 프레임을 한
+ *       번 만들어 바이너리 프레임으로 쓴다(2026-11-19).
  * </ul>
  *
  * <p>Redis가 스크립트를 하나씩 실행하고 {@code PUBLISH}를 처리한 순서대로 보내며, 구독은 단일 스레드로 받고({@link SeatStatusRelayConfig}) 옛 주소는 그 스레드가
@@ -56,9 +57,9 @@ public class SeatStatusRelay implements MessageListener, SmartLifecycle {
     static final Duration FLUSH_INTERVAL = Duration.ofMillis(250);
 
     private static final String SEAT_TOPIC_FORMAT = "/topic/performance/%d/seats";
-    private static final String SEAT_BATCH_TOPIC_FORMAT = SEAT_TOPIC_FORMAT + "/batch";
 
     private final SimpMessagingTemplate messagingTemplate;
+    private final SeatBatchBroadcaster batchBroadcaster;
     private final JsonMapper jsonMapper;
 
     /** 회차 → (좌석 → 그 좌석의 마지막 알림). 좌석 순서는 마지막으로 바뀐 순서다. {@code this}로 잠근다. */
@@ -156,9 +157,8 @@ public class SeatStatusRelay implements MessageListener, SmartLifecycle {
             seats.values()
                     .forEach(event -> changes.add(
                             new SeatStatusChange(event.performanceSeatId(), event.seatId(), event.action())));
-            // 그 회차를 구독한 사용자가 이 인스턴스에 없으면 simple broker가 버린다.
-            messagingTemplate.convertAndSend(
-                    String.format(SEAT_BATCH_TOPIC_FORMAT, performanceId), new SeatStatusBatch(performanceId, changes));
+            // 그 회차를 구독한 사용자가 이 인스턴스에 없으면 아무것도 만들지 않는다.
+            batchBroadcaster.send(performanceId, new SeatStatusBatch(performanceId, changes));
         });
     }
 }

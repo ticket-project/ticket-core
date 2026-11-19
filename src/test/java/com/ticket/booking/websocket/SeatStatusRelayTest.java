@@ -2,6 +2,7 @@ package com.ticket.booking.websocket;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -30,8 +31,9 @@ class SeatStatusRelayTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 6, 10, 0);
 
     private final SimpMessagingTemplate messagingTemplate = mock(SimpMessagingTemplate.class);
-    private final SeatStatusRelay relay =
-            new SeatStatusRelay(messagingTemplate, JsonMapper.builder().build());
+    private final SeatBatchBroadcaster broadcaster = mock(SeatBatchBroadcaster.class);
+    private final SeatStatusRelay relay = new SeatStatusRelay(
+            messagingTemplate, broadcaster, JsonMapper.builder().build());
 
     @Test
     void 받은_알림은_옛_주소로_바로_그대로_보내고_묶음은_flush_전까지_보내지_않는다() {
@@ -40,7 +42,7 @@ class SeatStatusRelayTest {
         receive(event);
 
         verify(messagingTemplate).convertAndSend("/topic/performance/10/seats", event);
-        verify(messagingTemplate, never()).convertAndSend(eq("/topic/performance/10/seats/batch"), any(Object.class));
+        verify(broadcaster, never()).send(anyLong(), any());
     }
 
     @Test
@@ -52,7 +54,7 @@ class SeatStatusRelayTest {
         relay.flush();
 
         final ArgumentCaptor<SeatStatusBatch> captor = ArgumentCaptor.forClass(SeatStatusBatch.class);
-        verify(messagingTemplate).convertAndSend(eq("/topic/performance/10/seats/batch"), captor.capture());
+        verify(broadcaster).send(eq(10L), captor.capture());
         // 좌석 순서는 그 간격에서 마지막으로 바뀐 순서다.
         assertThat(captor.getValue())
                 .isEqualTo(new SeatStatusBatch(
@@ -70,8 +72,8 @@ class SeatStatusRelayTest {
         relay.flush();
         relay.flush();
 
-        verify(messagingTemplate, times(1)).convertAndSend(eq("/topic/performance/10/seats/batch"), any(Object.class));
-        verify(messagingTemplate, times(1)).convertAndSend(eq("/topic/performance/20/seats/batch"), any(Object.class));
+        verify(broadcaster, times(1)).send(eq(10L), any());
+        verify(broadcaster, times(1)).send(eq(20L), any());
     }
 
     @Test
@@ -85,7 +87,7 @@ class SeatStatusRelayTest {
 
         relay.flush();
 
-        verify(messagingTemplate, times(1)).convertAndSend(eq("/topic/performance/10/seats/batch"), any(Object.class));
+        verify(broadcaster, times(1)).send(eq(10L), any());
     }
 
     @Test
@@ -96,7 +98,7 @@ class SeatStatusRelayTest {
         relay.stop();
 
         assertThat(relay.isRunning()).isFalse();
-        verify(messagingTemplate).convertAndSend(eq("/topic/performance/10/seats/batch"), any(Object.class));
+        verify(broadcaster).send(eq(10L), any());
     }
 
     private void receive(final SeatStatusEvent event) {

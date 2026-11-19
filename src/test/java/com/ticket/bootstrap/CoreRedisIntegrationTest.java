@@ -36,6 +36,7 @@ import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 import com.ticket.booking.selection.domain.SeatSelectionStore.SelectResult;
 import com.ticket.booking.selection.persistence.RedissonSeatSelectionStore;
 import com.ticket.booking.selection.persistence.SeatSelectionRedisKey;
+import com.ticket.booking.websocket.SeatBatchBroadcaster;
 import com.ticket.booking.websocket.SeatStatusRelay;
 import com.ticket.security.token.AuthRefreshToken;
 import com.ticket.security.token.RedisRefreshTokenStore;
@@ -56,7 +57,9 @@ class CoreRedisIntegrationTest {
      * 본다.
      */
     private static final SeatStatusRelay RELAY = new SeatStatusRelay(
-            mock(SimpMessagingTemplate.class), JsonMapper.builder().build());
+            mock(SimpMessagingTemplate.class),
+            mock(SeatBatchBroadcaster.class),
+            JsonMapper.builder().build());
 
     private static final SeatStatusEvent EVENT =
             new SeatStatusEvent(1L, null, 10L, SeatStatusAction.SELECTED, LocalDateTime.of(2026, 3, 15, 10, 0));

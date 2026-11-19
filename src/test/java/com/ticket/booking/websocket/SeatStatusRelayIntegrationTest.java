@@ -50,9 +50,9 @@ class SeatStatusRelayIntegrationTest {
             new GenericContainer<>(TestContainerImages.REDIS).withExposedPorts(REDIS_PORT);
 
     private final SeatStatusRelayConfig config = new SeatStatusRelayConfig();
-    private final SimpMessagingTemplate messagingTemplate = mock(SimpMessagingTemplate.class);
-    private final SeatStatusRelay relay =
-            new SeatStatusRelay(messagingTemplate, JsonMapper.builder().build());
+    private final SeatBatchBroadcaster broadcaster = mock(SeatBatchBroadcaster.class);
+    private final SeatStatusRelay relay = new SeatStatusRelay(
+            mock(SimpMessagingTemplate.class), broadcaster, JsonMapper.builder().build());
 
     private RedissonClient redissonClient;
     private RedisMessageListenerContainer container;
@@ -90,7 +90,7 @@ class SeatStatusRelayIntegrationTest {
     }
 
     @Test
-    void 채널에_올린_알림이_묶음으로_회차_묶음_주소에_간다() {
+    void 채널에_올린_알림이_회차_묶음으로_송신기에_간다() {
         final SeatStatusEvent event =
                 new SeatStatusEvent(10L, 20L, 30L, SeatStatusAction.HELD, LocalDateTime.of(2026, 3, 15, 10, 0));
 
@@ -99,7 +99,7 @@ class SeatStatusRelayIntegrationTest {
         final ArgumentCaptor<SeatStatusBatch> captor = ArgumentCaptor.forClass(SeatStatusBatch.class);
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
             relay.flush();
-            verify(messagingTemplate).convertAndSend(eq("/topic/performance/10/seats/batch"), captor.capture());
+            verify(broadcaster).send(eq(10L), captor.capture());
         });
         assertThat(captor.getValue())
                 .isEqualTo(new SeatStatusBatch(10L, List.of(new SeatStatusChange(20L, 30L, SeatStatusAction.HELD))));
@@ -118,8 +118,7 @@ class SeatStatusRelayIntegrationTest {
         final ArgumentCaptor<SeatStatusBatch> captor = ArgumentCaptor.forClass(SeatStatusBatch.class);
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
             relay.flush();
-            verify(messagingTemplate, atLeastOnce())
-                    .convertAndSend(eq("/topic/performance/10/seats/batch"), captor.capture());
+            verify(broadcaster, atLeastOnce()).send(eq(10L), captor.capture());
             assertThat(captor.getAllValues())
                     .flatExtracting(SeatStatusBatch::changes)
                     .extracting(SeatStatusChange::seatId)

@@ -22,6 +22,7 @@ import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
 import org.springframework.web.socket.server.standard.StandardWebSocketUpgradeStrategy;
 import org.springframework.web.socket.server.support.DefaultHandshakeHandler;
 
@@ -50,6 +51,7 @@ import lombok.RequiredArgsConstructor;
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final WebSocketAuthInterceptor webSocketAuthInterceptor;
     private final CorsProperties corsProperties;
+    private final SeatBatchBroadcaster seatBatchBroadcaster;
 
     @Override
     public void configureMessageBroker(final MessageBrokerRegistry registry) {
@@ -64,6 +66,12 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 .setHandshakeHandler(new DefaultHandshakeHandler(new NoCompressionUpgradeStrategy()))
                 .setAllowedOrigins(corsProperties.allowedOrigins().toArray(String[]::new))
                 .withSockJS();
+    }
+
+    /** 좌석 묶음 알림을 세션에 직접 쓰려고 연결된 세션을 붙잡는다({@link SeatBatchBroadcaster}). */
+    @Override
+    public void configureWebSocketTransport(final WebSocketTransportRegistration registration) {
+        registration.addDecoratorFactory(seatBatchBroadcaster);
     }
 
     @Override

@@ -30,6 +30,7 @@ import com.ticket.booking.hold.domain.HoldStore;
 import com.ticket.booking.seat.port.SeatStatusEvent;
 import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 import com.ticket.booking.selection.persistence.SeatSelectionRedisKey;
+import com.ticket.booking.websocket.SeatBatchBroadcaster;
 import com.ticket.booking.websocket.SeatStatusRelay;
 import com.ticket.testsupport.TestContainerImages;
 
@@ -58,8 +59,9 @@ class RedissonHoldStoreIntegrationTest {
     private static RTopic relayTopic;
     private static final List<SeatStatusEvent> RELAYED = new CopyOnWriteArrayList<>();
 
-    private final RedissonHoldStore store =
-            new RedissonHoldStore(redissonClient, new SeatStatusRelay(mock(SimpMessagingTemplate.class), JSON_MAPPER));
+    private final RedissonHoldStore store = new RedissonHoldStore(
+            redissonClient,
+            new SeatStatusRelay(mock(SimpMessagingTemplate.class), mock(SeatBatchBroadcaster.class), JSON_MAPPER));
 
     @BeforeAll
     static void setUpRedisClient() {

@@ -56,7 +56,8 @@ class WebSocketHandshakeCompressionTest {
                 new SubProtocolWebSocketHandler(mock(MessageChannel.class), mock(SubscribableChannel.class)),
                 new WebSocketTransportRegistration(),
                 scheduler);
-        new WebSocketConfig(mock(WebSocketAuthInterceptor.class), corsProperties).registerStompEndpoints(registry);
+        new WebSocketConfig(mock(WebSocketAuthInterceptor.class), corsProperties, mock(SeatBatchBroadcaster.class))
+                .registerStompEndpoints(registry);
         final HttpRequestHandler sockJs = (HttpRequestHandler) ((SimpleUrlHandlerMapping) registry.getHandlerMapping())
                 .getUrlMap()
                 .get("/ws/**");

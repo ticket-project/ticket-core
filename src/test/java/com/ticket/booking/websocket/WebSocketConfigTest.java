@@ -12,8 +12,8 @@ class WebSocketConfigTest {
     @Test
     void server_events_are_published_to_each_session_in_order() {
         final MessageBrokerRegistry registry = mock(MessageBrokerRegistry.class);
-        final WebSocketConfig config =
-                new WebSocketConfig(mock(WebSocketAuthInterceptor.class), mock(CorsProperties.class));
+        final WebSocketConfig config = new WebSocketConfig(
+                mock(WebSocketAuthInterceptor.class), mock(CorsProperties.class), mock(SeatBatchBroadcaster.class));
 
         config.configureMessageBroker(registry);
 
