@@ -7,6 +7,7 @@ terraform init
 terraform apply -var on=true    # 켠다: NAT·ALB·Redis 생성, RDS 시작, 서비스 개수 복원
 terraform apply -var on=true -var core_count=2    # Core 2대로 켠다(최대 4)
 terraform apply -var on=true -var queue_api_count=1    # queue-api도 띄운다(Core만 잴 때는 0)
+terraform apply -var on=true -var core_count=2 -var core_canary=true    # Core 한 대를 두 버전 비교용으로(scripts/ab-deploy.sh)
 terraform apply -var on=false   # 끈다: NAT·ALB·Redis 삭제, 서비스·서버 0, RDS 정지
 ```
 
