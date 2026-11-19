@@ -100,6 +100,10 @@ management:
       exposure:
         include: health,prometheus
   metrics:
+    # 진행 중 요청 타이머(http.server.requests.active)는 요청마다 시작·종료를 기록하지만 읽는 곳이 없다
+    # (docs/plans/core-cpu-ab-plan.md D4). 요청 시간 지표(http.server.requests)는 그대로다.
+    enable:
+      "[http.server.requests.active]": false
     tags:
       service: ${DD_SERVICE:ticket-be}
       environment: ${DD_ENV:local}

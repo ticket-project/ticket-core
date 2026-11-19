@@ -36,20 +36,11 @@ import com.ticket.shared.config.JpaAuditingConfig;
         classes = JpaSliceTestSupport.SliceApplication.class)
 @TestPropertySource(
         properties = {
-            // Spring Modulith의 ModuleObservabilityAutoConfiguration은 기본으로 켜져(matchIfMissing=true)
-            // ApplicationModulesRuntime을 즉시(non-lazy) 요구하는 BeanPostProcessor를 등록한다. 이 좁은
-            // 슬라이스 컨텍스트는 실제 main class(@SpringBootApplication)가 없어 그 런타임을 만들 수
-            // 없으므로, 이 슬라이스에서는 tracing 관측을 꺼서 그 자동설정 자체가 활성화되지 않게 한다.
-            "management.tracing.enabled=false",
             "spring.autoconfigure.exclude="
                     + "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration,"
                     + "org.springframework.boot.data.redis.autoconfigure.DataRedisRepositoriesAutoConfiguration,"
                     + "org.redisson.spring.starter.RedissonAutoConfigurationV2,"
                     + "org.redisson.spring.starter.RedissonAutoConfigurationV4,"
-                    // spring-modulith-actuator의 이 자동설정도 (tracing과 무관하게) ApplicationModulesRuntime을
-                    // ObjectProvider.getObject()로 즉시 resolve한다. management.tracing.enabled와는 별개
-                    // 원인이라 따로 꺼야 한다.
-                    + "org.springframework.modulith.actuator.autoconfigure.ApplicationModulesEndpointConfiguration,"
                     // spring-modulith-runtime 자체의 이 자동설정은 항상 ApplicationModulesBootstrap을
                     // 만들며 classpath에서 @SpringBootApplication 애노테이션 클래스를 찾는다. 이 좁은
                     // 슬라이스는 그런 main class가 없으므로 이 자동설정 자체를 꺼서 부트스트랩 실패를 막는다.

@@ -73,6 +73,10 @@
           "value": "unix:///var/run/datadog/apm.socket"
         },
         {
+          "name": "DD_TRACE_WEBSOCKET_MESSAGES_ENABLED",
+          "value": "false"
+        },
+        {
           "name": "DD_VERSION",
           "value": "<COMMIT>"
         },
@@ -154,7 +158,7 @@
       "dockerLabels": {
         "com.datadoghq.tags.service": "ticket-be",
         "com.datadoghq.tags.version": "<COMMIT>",
-        "com.datadoghq.ad.checks": "{\"openmetrics\":{\"init_config\":{},\"instances\":[{\"openmetrics_endpoint\":\"http://%%host%%:8080/actuator/prometheus\",\"namespace\":\"ticket\",\"metrics\":[\".*\"],\"collect_histogram_buckets\":false}]}}",
+        "com.datadoghq.ad.checks": "{\"openmetrics\":{\"init_config\":{},\"instances\":[{\"openmetrics_endpoint\":\"http://%%host%%:8080/actuator/prometheus?includedNames=hikaricp_connections_acquire_seconds,hikaricp_connections_acquire_seconds_max,hikaricp_connections_active,hikaricp_connections_idle,hikaricp_connections_max,hikaricp_connections_pending,hikaricp_connections_timeout,hikaricp_connections_usage_seconds,hikaricp_connections_usage_seconds_max,http_server_requests_seconds,http_server_requests_seconds_max,tomcat_threads_busy_threads,tomcat_threads_config_max_threads,logback_events,process_cpu_usage,process_cpu_time_ns,process_uptime_seconds,system_cpu_usage,jvm_gc_pause_seconds,jvm_gc_pause_seconds_max,jvm_gc_concurrent_phase_time_seconds,jvm_gc_memory_allocated_bytes,jvm_gc_memory_promoted_bytes,jvm_gc_live_data_size_bytes,jvm_memory_used_bytes,jvm_memory_committed_bytes,jvm_memory_max_bytes,executor_active_threads,executor_queued_tasks,booking_order_expiration_delay_seconds,booking_order_expiration_delay_seconds_max,booking_order_expiration_failures,booking_seat_selection_expiration_delay_seconds,booking_seat_selection_expiration_delay_seconds_max\",\"namespace\":\"ticket\",\"metrics\":[\".*\"],\"collect_histogram_buckets\":false}]}}",
         "com.datadoghq.ad.logs": "[{\"source\":\"java\",\"service\":\"ticket-be\"}]",
         "com.datadoghq.tags.env": "prod"
       },
