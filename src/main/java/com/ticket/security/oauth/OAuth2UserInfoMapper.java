@@ -1,8 +1,6 @@
 package com.ticket.security.oauth;
 
-import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
@@ -14,9 +12,8 @@ public final class OAuth2UserInfoMapper {
     private OAuth2UserInfoMapper() {}
 
     public static SocialIdentity map(final String registrationId, final Map<String, Object> attributes) {
-        final String normalizedRegistrationId = registrationId.toLowerCase(Locale.ROOT);
-
-        return switch (normalizedRegistrationId) {
+        // registrationId는 application.yml의 spring.security.oauth2.client.registration 키(소문자)다.
+        return switch (registrationId) {
             case "google" -> mapGoogle(attributes);
             case "kakao" -> mapKakao(attributes);
             default -> throw new InvalidRequestException("Unsupported social provider: " + registrationId);
@@ -44,9 +41,7 @@ public final class OAuth2UserInfoMapper {
                 String.valueOf(attributes.get("id")),
                 account == null ? null : (String) account.get("email"),
                 isEmailVerified,
-                Optional.ofNullable(profile)
-                        .map(value -> (String) value.get("nickname"))
-                        .orElse(null));
+                profile == null ? null : (String) profile.get("nickname"));
     }
 
     @SuppressWarnings("unchecked")

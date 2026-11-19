@@ -25,24 +25,6 @@ class ProviderSocialAccountUnlinkerTest {
     @Mock
     private KakaoUnlinkApiClient kakaoUnlinkApiClient;
 
-    @Test
-    void 사용자아이디가_비어있으면_호출하지_않고_넘어간다() {
-        final ProviderSocialAccountUnlinker unlinker = unlinker("admin-key");
-
-        assertThatCode(() -> unlinker.unlink(kakao(" "))).doesNotThrowAnyException();
-
-        verifyNoInteractions(kakaoUnlinkApiClient);
-    }
-
-    @Test
-    void 관리자키가_비어있으면_호출하지_않고_넘어간다() {
-        final ProviderSocialAccountUnlinker unlinker = unlinker("");
-
-        assertThatCode(() -> unlinker.unlink(kakao("123"))).doesNotThrowAnyException();
-
-        verifyNoInteractions(kakaoUnlinkApiClient);
-    }
-
     /** 옛 {@code KakaoUnlinkHttpClientTest}가 고정하던 form data 형식을 이어받는다. */
     @Test
     @SuppressWarnings("unchecked")

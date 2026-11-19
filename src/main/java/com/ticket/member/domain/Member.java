@@ -109,8 +109,7 @@ public class Member extends AuditedEntity {
     }
 
     private String buildWithdrawnEmail() {
-        final String idPart = id == null ? "unknown" : id.toString();
         final String randomPart = UUID.randomUUID().toString().replace("-", "");
-        return "deleted_" + idPart + "_" + randomPart + "@withdrawn.ticket";
+        return "deleted_" + id + "_" + randomPart + "@withdrawn.ticket";
     }
 }

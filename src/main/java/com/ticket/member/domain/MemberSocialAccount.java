@@ -65,8 +65,7 @@ public class MemberSocialAccount extends AuditedEntity {
 
     public void withdraw(final LocalDateTime deletedAt) {
         this.deletedAt = deletedAt;
-        final String idPart = id == null ? "unknown" : id.toString();
-        this.socialId = "deleted_" + idPart + "_" + UUID.randomUUID();
+        this.socialId = "deleted_" + id + "_" + UUID.randomUUID();
     }
 
     public boolean isDeleted() {
