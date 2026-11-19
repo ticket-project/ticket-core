@@ -15,58 +15,36 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.redisson.Redisson;
-import org.redisson.api.RedissonClient;
 import org.redisson.client.codec.StringCodec;
-import org.redisson.config.Config;
 import org.redisson.spring.data.connection.RedissonConnectionFactory;
 import org.springframework.data.redis.listener.ChannelTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import com.ticket.booking.seat.port.SeatStatusEvent;
 import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 import com.ticket.booking.websocket.SeatStatusRelay.SeatStatusBatch;
 import com.ticket.booking.websocket.SeatStatusRelay.SeatStatusChange;
-import com.ticket.testsupport.TestContainerImages;
-
-import tools.jackson.databind.json.JsonMapper;
+import com.ticket.testsupport.RedisRelayTestSupport;
 
 /**
  * 운영과 같은 조합(Redisson 연결 + {@link SeatStatusRelayConfig}의 컨테이너·executor)으로 채널에 올린 알림이 회차 묶음 주소에 묶음으로 가는지 확인한다. 묶음 전송 스레드
  * 대신 테스트가 {@link SeatStatusRelay#flush()}를 직접 부른다.
  */
-@Testcontainers
 @SuppressWarnings("NonAsciiCharacters")
-class SeatStatusRelayIntegrationTest {
-    private static final int REDIS_PORT = 6379;
-
-    @Container
-    private static final GenericContainer<?> REDIS =
-            new GenericContainer<>(TestContainerImages.REDIS).withExposedPorts(REDIS_PORT);
-
+class SeatStatusRelayIntegrationTest extends RedisRelayTestSupport {
     private final SeatStatusRelayConfig config = new SeatStatusRelayConfig();
     private final SeatBatchBroadcaster broadcaster = mock(SeatBatchBroadcaster.class);
-    private final SeatStatusRelay relay = new SeatStatusRelay(
-            mock(SimpMessagingTemplate.class), broadcaster, JsonMapper.builder().build());
+    private final SeatStatusRelay relay =
+            new SeatStatusRelay(mock(SimpMessagingTemplate.class), broadcaster, JSON_MAPPER);
 
-    private RedissonClient redissonClient;
     private RedisMessageListenerContainer container;
     private ThreadPoolTaskExecutor taskExecutor;
     private ThreadPoolTaskExecutor subscriptionExecutor;
 
     @BeforeEach
     void setUp() {
-        final Config redissonConfig = new Config();
-        redissonConfig
-                .useSingleServer()
-                .setAddress("redis://" + REDIS.getHost() + ":" + REDIS.getMappedPort(REDIS_PORT));
-        redissonClient = Redisson.create(redissonConfig);
-
         taskExecutor = config.seatStatusRelayExecutor();
         taskExecutor.initialize();
         subscriptionExecutor = config.seatStatusRelaySubscriptionExecutor();
@@ -86,7 +64,6 @@ class SeatStatusRelayIntegrationTest {
         container.destroy();
         taskExecutor.shutdown();
         subscriptionExecutor.shutdown();
-        redissonClient.shutdown();
     }
 
     @Test

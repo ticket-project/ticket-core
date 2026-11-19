@@ -8,22 +8,11 @@ import static org.mockito.Mockito.mock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.redisson.Redisson;
-import org.redisson.api.RTopic;
-import org.redisson.api.RedissonClient;
 import org.redisson.client.codec.StringCodec;
-import org.redisson.config.Config;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import com.ticket.booking.hold.domain.Hold;
 import com.ticket.booking.hold.domain.HoldStore;
@@ -32,60 +21,23 @@ import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 import com.ticket.booking.selection.persistence.SeatSelectionRedisKey;
 import com.ticket.booking.websocket.SeatBatchBroadcaster;
 import com.ticket.booking.websocket.SeatStatusRelay;
-import com.ticket.testsupport.TestContainerImages;
-
-import tools.jackson.databind.json.JsonMapper;
+import com.ticket.testsupport.RedisRelayTestSupport;
 
 /**
  * hold 저장·확정·해제가 <b>실제 Redis</b>에 남기는 상태와 relay 발행을 확인한다. 좌석 락이 없으므로, 확인과 쓰기·발행이 스크립트 하나라 선택과 선점이 엇갈리지 않는 것과 남이 잡은 좌석을
  * 건드리거나 비었다고 알리지 않는 것을 여기서 고정한다.
  */
-@Testcontainers
 @SuppressWarnings("NonAsciiCharacters")
-class RedissonHoldStoreIntegrationTest {
-    private static final int REDIS_PORT = 6379;
+class RedissonHoldStoreIntegrationTest extends RedisRelayTestSupport {
     private static final long PERFORMANCE_ID = 9_100L;
     private static final Long MEMBER_ID = 7L;
     private static final Long OTHER_MEMBER_ID = 8L;
     private static final Duration TTL = Duration.ofMinutes(5);
-    private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 3, 15, 10, 0);
-
-    @Container
-    private static final GenericContainer<?> REDIS =
-            new GenericContainer<>(TestContainerImages.REDIS).withExposedPorts(REDIS_PORT);
-
-    private static RedissonClient redissonClient;
-    private static RTopic relayTopic;
-    private static final List<SeatStatusEvent> RELAYED = new CopyOnWriteArrayList<>();
 
     private final RedissonHoldStore store = new RedissonHoldStore(
             redissonClient,
             new SeatStatusRelay(mock(SimpMessagingTemplate.class), mock(SeatBatchBroadcaster.class), JSON_MAPPER));
-
-    @BeforeAll
-    static void setUpRedisClient() {
-        final Config config = new Config();
-        config.setCodec(StringCodec.INSTANCE);
-        config.useSingleServer().setAddress("redis://" + REDIS.getHost() + ":" + REDIS.getMappedPort(REDIS_PORT));
-        redissonClient = Redisson.create(config);
-        relayTopic = redissonClient.getTopic(SeatStatusRelay.CHANNEL, StringCodec.INSTANCE);
-        relayTopic.addListener(
-                String.class, (channel, message) -> RELAYED.add(JSON_MAPPER.readValue(message, SeatStatusEvent.class)));
-    }
-
-    @AfterAll
-    static void closeRedisClient() {
-        if (redissonClient != null) {
-            redissonClient.shutdown();
-        }
-    }
-
-    @BeforeEach
-    void flushRedis() {
-        redissonClient.getKeys().flushall();
-        RELAYED.clear();
-    }
 
     @Test
     void 본인이_선택한_좌석이면_좌석키와_인덱스와_회원ID_메타가_함께_남는다() {
@@ -296,19 +248,4 @@ class RedissonHoldStoreIntegrationTest {
                 holdKey, MEMBER_ID, PERFORMANCE_ID, seatIds, LocalDateTime.now().plusMinutes(5));
     }
 
-    private void awaitRelayed(final SeatStatusAction... actions) {
-        await().atMost(Duration.ofSeconds(5))
-                .untilAsserted(() ->
-                        assertThat(RELAYED).extracting(SeatStatusEvent::action).containsExactly(actions));
-    }
-
-    /** 같은 채널이라 표지 알림이 도착하면 앞서 발행됐을 알림도 이미 도착했다. 표지만 왔으면 앞의 호출은 아무것도 발행하지 않은 것이다. */
-    private void assertNothingRelayedAfterMarker() {
-        relayTopic.publish(
-                JSON_MAPPER.writeValueAsString(new SeatStatusEvent(0L, null, 0L, SeatStatusAction.RELEASED, NOW)));
-        await().atMost(Duration.ofSeconds(5))
-                .untilAsserted(() -> assertThat(RELAYED)
-                        .extracting(SeatStatusEvent::performanceId)
-                        .containsExactly(0L));
-    }
 }
