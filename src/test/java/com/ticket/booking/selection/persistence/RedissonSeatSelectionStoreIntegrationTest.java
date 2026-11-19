@@ -7,21 +7,10 @@ import static org.mockito.Mockito.mock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.redisson.Redisson;
-import org.redisson.api.RTopic;
-import org.redisson.api.RedissonClient;
 import org.redisson.client.codec.StringCodec;
-import org.redisson.config.Config;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import com.ticket.booking.hold.persistence.HoldRedisKey;
 import com.ticket.booking.seat.port.SeatStatusEvent;
@@ -29,58 +18,21 @@ import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 import com.ticket.booking.selection.domain.SeatSelectionStore.SelectResult;
 import com.ticket.booking.websocket.SeatBatchBroadcaster;
 import com.ticket.booking.websocket.SeatStatusRelay;
-import com.ticket.testsupport.TestContainerImages;
-
-import tools.jackson.databind.json.JsonMapper;
+import com.ticket.testsupport.RedisRelayTestSupport;
 
 /**
  * 좌석 선택 스크립트가 <b>실제 Redis</b>에서 선점 확인·상태 변경·relay 발행을 한 번에 하는지 확인한다. 좌석 락이 없으므로, 선택과 선점이 한 좌석에 함께 생기지 않는 것과 이미 남이 잡은
  * 좌석을 비었다고 알리지 않는 것을 여기서 고정한다.
  */
-@Testcontainers
 @SuppressWarnings("NonAsciiCharacters")
-class RedissonSeatSelectionStoreIntegrationTest {
-    private static final int REDIS_PORT = 6379;
+class RedissonSeatSelectionStoreIntegrationTest extends RedisRelayTestSupport {
     private static final long PERFORMANCE_ID = 9_200L;
     private static final long SEAT_ID = 10L;
     private static final Duration TTL = Duration.ofMinutes(5);
-    private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
-
-    @Container
-    private static final GenericContainer<?> REDIS =
-            new GenericContainer<>(TestContainerImages.REDIS).withExposedPorts(REDIS_PORT);
-
-    private static RedissonClient redissonClient;
-    private static RTopic relayTopic;
-    private static final List<SeatStatusEvent> RELAYED = new CopyOnWriteArrayList<>();
 
     private final RedissonSeatSelectionStore store = new RedissonSeatSelectionStore(
             redissonClient,
             new SeatStatusRelay(mock(SimpMessagingTemplate.class), mock(SeatBatchBroadcaster.class), JSON_MAPPER));
-
-    @BeforeAll
-    static void setUpRedisClient() {
-        final Config config = new Config();
-        config.setCodec(StringCodec.INSTANCE);
-        config.useSingleServer().setAddress("redis://" + REDIS.getHost() + ":" + REDIS.getMappedPort(REDIS_PORT));
-        redissonClient = Redisson.create(config);
-        relayTopic = redissonClient.getTopic(SeatStatusRelay.CHANNEL, StringCodec.INSTANCE);
-        relayTopic.addListener(
-                String.class, (channel, message) -> RELAYED.add(JSON_MAPPER.readValue(message, SeatStatusEvent.class)));
-    }
-
-    @AfterAll
-    static void closeRedisClient() {
-        if (redissonClient != null) {
-            redissonClient.shutdown();
-        }
-    }
-
-    @BeforeEach
-    void flushRedis() {
-        redissonClient.getKeys().flushall();
-        RELAYED.clear();
-    }
 
     @Test
     void 선택하면_SELECTED가_relay로_나간다() {
@@ -207,19 +159,4 @@ class RedissonSeatSelectionStoreIntegrationTest {
         return new SeatStatusEvent(PERFORMANCE_ID, null, SEAT_ID, action, LocalDateTime.of(2026, 3, 15, 10, 0));
     }
 
-    private void awaitRelayed(final SeatStatusAction... actions) {
-        await().atMost(Duration.ofSeconds(5))
-                .untilAsserted(() ->
-                        assertThat(RELAYED).extracting(SeatStatusEvent::action).containsExactly(actions));
-    }
-
-    /** 같은 채널이라 표지 알림이 도착하면 앞서 발행됐을 알림도 이미 도착했다. 표지만 왔으면 앞의 호출은 아무것도 발행하지 않은 것이다. */
-    private void assertNothingRelayedAfterMarker() {
-        relayTopic.publish(JSON_MAPPER.writeValueAsString(
-                new SeatStatusEvent(0L, null, 0L, SeatStatusAction.RELEASED, LocalDateTime.of(2026, 3, 15, 10, 0))));
-        await().atMost(Duration.ofSeconds(5))
-                .untilAsserted(() -> assertThat(RELAYED)
-                        .extracting(SeatStatusEvent::performanceId)
-                        .containsExactly(0L));
-    }
 }
