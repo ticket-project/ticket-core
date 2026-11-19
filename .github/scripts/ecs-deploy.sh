@@ -8,7 +8,7 @@ template="$1"
 service="$2"
 image="$3"
 account="${image%%.*}"
-timeout_seconds="${ECS_DEPLOY_TIMEOUT_SECONDS:-1800}"
+timeout_seconds=1800
 
 # 공개 저장소라 JSON에는 계정 ID·이미지·커밋 대신 자리 표시만 둔다.
 rendered="$(mktemp)"

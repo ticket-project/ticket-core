@@ -37,6 +37,9 @@ const KOPIS_MAX_WINDOW_DAYS = 31;
 
 /** --from/--to를 주지 않았을 때 보는 기간(실행일 ~ 실행일 + 이 개월 수). */
 const DEFAULT_WINDOW_MONTHS = 3;
+// 목록 API 페이지당 행 수와 구간마다 넘길 페이지 상한.
+const LIST_ROWS = 100;
+const LIST_MAX_PAGES = 50;
 
 const KEY = process.env.KOPIS_SERVICE_KEY;
 
@@ -66,8 +69,6 @@ function parseArgs() {
     target: parseInt(get('target', '100'), 10),
     from,
     to,
-    rows: parseInt(get('rows', '100'), 10),
-    maxPages: parseInt(get('max-pages', '50'), 10),
     dryRun: a.includes('--dry-run'),
   };
 }
@@ -340,7 +341,7 @@ async function main() {
     process.exit(1);
   }
   const opts = parseArgs();
-  console.log(`[설정] target=${opts.target}, 기간=${opts.from}~${opts.to}, rows=${opts.rows}, dryRun=${opts.dryRun}`);
+  console.log(`[설정] target=${opts.target}, 기간=${opts.from}~${opts.to}, dryRun=${opts.dryRun}`);
 
   const sql = readFileSync(SQL_PATH, 'utf8');
   // 병합 지점은 네트워크를 타기 전에 확정한다. dry-run도 같은 검증을 거쳐야 "미리보기는 됐는데
@@ -383,8 +384,8 @@ async function main() {
 
   async function collectWindow(window, limit) {
     const before = candidates.length;
-    for (let page = 1; page <= opts.maxPages && candidates.length - before < limit; page++) {
-      const url = `${BASE}/pblprfr?service=${KEY}&stdate=${window.from}&eddate=${window.to}&cpage=${page}&rows=${opts.rows}`;
+    for (let page = 1; page <= LIST_MAX_PAGES && candidates.length - before < limit; page++) {
+      const url = `${BASE}/pblprfr?service=${KEY}&stdate=${window.from}&eddate=${window.to}&cpage=${page}&rows=${LIST_ROWS}`;
       const xml = await fetchText(url);
       const blocks = dbBlocks(xml);
       if (blocks.length === 0) break;
