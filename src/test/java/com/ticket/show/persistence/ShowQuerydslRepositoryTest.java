@@ -95,54 +95,70 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
     }
 
     /**
-     * 목록 query는 show x showGenre x genre x category를 leftJoin하므로 장르가 여러 개면 행이 늘어난다. 그것을 GROUP BY가 정확히 하나로 접는다 -- 접지 못하면
-     * 같은 공연이 목록에 여러 번 나오고 페이지 크기 계산도 어긋난다.
-     *
-     * <p>이 테스트가 없으면 {@code fetchShowPageRows}의 GROUP BY를 통째로 지워도 아무도 모른다.
+     * 카테고리·장르 조건은 공연을 장르와 조인하지 않고 EXISTS로 건다. 그래서 한 공연에 그 카테고리의 장르가 여러 개여도 공연 행이 늘지 않는다 -- 조인으로 바뀌면 같은 공연이 목록에 여러
+     * 번 나오고 페이지 크기 계산도 어긋난다.
      */
     @Test
-    void 공연에_장르가_여러_개여도_목록에_한_번만_나온다() {
+    void 공연에_장르가_여러_개여도_카테고리_목록에_한_번만_나온다() {
         final Show seoulPopular = findShowByTitle("Seoul Popular");
         attachGenres(seoulPopular, "뮤지컬", "연극", "콘서트");
         entityManager.flush();
         entityManager.clear();
 
-        // 페이지 크기를 2로 잡는 것이 핵심이다. 1단계 query는 size + 1 = 3건만 읽으므로, 장르 조인으로
-        // 늘어난 행이 접히지 않으면 그 3건이 전부 "Seoul Popular" 한 공연으로 채워져 두 번째 공연이
-        // 페이지에서 밀려난다. size를 크게 잡으면 2단계의 IN 조회가 중복을 흡수해 버려 이 회귀를 놓친다.
-        final CursorPage<Show, ShowCursor> result =
-                findAllBySearch(new ShowListParam(null, null, "SEOUL", null), 2, ShowSort.POPULAR);
+        // 페이지 크기를 2로 잡는 것이 핵심이다. 행이 장르 수만큼 늘면 size + 1 = 3건이 모두 같은 공연으로 채워져
+        // 두 건과 "다음 페이지 있음"이 나온다.
+        final CursorPage<Show, ShowCursor> result = findAllBySearch(
+                new ShowListParam("CAT-" + seoulPopular.getId(), null, null, null), 2, ShowSort.POPULAR);
 
-        assertThat(result.items()).extracting(Show::getTitle).containsExactly("Seoul Popular", "Seoul Normal");
-        assertThat(result.hasNext()).isTrue();
+        assertThat(result.items()).extracting(Show::getTitle).containsExactly("Seoul Popular");
+        assertThat(result.hasNext()).isFalse();
         assertThat(showRepository
                         .findGenreNamesByShowIds(List.of(seoulPopular.getId()))
                         .get(seoulPopular.getId()))
                 .containsExactlyInAnyOrder("뮤지컬", "연극", "콘서트");
     }
 
-    /** 같은 이유로 count도 행이 아니라 공연 수를 세야 한다({@code countDistinct}). */
+    /** 같은 이유로 카테고리로 거른 집계도 행이 아니라 공연 수를 센다. */
     @Test
-    void 공연에_장르가_여러_개여도_집계는_공연_수를_센다() {
+    void 공연에_장르가_여러_개여도_카테고리_집계는_공연_수를_센다() {
         final Show seoulPopular = findShowByTitle("Seoul Popular");
         attachGenres(seoulPopular, "뮤지컬", "연극", "콘서트");
         entityManager.flush();
         entityManager.clear();
 
-        final long count = countSearchShows(ShowSearchCriteria.of(null, null, null, null, null, "SEOUL", null));
+        final long count = countSearchShows(
+                ShowSearchCriteria.of(null, "CAT-" + seoulPopular.getId(), null, null, null, null, null));
 
-        assertThat(count).isEqualTo(3);
+        assertThat(count).isEqualTo(1);
     }
 
-    /**
-     * 목록 조회는 2단계다 -- 1단계가 정렬·커서로 id를 뽑고 2단계가 그 id로 본문을 다시 읽는다. 2단계는 {@code IN (...)} 조회라 DB가 돌려주는 순서를 믿을 수 없어서, 1단계와
-     * <b>같은 ORDER BY</b>를 다시 건다.
-     *
-     * <p>그래서 정렬 순서와 id 순서가 어긋나도록 데이터를 만든 뒤 순서를 확인한다. 등록 순서(id 오름차순)와 조회수 순서가 반대가 되게 배치했으므로, 2단계의 ORDER BY가 빠지면 이 단언이
-     * 깨진다.
-     */
+    /** 카테고리와 장르를 함께 주면 <b>같은 장르</b>가 두 조건을 모두 만족해야 한다 -- 다른 카테고리의 장르 코드로는 걸리지 않는다. */
     @Test
-    void 두_단계_조회에서도_정렬_순서가_유지된다() {
+    void 장르_조건은_같은_카테고리의_장르에만_걸린다() {
+        final Show seoulPopular = findShowByTitle("Seoul Popular");
+        final Show seoulNormal = findShowByTitle("Seoul Normal");
+        attachGenres(seoulPopular, "연극");
+        attachGenres(seoulNormal, "연극");
+        entityManager.flush();
+        entityManager.clear();
+        final String normalCategory = "CAT-" + seoulNormal.getId();
+
+        assertThat(titlesOf(findAllBySearch(
+                        new ShowListParam(normalCategory, "G-" + seoulNormal.getId() + "-연극", null, null),
+                        10,
+                        ShowSort.POPULAR)))
+                .containsExactly("Seoul Normal");
+        assertThat(findAllBySearch(
+                                new ShowListParam(normalCategory, "G-" + seoulPopular.getId() + "-연극", null, null),
+                                10,
+                                ShowSort.POPULAR)
+                        .items())
+                .isEmpty();
+    }
+
+    /** 정렬 순서와 id 순서가 어긋나도록 데이터를 만든 뒤 순서를 확인한다. 등록 순서(id 오름차순)와 조회수 순서가 반대다. */
+    @Test
+    void 등록_순서와_반대인_정렬도_그대로_유지된다() {
         // 등록 순서: A(1) -> B(2) -> C(3). 조회수 순서는 그 반대다.
         persistShow(
                 "Order A",
@@ -324,7 +340,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
         assertThat(rows).extracting(Show::getTitle).endsWith("Closed Show");
     }
 
-    /** 배너도 목록 query(GROUP BY로 장르 조인 중복을 접는다)를 쓴다. 중복 없이 세 정렬 키가 그대로 적용된 결과를 고정한다. */
+    /** 배너도 목록 query를 쓴다. 장르가 여러 개여도 중복 없이 세 정렬 키가 그대로 적용된 결과를 고정한다. */
     @Test
     void 최신_공연_배너는_장르가_여러_개여도_공연을_한_번만_담는다() {
         attachGenres(findShowByTitle("Seoul Popular"), "뮤지컬", "연극", "콘서트");
@@ -793,7 +809,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
         assertThat(result.items()).extracting(Show::getTitle).containsExactly("Soon Near");
     }
 
-    /** 오픈 예정 배너도 목록 query(GROUP BY)로 장르 조인 중복을 제거한다. */
+    /** 오픈 예정 목록도 카테고리 조건을 EXISTS로 걸어 장르가 여러 개여도 한 번만 나온다. */
     @Test
     void 오픈_예정_요약은_장르가_여러_개여도_한_번만_나온다() {
         final Show soon = persistShow(
@@ -808,7 +824,11 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
         entityManager.flush();
         entityManager.clear();
 
-        assertThat(saleOpeningSoonBanner()).extracting(Show::getTitle).containsExactly("Soon Summary");
+        assertThat(findSaleOpeningSoonPage(
+                                saleOpeningSoon("CAT-" + soon.getId(), null, null), 10, ShowSort.SALE_START_APPROACHING)
+                        .items())
+                .extracting(Show::getTitle)
+                .containsExactly("Soon Summary");
     }
 
     // 오름차순 정렬과 커서 ------------------------------------------------------
@@ -906,17 +926,6 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
                 .items();
     }
 
-    /** GetSaleOpeningSoonShowsUseCase와 같은 호출이다 — 배너는 판매 시작 임박순 오픈 예정 목록의 첫 장이다. */
-    private List<Show> saleOpeningSoonBanner() {
-        return showQuerydslRepository
-                .findSaleOpeningSoonPage(
-                        new SaleOpeningSoonSearchParam(null, null, null, null, null, null, null, null),
-                        null,
-                        10,
-                        ShowSort.SALE_START_APPROACHING)
-                .items();
-    }
-
     private CursorPage<Show, ShowCursor> findSaleOpeningSoonPage(
             final SaleOpeningSoonSearchParam param, final int size, final ShowSort sort) {
         return showQuerydslRepository.findSaleOpeningSoonPage(param, venueIdsOf(param.region()), size, sort);
@@ -952,7 +961,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
         return show;
     }
 
-    /** 한 공연에 장르를 여러 개 붙인다. 목록 query가 장르 join으로 늘어난 행을 접는지 확인하기 위한 fixture다. */
+    /** 한 공연에 장르를 여러 개 붙인다. 카테고리·장르 EXISTS 조건을 확인하기 위한 fixture다. */
     private void attachGenres(final Show show, final String... genreNames) {
         final Category category = new Category("CAT-" + show.getId(), "카테고리");
         entityManager.persist(category);
