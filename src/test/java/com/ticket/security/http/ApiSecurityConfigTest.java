@@ -7,10 +7,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.stream.Stream;
+
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -94,27 +99,21 @@ class ApiSecurityConfigTest {
                         .isNull());
     }
 
-    @Test
-    void 일반_api는_유효하지_않은_internal_auth_token이면_401을_반환한다() throws Exception {
-        Mockito.when(accessTokenReader.authenticate("not-a-valid-token"))
-                .thenThrow(new AuthException(SecurityErrorCode.E1000, JwtAccessTokenCodec.INVALID_MESSAGE));
-
-        mockMvc.perform(get("/api/v1/private-test").header("Authorization", "Bearer not-a-valid-token"))
-                .andExpect(status().isUnauthorized());
+    static Stream<Arguments> 무효_만료_형식오류_Authorization_header() {
+        return Stream.of(
+                Arguments.of("Bearer not-a-valid-token", JwtAccessTokenCodec.INVALID_MESSAGE),
+                Arguments.of("Bearer expired-token", JwtAccessTokenCodec.EXPIRED_MESSAGE),
+                Arguments.of("Basic access-token", JwtAccessTokenCodec.INVALID_MESSAGE));
     }
 
-    @Test
-    void 만료된_token이면_보호_api가_401을_반환한다() throws Exception {
-        Mockito.when(accessTokenReader.authenticate("expired-token"))
-                .thenThrow(new AuthException(SecurityErrorCode.E1000, JwtAccessTokenCodec.EXPIRED_MESSAGE));
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("무효_만료_형식오류_Authorization_header")
+    void 토큰이_무효거나_만료됐거나_형식이_잘못되면_보호_api가_401을_반환한다(final String authorization, final String reason)
+            throws Exception {
+        Mockito.when(accessTokenReader.authenticate(Mockito.anyString()))
+                .thenThrow(new AuthException(SecurityErrorCode.E1000, reason));
 
-        mockMvc.perform(get("/api/v1/private-test").header(HttpHeaders.AUTHORIZATION, "Bearer expired-token"))
-                .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    void Authorization_header_형식이_잘못되면_보호_api가_401을_반환한다() throws Exception {
-        mockMvc.perform(get("/api/v1/private-test").header(HttpHeaders.AUTHORIZATION, "Basic access-token"))
+        mockMvc.perform(get("/api/v1/private-test").header(HttpHeaders.AUTHORIZATION, authorization))
                 .andExpect(status().isUnauthorized());
     }
 
