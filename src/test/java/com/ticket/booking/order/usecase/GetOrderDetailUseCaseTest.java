@@ -60,6 +60,8 @@ class GetOrderDetailUseCaseTest {
         assertThat(output.tickets().count()).isEqualTo(1);
         assertThat(output.tickets().seats().getFirst().label()).isEqualTo("1F A구역 10열 7번");
         assertThat(output.tickets().seats().getFirst().gradeCode()).isEqualTo("VIP");
+        // show를 다시 조회하지 않고 주문이 생성 시점에 남긴 snapshot만 쓴다(ADR 0005).
+        assertThat(output.tickets().seats().getFirst().price()).isEqualByComparingTo("120000");
         assertThat(output.remainingSeconds()).isEqualTo(600L);
     }
 
@@ -79,18 +81,6 @@ class GetOrderDetailUseCaseTest {
                 .containsExactly(501L, 502L);
         assertThat(output.price().ticketAmount()).isEqualByComparingTo("220000");
         assertThat(output.price().totalAmount()).isEqualByComparingTo("220000");
-    }
-
-    @Test
-    void show_값이_바뀌어도_이미_만든_주문_상세는_바뀌지_않는다() {
-        // Order/OrderSeat가 생성 시점에 남긴 snapshot만 쓰므로 show를 다시 조회하지 않는다.
-        when(orderRepository.findDetailByOrderKeyAndMemberId("order-key", 1L)).thenReturn(Optional.of(order()));
-        when(memberLookupApi.getProfile(1L)).thenReturn(new MemberSnapshot(1L, "홍길동", "user@example.com"));
-
-        GetOrderDetailUseCase.Output output = useCase.execute(new OrderKeyInput("order-key", 1L));
-
-        assertThat(output.show().title()).isEqualTo("뮤지컬");
-        assertThat(output.tickets().seats().getFirst().price()).isEqualByComparingTo("120000");
     }
 
     @Test

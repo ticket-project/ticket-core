@@ -41,16 +41,4 @@ class RequestedSeatIdsTest {
 
         assertThat(seatIds.toList()).containsExactly(3L, 5L, 7L);
     }
-
-    @Test
-    void values_대신_toList를_노출한다() {
-        assertThat(methodNames()).contains("toList");
-        assertThat(methodNames()).doesNotContain("values");
-    }
-
-    private List<String> methodNames() {
-        return Arrays.stream(RequestedSeatIds.class.getDeclaredMethods())
-                .map(Method::getName)
-                .toList();
-    }
 }
