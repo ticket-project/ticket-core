@@ -49,10 +49,10 @@ class MemberAccountServiceTest {
     }
 
     @Test
-    void 활성_확인은_없는_회원이면_찾을_수_없다는_실패를_낸다() {
+    void 활성_확인은_없는_회원이면_비어_있다() {
         when(memberRepository.findByIdAndDeletedAtIsNull(99L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service().getActiveIdentity(99L)).isInstanceOf(NotFoundException.class);
+        assertThat(service().findActiveIdentity(99L)).isEmpty();
     }
 
     @Test
@@ -61,7 +61,7 @@ class MemberAccountServiceTest {
         ReflectionTestUtils.setField(member, "id", 42L);
         when(memberRepository.findByIdAndDeletedAtIsNull(42L)).thenReturn(Optional.of(member));
 
-        assertThat(service().getActiveIdentity(42L)).isEqualTo(new AuthenticatedMember(42L, "MEMBER"));
+        assertThat(service().findActiveIdentity(42L)).contains(new AuthenticatedMember(42L, "MEMBER"));
     }
 
     @Test
