@@ -135,7 +135,9 @@ class TwoInstanceE2ETest {
     /** 로그인 시작(A) → 제공자 콜백(B) → 일회용 코드 교환(A) → 재발급(B) → 로그아웃(A) → 재발급(B) 거절. */
     @Test
     void 로그인_단계마다_다른_서버로_가도_로그인과_로그아웃이_된다() throws Exception {
-        final HttpResponse<String> authorize = send(a, get("/api/v1/auth/oauth2/authorize/kakao"));
+        // 브라우저가 FE 화면에서 로그인을 시작한 것처럼 Origin을 보낸다. 고른 FE 주소가 암호화 쿠키에 실려 B의 콜백까지 가는지 본다.
+        final HttpResponse<String> authorize =
+                send(a, get("/api/v1/auth/oauth2/authorize/kakao").header("Origin", FRONTEND_ORIGIN));
         assertThat(authorize.statusCode()).isEqualTo(302);
         final String state = UriComponentsBuilder.fromUriString(location(authorize))
                 .build()
