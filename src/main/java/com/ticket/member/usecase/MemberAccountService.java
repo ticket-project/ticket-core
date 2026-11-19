@@ -38,9 +38,8 @@ public class MemberAccountService implements MemberAccountApi {
 
     @Override
     @Transactional(readOnly = true)
-    public AuthenticatedMember getActiveIdentity(final long memberId) {
-        final Member member = findActive(memberId);
-        return identityOf(member);
+    public Optional<AuthenticatedMember> findActiveIdentity(final long memberId) {
+        return memberRepository.findByIdAndDeletedAtIsNull(memberId).map(this::identityOf);
     }
 
     @Override

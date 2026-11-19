@@ -15,7 +15,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.ticket.member.api.AuthenticatedMember;
 import com.ticket.member.api.MemberAccountApi;
-import com.ticket.member.exception.MemberNotFoundException;
 import com.ticket.security.exception.AuthException;
 import com.ticket.security.exception.SecurityErrorCode;
 import com.ticket.security.jwt.JwtAuthTokenIssuer;
@@ -44,13 +43,13 @@ class ExchangeOAuth2TokenUseCaseTest {
                 new IssuedAuthTokens("access-token-value", "refresh-token-value", "Bearer", 1800L, 1209600L, 7L);
 
         when(oauth2AuthCodeStore.consumeCode("oauth-code")).thenReturn(Optional.of(7L));
-        when(memberAccountApi.getActiveIdentity(7L)).thenReturn(member);
+        when(memberAccountApi.findActiveIdentity(7L)).thenReturn(Optional.of(member));
         when(authTokenIssuer.issueTokens(1L, "MEMBER")).thenReturn(response);
 
         assertThat(useCase.execute(new ExchangeOAuth2TokenUseCase.Input("oauth-code")))
                 .isSameAs(response);
         verify(oauth2AuthCodeStore).consumeCode("oauth-code");
-        verify(memberAccountApi).getActiveIdentity(7L);
+        verify(memberAccountApi).findActiveIdentity(7L);
         verify(authTokenIssuer).issueTokens(1L, "MEMBER");
     }
 
@@ -66,7 +65,7 @@ class ExchangeOAuth2TokenUseCaseTest {
     @Test
     void withdrawn_member_cannot_exchange_code() {
         when(oauth2AuthCodeStore.consumeCode("oauth-code")).thenReturn(Optional.of(7L));
-        when(memberAccountApi.getActiveIdentity(7L)).thenThrow(new MemberNotFoundException());
+        when(memberAccountApi.findActiveIdentity(7L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> useCase.execute(new ExchangeOAuth2TokenUseCase.Input("oauth-code")))
                 .isInstanceOf(AuthException.class)

@@ -15,7 +15,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.ticket.member.api.AuthenticatedMember;
 import com.ticket.member.api.MemberAccountApi;
-import com.ticket.member.exception.MemberNotFoundException;
 import com.ticket.security.exception.AuthException;
 import com.ticket.security.exception.SecurityErrorCode;
 import com.ticket.security.jwt.JwtAuthTokenIssuer;
@@ -46,13 +45,13 @@ class RefreshAuthTokenUseCaseTest {
 
         AuthRefreshToken refreshToken = new AuthRefreshToken("refresh-token");
         when(refreshTokenStore.consume(refreshToken)).thenReturn(Optional.of(3L));
-        when(memberAccountApi.getActiveIdentity(3L)).thenReturn(member);
+        when(memberAccountApi.findActiveIdentity(3L)).thenReturn(Optional.of(member));
         when(authTokenIssuer.issueTokens(1L, "MEMBER")).thenReturn(response);
 
         assertThat(useCase.execute(new RefreshAuthTokenUseCase.Input(refreshToken)))
                 .isSameAs(response);
         verify(refreshTokenStore).consume(refreshToken);
-        verify(memberAccountApi).getActiveIdentity(3L);
+        verify(memberAccountApi).findActiveIdentity(3L);
         verify(authTokenIssuer).issueTokens(1L, "MEMBER");
     }
 
@@ -70,7 +69,7 @@ class RefreshAuthTokenUseCaseTest {
     void withdrawn_member_cannot_refresh_tokens() {
         AuthRefreshToken refreshToken = new AuthRefreshToken("refresh-token");
         when(refreshTokenStore.consume(refreshToken)).thenReturn(Optional.of(3L));
-        when(memberAccountApi.getActiveIdentity(3L)).thenThrow(new MemberNotFoundException());
+        when(memberAccountApi.findActiveIdentity(3L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> useCase.execute(new RefreshAuthTokenUseCase.Input(refreshToken)))
                 .isInstanceOf(AuthException.class)

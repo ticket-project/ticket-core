@@ -39,7 +39,7 @@ class MemberModuleTests {
 
     @Test
     void 계정_연산마다_읽기와_쓰기_트랜잭션을_구분한다() throws NoSuchMethodException {
-        assertThat(transactionAttribute(MemberAccountService.class, "getActiveIdentity", long.class)
+        assertThat(transactionAttribute(MemberAccountService.class, "findActiveIdentity", long.class)
                         .isReadOnly())
                 .isTrue();
         assertThat(transactionAttribute(MemberAccountService.class, "withdraw", long.class)
