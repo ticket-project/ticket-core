@@ -4,17 +4,13 @@ locals {
   cloudflare_zone_id = "b8640dfdbff79e01ea5bd35eb1d5ace7" # oneticket.site
 
   # off_ip: 옛 EC2(꺼 둠) 주소. 2026-11-16 ECS로 바꾸기 전 값이다.
+  # 처음에는 손으로 만든 레코드를 import 블록으로 가져왔다. 2026-11-19 켜기 apply가 A → CNAME 교체 중(지운 뒤 만들기 전) 끊겨 세 레코드가
+  # 모두 사라졌고 옛 ID로 import가 실패했다. 그 뒤로 레코드는 Terraform이 만들고 상태로만 관리한다.
   dns_records = {
-    apex        = { id = "0e7ff60a9f0d3f9c5a0c630490a6b1f5", name = "oneticket.site", off_ip = "52.78.178.36", proxied = false }
-    queue       = { id = "fd6cb9ec8f43dfab3292e5da7d244d88", name = "queue.oneticket.site", off_ip = "13.124.84.53", proxied = false }
-    queue_state = { id = "21ad4fdd9fdc44d3a1dcea46cc5313ce", name = "queue-state.oneticket.site", off_ip = "13.124.84.53", proxied = true } # /state 캐시
+    apex        = { name = "oneticket.site", off_ip = "52.78.178.36", proxied = false }
+    queue       = { name = "queue.oneticket.site", off_ip = "13.124.84.53", proxied = false }
+    queue_state = { name = "queue-state.oneticket.site", off_ip = "13.124.84.53", proxied = true } # /state 캐시
   }
-}
-
-import {
-  for_each = local.dns_records
-  to       = cloudflare_dns_record.this[each.key]
-  id       = "${local.cloudflare_zone_id}/${each.value.id}"
 }
 
 resource "cloudflare_dns_record" "this" {
