@@ -6,25 +6,31 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ticket.booking.OrderTerminated;
 import com.ticket.booking.exception.BookingErrorCode;
 import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.order.domain.Order;
 import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.order.domain.OrderState;
+import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 
 @ExtendWith(MockitoExtension.class)
 @SuppressWarnings("NonAsciiCharacters")
@@ -33,14 +39,17 @@ class CancelOrderUseCaseTest {
     private OrderRepository orderRepository;
 
     @Mock
-    private OrderTerminationService orderTerminationService;
+    private PerformanceSeatRepository performanceSeatRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     private final Clock fixedClock = Clock.fixed(Instant.parse("2026-03-15T01:00:00Z"), ZoneId.of("Asia/Seoul"));
     private CancelOrderUseCase service;
 
     @BeforeEach
     void setUp() {
-        service = new CancelOrderUseCase(orderRepository, orderTerminationService, fixedClock);
+        service = new CancelOrderUseCase(orderRepository, performanceSeatRepository, eventPublisher, fixedClock);
     }
 
     @Test
@@ -53,16 +62,28 @@ class CancelOrderUseCaseTest {
     }
 
     @Test
-    void 취소_요청이면_고정_Clock_시간으로_주문을_취소한다() {
+    void 취소하면_좌석_임대를_풀고_모든_좌석을_담은_종료_이벤트를_낸다() {
         final Order order = createOrder(10L, 100L, "hold-key");
+        order.addOrderSeat(501L, 42L, BigDecimal.TEN, "R", "R석", "1F 가구역 A열 1번");
+        order.addOrderSeat(502L, 43L, BigDecimal.TEN, "R", "R석", "1F 가구역 A열 2번");
         final LocalDateTime expectedNow = LocalDateTime.of(2026, 3, 15, 10, 0);
         when(orderRepository.findByOrderKeyAndMemberIdForUpdate("order-key", 1L))
                 .thenReturn(Optional.of(order));
 
         service.execute(new OrderKeyInput("order-key", 1L));
 
-        verify(orderRepository).findByOrderKeyAndMemberIdForUpdate("order-key", 1L);
-        verify(orderTerminationService).cancel(order, expectedNow);
+        assertThat(order.getStatus()).isEqualTo(OrderState.CANCELED);
+        // 취소는 좌석 임대를 같은 트랜잭션에서 바로 푼다(ADR 0023).
+        verify(performanceSeatRepository).endLease(Set.of(501L, 502L), "hold-key", expectedNow);
+        final ArgumentCaptor<OrderTerminated> captor = ArgumentCaptor.forClass(OrderTerminated.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        final OrderTerminated event = captor.getValue();
+        assertThat(event.orderId()).isEqualTo(10L);
+        assertThat(event.memberId()).isEqualTo(1L);
+        assertThat(event.holdKey()).isEqualTo("hold-key");
+        assertThat(event.performanceSeatIds()).isEqualTo(Set.of(501L, 502L));
+        assertThat(event.reason()).isEqualTo("CANCELED");
+        assertThat(event.occurredAt()).isEqualTo(fixedClock.instant());
     }
 
     @Test
@@ -85,7 +106,7 @@ class CancelOrderUseCaseTest {
                 .isInstanceOf(BookingException.class)
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E5002);
 
-        verifyNoInteractions(orderTerminationService);
+        verifyNoInteractions(performanceSeatRepository, eventPublisher);
     }
 
     /** 만료 시각이 지난 PENDING은 청소 전이어도 이미 끝난 주문이다. 취소로 바꾸지 않고 청소가 EXPIRED로 바꾼다. */
@@ -107,7 +128,7 @@ class CancelOrderUseCaseTest {
                 .isInstanceOf(BookingException.class)
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E5002);
 
-        verifyNoInteractions(orderTerminationService);
+        verifyNoInteractions(performanceSeatRepository, eventPublisher);
     }
 
     private Order createOrder(final Long id, final Long performanceId, final String holdKey) {
