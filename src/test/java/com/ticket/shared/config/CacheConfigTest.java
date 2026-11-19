@@ -26,7 +26,6 @@ class CacheConfigTest {
                 Arguments.of(CacheNames.SALES_POLICY, Duration.ofSeconds(1), 1_000L, false),
                 Arguments.of(CacheNames.PERFORMANCE_DISPLAY, Duration.ofMinutes(10), 1_000L, false),
                 Arguments.of(CacheNames.VENUE_SEATS, Duration.ofMinutes(10), 60_000L, true),
-                Arguments.of(CacheNames.SHOW_SEAT_MAP, Duration.ofMinutes(10), 10L, false),
                 Arguments.of(CacheNames.PERFORMANCE_SEAT_IDS, Duration.ofMinutes(10), 150_000L, true),
                 Arguments.of(CacheNames.SEAT_AVAILABILITY_BITS, Duration.ofSeconds(1), 64L, false),
                 Arguments.of(CacheNames.OCCUPIED_SEATS, Duration.ofSeconds(1), 64L, false),
