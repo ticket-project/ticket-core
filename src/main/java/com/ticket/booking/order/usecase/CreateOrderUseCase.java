@@ -101,12 +101,7 @@ public class CreateOrderUseCase {
 
         // 2. 본인이 선택 중인 좌석만 선점한다(Redis). 본인 선택 확인과 선점은 저장소 스크립트 하나라 좌석 락이 없다.
         final Duration holdDuration = preflight.policy().holdDuration();
-        final Hold hold;
-        try {
-            hold = holdSeats(input, requestedSeatIds, holdDuration, now);
-        } catch (final BookingException exception) {
-            throw pendingOrderErrorIfStarted(input, exception);
-        }
+        final Hold hold = holdSeats(input, requestedSeatIds, holdDuration, now);
 
         // 3. PENDING 주문을 만든다(DB 한 트랜잭션). 실패하면 2의 선점을 되돌린다.
         final String orderKey;
@@ -165,22 +160,17 @@ public class CreateOrderUseCase {
             // 같은 회원의 다른 주문 생성이 이 좌석을 먼저 잡았다(더블클릭 등). 그 주문이 진행 중이거나 이미 끝났어도 진행 중 주문 오류로 답한다.
             case HELD_BY_SAME_MEMBER -> throw new BookingException(BookingErrorCode.E5004);
             case NOT_SELECTED -> {
+                // 같은 회원·회차의 PENDING 주문이 있으면 앞 주문의 후처리가 선택을 지운 것이다. 진행 중 주문 오류로 답한다.
+                // 후처리는 앞 주문이 커밋된 뒤에만 도므로 실패한 요청에서만 DB를 한 번 더 읽는다.
+                if (orderRepository.existsPendingByMemberIdAndPerformanceId(input.memberId(), input.performanceId())) {
+                    throw new BookingException(BookingErrorCode.E5004);
+                }
                 // 선택 시간이 지나 풀렸으면 E4007, 아니면 E4006을 던진다. 그사이 다시 모두 선택돼 있으면 E4006 그대로다.
                 seatSelectionService.requireSelectedBy(
                         input.performanceId(), input.memberId(), requestedSeatIds.toList());
                 throw new BookingException(BookingErrorCode.E4006);
             }
         };
-    }
-
-    /** 본인 선택 확인에 실패했는데 같은 회원·회차의 PENDING 주문이 있으면 진행 중 주문 오류로 바꾼다. 앞 주문의 후처리가 선택을 지운 경우다. 실패한 요청에서만 DB를 한 번 더 읽는다. */
-    private BookingException pendingOrderErrorIfStarted(final Input input, final BookingException exception) {
-        final BookingErrorCode code = exception.getErrorCode();
-        if ((code == BookingErrorCode.E4006 || code == BookingErrorCode.E4007)
-                && orderRepository.existsPendingByMemberIdAndPerformanceId(input.memberId(), input.performanceId())) {
-            return new BookingException(BookingErrorCode.E5004);
-        }
-        return exception;
     }
 
     /**
