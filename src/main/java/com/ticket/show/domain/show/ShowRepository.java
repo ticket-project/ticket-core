@@ -1,14 +1,11 @@
 package com.ticket.show.domain.show;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.jspecify.annotations.Nullable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -38,35 +35,27 @@ public interface ShowRepository extends Repository<Show, Long> {
         if (showIds.isEmpty()) {
             return Map.of();
         }
-        final Map<Long, List<String>> genreNames = new LinkedHashMap<>();
-        for (final ShowGenreName row : findGenreNameRows(showIds)) {
-            final String name = row.getGenreName();
-            if (name != null) {
-                genreNames
-                        .computeIfAbsent(row.getShowId(), key -> new ArrayList<>())
-                        .add(name);
-            }
-        }
-        return genreNames;
+        return findGenreNameRows(showIds).stream()
+                .collect(Collectors.groupingBy(
+                        ShowGenreName::getShowId,
+                        Collectors.mapping(ShowGenreName::getGenreName, Collectors.toList())));
     }
 
     /**
      * Genre는 Show와 다른 aggregate라 {@code ShowGenre}의 {@code genreId} scalar로만 연결된다 — 연관관계 경로 탐색 대신 명시적 join JPQL을
-     * 쓴다({@code GenreRepository}와 같은 방식).
+     * 쓴다({@code GenreRepository}와 같은 방식). {@code genres.name}은 NOT NULL이다.
      */
     @Query("""
-            SELECT s.id AS showId, g.name AS genreName
-            FROM Show s
-            LEFT JOIN ShowGenre sg ON sg.showId = s.id
-            LEFT JOIN Genre g ON g.id = sg.genreId
-            WHERE s.id IN :showIds
+            SELECT sg.showId AS showId, g.name AS genreName
+            FROM ShowGenre sg
+            JOIN Genre g ON g.id = sg.genreId
+            WHERE sg.showId IN :showIds
             """)
     List<ShowGenreName> findGenreNameRows(@Param("showIds") List<Long> showIds);
 
     interface ShowGenreName {
         Long getShowId();
 
-        @Nullable
         String getGenreName();
     }
 }
