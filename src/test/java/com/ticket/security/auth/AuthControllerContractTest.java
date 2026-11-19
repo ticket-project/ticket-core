@@ -65,7 +65,7 @@ class AuthControllerContractTest {
     void 리프레시_API는_성공_응답과_refresh_cookie를_내린다() throws Exception {
         when(refreshAuthTokenUseCase.execute(any(RefreshAuthTokenUseCase.Input.class)))
                 .thenReturn(
-                        new IssuedAuthTokens("new-access-token", "new-refresh-token", "Bearer", 1800L, 1209600L, 1L));
+                        new IssuedAuthTokens("new-access-token", "new-refresh-token", 1800L, 1209600L, 1L));
 
         mockMvc.perform(post("/api/v1/auth/refresh").cookie(new MockCookie("refresh_token", "refresh-token")))
                 .andExpect(status().isOk())
@@ -90,7 +90,7 @@ class AuthControllerContractTest {
     void OAuth2_token_API는_성공_응답과_refresh_cookie를_내린다() throws Exception {
         when(exchangeOAuth2TokenUseCase.execute(any(ExchangeOAuth2TokenUseCase.Input.class)))
                 .thenReturn(new IssuedAuthTokens(
-                        "oauth-access-token", "oauth-refresh-token", "Bearer", 1800L, 1209600L, 7L));
+                        "oauth-access-token", "oauth-refresh-token", 1800L, 1209600L, 7L));
 
         mockMvc.perform(post("/api/v1/auth/oauth2/token")
                         .contentType(MediaType.APPLICATION_JSON)

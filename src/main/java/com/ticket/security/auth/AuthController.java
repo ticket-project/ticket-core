@@ -31,6 +31,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Tag(name = "인증(Auth)", description = "토큰 재발급, 로그아웃, 소셜 로그인 관련 API")
 public class AuthController {
+    /** 응답 본문의 tokenType이다. access token은 늘 Bearer로 쓴다. */
+    private static final String TOKEN_TYPE = "Bearer";
+
     private final RefreshAuthTokenUseCase refreshAuthTokenUseCase;
     private final ExchangeOAuth2TokenUseCase exchangeOAuth2TokenUseCase;
     private final LogoutUseCase logoutUseCase;
@@ -110,7 +113,7 @@ public class AuthController {
             final IssuedAuthTokens tokens, final HttpServletResponse response) {
         RefreshTokenCookieWriter.addRefreshTokenCookie(response, tokens.refreshToken(), tokens.refreshTokenExpiresIn());
         return ApiResponse.success(
-                new TokenResponse(tokens.accessToken(), tokens.tokenType(), tokens.expiresIn(), tokens.memberId()));
+                new TokenResponse(tokens.accessToken(), TOKEN_TYPE, tokens.expiresIn(), tokens.memberId()));
     }
 
     /**

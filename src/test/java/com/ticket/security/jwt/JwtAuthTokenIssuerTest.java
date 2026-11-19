@@ -39,7 +39,6 @@ class JwtAuthTokenIssuerTest {
 
         assertThat(result.accessToken()).isEqualTo("access-token");
         assertThat(result.refreshToken()).isEqualTo("refresh-token");
-        assertThat(result.tokenType()).isEqualTo("Bearer");
         assertThat(result.expiresIn()).isEqualTo(1800L);
         assertThat(result.memberId()).isEqualTo(7L);
     }

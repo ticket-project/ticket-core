@@ -10,7 +10,6 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class JwtAuthTokenIssuer {
-    private static final String TOKEN_TYPE_BEARER = "Bearer";
     private final JwtAccessTokenCodec jwtAccessTokenCodec;
     private final JwtProperties jwtProperties;
     private final RedisRefreshTokenStore refreshTokenStore;
@@ -23,7 +22,6 @@ public class JwtAuthTokenIssuer {
         return new IssuedAuthTokens(
                 accessToken,
                 refreshToken,
-                TOKEN_TYPE_BEARER,
                 jwtProperties.getAccessTokenExpirationSeconds(),
                 refreshTokenExpiresIn,
                 memberId);
