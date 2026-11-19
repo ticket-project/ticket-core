@@ -30,9 +30,6 @@ class MemberAccountServiceSocialAccountTest {
     @Mock
     private MemberRepository memberRepository;
 
-    @Mock
-    private SocialIdentity userInfo;
-
     @InjectMocks
     private MemberAccountService memberAccountService;
 
@@ -41,7 +38,7 @@ class MemberAccountServiceSocialAccountTest {
         // given
         Member member = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
         member.addSocialAccount(SocialProvider.KAKAO, "social-1");
-        socialProviderAndId("social-1");
+        final SocialIdentity userInfo = kakao("social-1", null, null);
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
                 .thenReturn(Optional.of(member));
         // when
@@ -55,7 +52,7 @@ class MemberAccountServiceSocialAccountTest {
     void 같은_이메일의_기존회원에_같은_제공자_연결이_없으면_소셜계정을_추가한다() {
         // given
         Member existingMember = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
-        socialUserWithEmail("social-1", " user@example.com ");
+        final SocialIdentity userInfo = kakao("social-1", " user@example.com ", null);
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
                 .thenReturn(Optional.empty());
         when(memberRepository.findByEmailAndDeletedAtIsNull("user@example.com"))
@@ -81,7 +78,7 @@ class MemberAccountServiceSocialAccountTest {
         // given
         Member existingMember = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
         existingMember.addSocialAccount(SocialProvider.KAKAO, "social-1");
-        socialUserWithEmail("social-1", "user@example.com");
+        final SocialIdentity userInfo = kakao("social-1", "user@example.com", null);
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
                 .thenReturn(Optional.empty());
         when(memberRepository.findByEmailAndDeletedAtIsNull("user@example.com"))
@@ -99,7 +96,7 @@ class MemberAccountServiceSocialAccountTest {
         // given
         Member existingMember = Member.createSocialMember("user@example.com", "사용자", Role.MEMBER);
         existingMember.addSocialAccount(SocialProvider.KAKAO, "other-social");
-        socialUserWithEmail("social-1", "user@example.com");
+        final SocialIdentity userInfo = kakao("social-1", "user@example.com", null);
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
                 .thenReturn(Optional.empty());
         when(memberRepository.findByEmailAndDeletedAtIsNull("user@example.com"))
@@ -118,7 +115,7 @@ class MemberAccountServiceSocialAccountTest {
         existingMember
                 .addSocialAccount(SocialProvider.KAKAO, "old-social")
                 .withdraw(java.time.LocalDateTime.of(2026, 3, 15, 10, 0));
-        socialUserWithEmail("social-1", "user@example.com");
+        final SocialIdentity userInfo = kakao("social-1", "user@example.com", null);
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
                 .thenReturn(Optional.empty());
         when(memberRepository.findByEmailAndDeletedAtIsNull("user@example.com"))
@@ -135,7 +132,7 @@ class MemberAccountServiceSocialAccountTest {
     @Test
     void 기존회원이_없으면_이메일과_이름을_정규화해_소셜회원을_생성한다() {
         // given
-        socialUserWithEmailAndName("social-1", " User@Example.com ", " 사용자 ");
+        final SocialIdentity userInfo = kakao("social-1", " User@Example.com ", " 사용자 ");
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
                 .thenReturn(Optional.empty());
         when(memberRepository.findByEmailAndDeletedAtIsNull("user@example.com")).thenReturn(Optional.empty());
@@ -158,7 +155,7 @@ class MemberAccountServiceSocialAccountTest {
     @Test
     void 이메일과_이름이_없으면_제공자기반_대체값으로_생성한다() {
         // given
-        socialUserWithEmailAndName("social-1", " ", null);
+        final SocialIdentity userInfo = kakao("social-1", " ", null);
         when(memberRepository.findActiveBySocialAccount(SocialProvider.KAKAO, "social-1"))
                 .thenReturn(Optional.empty());
         when(memberRepository.findByEmailAndDeletedAtIsNull("kakao_social-1@social.ticket"))
@@ -187,21 +184,8 @@ class MemberAccountServiceSocialAccountTest {
         verify(memberRepository, never()).findByEmailAndDeletedAtIsNull("victim@example.com");
     }
 
-    private void socialProviderAndId(final String providerId) {
-        when(userInfo.provider()).thenReturn(SocialProvider.KAKAO);
-        when(userInfo.providerId()).thenReturn(providerId);
-    }
-
-    private void socialUserWithEmailAndName(final String providerId, final String email, final String name) {
-        socialProviderAndId(providerId);
-        when(userInfo.email()).thenReturn(email);
-        when(userInfo.isEmailVerified()).thenReturn(true);
-        when(userInfo.name()).thenReturn(name);
-    }
-
-    private void socialUserWithEmail(final String providerId, final String email) {
-        socialProviderAndId(providerId);
-        when(userInfo.email()).thenReturn(email);
-        when(userInfo.isEmailVerified()).thenReturn(true);
+    /** provider가 이메일을 검증한 카카오 신원이다. */
+    private static SocialIdentity kakao(final String providerId, final String email, final String name) {
+        return new SocialIdentity(SocialProvider.KAKAO, providerId, email, true, name);
     }
 }

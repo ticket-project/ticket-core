@@ -69,17 +69,9 @@ class AuthControllerContractTest {
 
         mockMvc.perform(post("/api/v1/auth/refresh").cookie(new MockCookie("refresh_token", "refresh-token")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.result").value("SUCCESS"))
-                .andExpect(jsonPath("$.data.accessToken").value("new-access-token"))
-                .andExpect(jsonPath("$.data.tokenType").value("Bearer"))
-                .andExpect(jsonPath("$.data.memberId").value(1))
                 .andExpect(header().string(
                                 "Set-Cookie", org.hamcrest.Matchers.containsString("refresh_token=new-refresh-token")))
-                .andExpect(jsonPath("$.error").isEmpty())
                 // 본문은 글자 단위로 고정한다. refresh token은 HttpOnly 쿠키로만 나가고 본문에 실리면 안 된다.
-                .andExpect(jsonPath("$.data.refreshToken").doesNotExist())
-                .andExpect(content()
-                        .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("new-refresh-token"))))
                 .andExpect(
                         content()
                                 .string(
@@ -100,17 +92,9 @@ class AuthControllerContractTest {
                                 }
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.result").value("SUCCESS"))
-                .andExpect(jsonPath("$.data.accessToken").value("oauth-access-token"))
-                .andExpect(jsonPath("$.data.tokenType").value("Bearer"))
-                .andExpect(jsonPath("$.data.memberId").value(7))
                 .andExpect(header().string(
                                 "Set-Cookie",
                                 org.hamcrest.Matchers.containsString("refresh_token=oauth-refresh-token")))
-                .andExpect(jsonPath("$.error").isEmpty())
-                .andExpect(jsonPath("$.data.refreshToken").doesNotExist())
-                .andExpect(content()
-                        .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("oauth-refresh-token"))))
                 .andExpect(
                         content()
                                 .string(
@@ -125,10 +109,7 @@ class AuthControllerContractTest {
 
         mockMvc.perform(post("/api/v1/auth/logout").cookie(new MockCookie("refresh_token", "refresh-token")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.result").value("SUCCESS"))
-                .andExpect(jsonPath("$.data").isEmpty())
                 .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("Max-Age=0")))
-                .andExpect(jsonPath("$.error").isEmpty())
                 // data는 null이 아니라 빈 객체다. FE가 보는 모양이라 글자 단위로 고정한다.
                 .andExpect(content().string("{\"data\":{},\"error\":null,\"result\":\"SUCCESS\"}"));
     }
