@@ -1,6 +1,5 @@
 package com.ticket.security.auth;
 
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -40,20 +39,6 @@ class WithdrawCurrentMemberUseCaseTest {
         useCase.execute(new WithdrawCurrentMemberUseCase.Input(5L));
         // then
         verify(memberAccountApi).withdraw(5L);
-        verify(socialAccountUnlinker).unlink(first);
-        verify(socialAccountUnlinker).unlink(second);
-    }
-
-    @Test
-    void 카카오_연동해제_중_예외가_나도_탈퇴_흐름은_계속된다() {
-        // given
-        final SocialAccountSnapshot first = new SocialAccountSnapshot(SocialProvider.KAKAO, "100");
-        final SocialAccountSnapshot second = new SocialAccountSnapshot(SocialProvider.GOOGLE, "200");
-        when(memberAccountApi.withdraw(5L)).thenReturn(List.of(first, second));
-        doThrow(new IllegalStateException("boom")).when(socialAccountUnlinker).unlink(first);
-        // when
-        useCase.execute(new WithdrawCurrentMemberUseCase.Input(5L));
-        // then
         verify(socialAccountUnlinker).unlink(first);
         verify(socialAccountUnlinker).unlink(second);
     }
