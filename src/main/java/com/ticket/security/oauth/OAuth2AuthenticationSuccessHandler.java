@@ -29,7 +29,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
             final HttpServletRequest request, final HttpServletResponse response, final Authentication authentication)
             throws IOException, ServletException {
         // CustomOAuth2UserService가 nameAttributeKey를 memberId로 지정하므로 getName()이 회원 식별자다.
-        final Long memberId = parseMemberId(authentication);
+        final Long memberId = Long.parseLong(authentication.getName());
         // 1회용 auth code 생성 (Redis, TTL 30초)
         final String authCode = oauth2AuthCodeStore.createCode(memberId);
 
@@ -41,13 +41,5 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
 
         clearAuthenticationAttributes(request);
         getRedirectStrategy().sendRedirect(request, response, targetUrl);
-    }
-
-    private Long parseMemberId(final Authentication authentication) {
-        try {
-            return Long.parseLong(authentication.getName());
-        } catch (final NumberFormatException exception) {
-            throw new IllegalStateException("인증 주체에서 회원 식별자를 읽을 수 없습니다. name=" + authentication.getName(), exception);
-        }
     }
 }
