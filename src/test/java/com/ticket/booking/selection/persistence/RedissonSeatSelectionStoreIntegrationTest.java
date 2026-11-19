@@ -6,7 +6,6 @@ import static org.mockito.Mockito.mock;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.redisson.client.codec.StringCodec;
@@ -158,5 +157,4 @@ class RedissonSeatSelectionStoreIntegrationTest extends RedisRelayTestSupport {
     private SeatStatusEvent event(final SeatStatusAction action) {
         return new SeatStatusEvent(PERFORMANCE_ID, null, SEAT_ID, action, LocalDateTime.of(2026, 3, 15, 10, 0));
     }
-
 }

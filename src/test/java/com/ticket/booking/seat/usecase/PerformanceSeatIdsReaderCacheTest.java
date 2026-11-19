@@ -12,8 +12,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
-import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.domain.PerformanceSeatIdRow;
+import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.shared.config.CacheConfig;
 
 /** 좌석 상태 요청마다 읽던 회차 좌석 전체를 회차별로 한 번만 읽는지 본다. */

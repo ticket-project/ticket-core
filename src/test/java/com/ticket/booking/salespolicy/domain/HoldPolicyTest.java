@@ -15,5 +15,4 @@ class HoldPolicyTest {
         assertThat(policy.isOverMaxSeatCount(2)).isFalse();
         assertThat(policy.isOverMaxSeatCount(3)).isTrue();
     }
-
 }

@@ -76,8 +76,8 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
     }
 
     /**
-     * 주문 상세 조회다. 좌석까지 entity graph(fetch join)로 한 번에 채워 오므로 트랜잭션 밖에서 좌석을 읽어도 lazy 초기화가 일어나지 않는다 — 여기서 좌석을 읽는 것 자체가 fetch
-     * join이 실제로 걸렸다는 검증이다. 순서는 {@code @OrderBy("id ASC")}가 fetch join SQL에 그대로 붙어 보존된다.
+     * 주문 상세 조회다. 좌석까지 entity graph(fetch join)로 한 번에 채워 오므로 트랜잭션 밖에서 좌석을 읽어도 lazy 초기화가 일어나지 않는다 — 여기서 좌석을 읽는 것 자체가
+     * fetch join이 실제로 걸렸다는 검증이다. 순서는 {@code @OrderBy("id ASC")}가 fetch join SQL에 그대로 붙어 보존된다.
      */
     @Test
     void 주문상세는_좌석까지_한번에_채워_조회한다() {
@@ -131,7 +131,8 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
 
         assertThat(first).isEqualTo("order-boundary");
         assertThat(afterBoundary).isEqualTo("order-past");
-        assertThat(inTransactionWithResult(() -> orderRepository.findExpirableForUpdateSkipLocked(now, past.getId(), 1)))
+        assertThat(inTransactionWithResult(
+                        () -> orderRepository.findExpirableForUpdateSkipLocked(now, past.getId(), 1)))
                 .isEmpty();
     }
 
@@ -196,11 +197,14 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
         canceled.cancel(LocalDateTime.now());
         inTransaction(() -> saveAll(List.of(pending, canceled)));
 
-        assertThat(orderRepository.existsByMemberIdAndPerformanceIdAndStatus(MEMBER_ID, PERFORMANCE_ID, OrderState.PENDING))
+        assertThat(orderRepository.existsByMemberIdAndPerformanceIdAndStatus(
+                        MEMBER_ID, PERFORMANCE_ID, OrderState.PENDING))
                 .isTrue();
-        assertThat(orderRepository.existsByMemberIdAndPerformanceIdAndStatus(MEMBER_ID + 1, PERFORMANCE_ID, OrderState.PENDING))
+        assertThat(orderRepository.existsByMemberIdAndPerformanceIdAndStatus(
+                        MEMBER_ID + 1, PERFORMANCE_ID, OrderState.PENDING))
                 .isFalse();
-        assertThat(orderRepository.existsByMemberIdAndPerformanceIdAndStatus(MEMBER_ID + 2, PERFORMANCE_ID, OrderState.PENDING))
+        assertThat(orderRepository.existsByMemberIdAndPerformanceIdAndStatus(
+                        MEMBER_ID + 2, PERFORMANCE_ID, OrderState.PENDING))
                 .isFalse();
     }
 

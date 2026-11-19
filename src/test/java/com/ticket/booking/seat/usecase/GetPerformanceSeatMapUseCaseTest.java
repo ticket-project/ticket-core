@@ -68,5 +68,4 @@ class GetPerformanceSeatMapUseCaseTest {
         verify(performanceLayoutApi, times(1)).getVenueLayout(10L);
         verify(performanceSeatRepository, times(1)).findAllByPerformanceId(10L);
     }
-
 }

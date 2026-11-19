@@ -28,8 +28,8 @@ import lombok.RequiredArgsConstructor;
  * 회차의 등급별 잔여석을 조회한다.
  *
  * <p><b>DB 트랜잭션을 끌고 외부 작업을 하지 않는다.</b> 예전에는 클래스 전체가 {@code @Transactional(readOnly = true)}라 Redis 점유 조회와 show 모듈 호출이
- * booking DB connection을 쥔 채로 실행됐다 — Redis나 show가 느려지면 그만큼 connection pool이 묶인다. 지금은 트랜잭션 없이 판매 정책(1초 캐시)과 좌석 편성을
- * 각각 한 번 읽고, 그 뒤에 Redis와 show를 호출한다. {@code PerformanceSeat}에는 lazy 연관이 없어 트랜잭션 밖에서 읽어도 된다.
+ * booking DB connection을 쥔 채로 실행됐다 — Redis나 show가 느려지면 그만큼 connection pool이 묶인다. 지금은 트랜잭션 없이 판매 정책(1초 캐시)과 좌석 편성을 각각 한
+ * 번 읽고, 그 뒤에 Redis와 show를 호출한다. {@code PerformanceSeat}에는 lazy 연관이 없어 트랜잭션 밖에서 읽어도 된다.
  */
 @Service
 @RequiredArgsConstructor

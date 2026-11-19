@@ -41,8 +41,7 @@ public abstract class RedisRelayTestSupport {
 
     @BeforeAll
     static void startRedis() {
-        redis = new GenericContainer<>(TestContainerImages.REDIS)
-                .withExposedPorts(REDIS_PORT);
+        redis = new GenericContainer<>(TestContainerImages.REDIS).withExposedPorts(REDIS_PORT);
         redis.start();
         final Config config = new Config();
         config.setCodec(StringCodec.INSTANCE);

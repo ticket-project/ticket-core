@@ -39,7 +39,8 @@ class GetOrderStatusUseCaseTest {
 
     @Test
     void 결제대기_주문의_남은시간을_반환한다() {
-        when(repository.findByOrderKeyAndMemberId("order-key", 1L)).thenReturn(Optional.of(order(LocalDateTime.of(2026, 3, 15, 19, 10))));
+        when(repository.findByOrderKeyAndMemberId("order-key", 1L))
+                .thenReturn(Optional.of(order(LocalDateTime.of(2026, 3, 15, 19, 10))));
 
         GetOrderStatusUseCase.Output output = useCase.execute(new OrderKeyInput("order-key", 1L));
 
@@ -71,13 +72,6 @@ class GetOrderStatusUseCaseTest {
 
     private Order order(final LocalDateTime expiresAt) {
         return new Order(
-                1L,
-                10L,
-                "order-key",
-                "hold-key",
-                expiresAt,
-                "뮤지컬",
-                LocalDateTime.of(2026, 3, 20, 19, 30),
-                "올림픽홀");
+                1L, 10L, "order-key", "hold-key", expiresAt, "뮤지컬", LocalDateTime.of(2026, 3, 20, 19, 30), "올림픽홀");
     }
 }
