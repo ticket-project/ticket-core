@@ -30,8 +30,6 @@ public class GenreController {
             @Parameter(description = "카테고리 코드 (예: CONCERT, THEATER, MUSICAL)", example = "CONCERT")
                     @RequestParam(required = false)
                     final String category) {
-        final GetGenresByCategoryUseCase.Input input = new GetGenresByCategoryUseCase.Input(category);
-        final GetGenresByCategoryUseCase.Output output = getGenresByCategoryUseCase.execute(input);
-        return ApiResponse.success(output.genres());
+        return ApiResponse.success(getGenresByCategoryUseCase.execute(category));
     }
 }
