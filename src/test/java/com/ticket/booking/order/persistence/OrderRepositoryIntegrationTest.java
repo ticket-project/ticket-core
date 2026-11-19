@@ -140,19 +140,12 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
         Order past = order("past", now.minusSeconds(1), MEMBER_ID + 11);
         inTransaction(() -> saveAll(List.of(future, alreadyConfirmed, boundary, past)));
 
-        String first = inTransactionWithResult(() -> orderRepository
-                .findNextExpirableForUpdateSkipLocked(now, 0L)
-                .orElseThrow()
-                .getOrderKey());
-        String afterBoundary = inTransactionWithResult(() -> orderRepository
-                .findNextExpirableForUpdateSkipLocked(now, boundary.getId())
-                .orElseThrow()
-                .getOrderKey());
+        String first = inTransactionWithResult(() -> nextExpirableKey(now, 0L));
+        String afterBoundary = inTransactionWithResult(() -> nextExpirableKey(now, boundary.getId()));
 
         assertThat(first).isEqualTo("order-boundary");
         assertThat(afterBoundary).isEqualTo("order-past");
-        assertThat(inTransactionWithResult(
-                        () -> orderRepository.findNextExpirableForUpdateSkipLocked(now, past.getId())))
+        assertThat(inTransactionWithResult(() -> orderRepository.findExpirableForUpdateSkipLocked(now, past.getId(), 1)))
                 .isEmpty();
     }
 
@@ -190,10 +183,7 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
         CountDownLatch releaseFirst = new CountDownLatch(1);
 
         Future<String> holder = executor.submit(() -> new TransactionTemplate(transactionManager).execute(status -> {
-            String key = orderRepository
-                    .findNextExpirableForUpdateSkipLocked(now, 0L)
-                    .orElseThrow()
-                    .getOrderKey();
+            String key = nextExpirableKey(now, 0L);
             firstLocked.countDown();
             await(releaseFirst);
             return key;
@@ -202,10 +192,7 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
         try {
             assertThat(firstLocked.await(3, TimeUnit.SECONDS)).isTrue();
 
-            String skipped = inTransactionWithResult(() -> orderRepository
-                    .findNextExpirableForUpdateSkipLocked(now, 0L)
-                    .orElseThrow()
-                    .getOrderKey());
+            String skipped = inTransactionWithResult(() -> nextExpirableKey(now, 0L));
 
             assertThat(skipped).isEqualTo("order-skip-second");
             releaseFirst.countDown();
@@ -296,6 +283,14 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
                 "show-title",
                 expiresAt.plusDays(1),
                 "venue-name");
+    }
+
+    /** 만료 청소의 한 건 폴백처럼 묶음 조회를 상한 1로 불러 첫 주문의 키를 얻는다. */
+    private String nextExpirableKey(final LocalDateTime now, final long afterOrderId) {
+        return orderRepository
+                .findExpirableForUpdateSkipLocked(now, afterOrderId, 1)
+                .getFirst()
+                .getOrderKey();
     }
 
     private void saveAll(final List<Order> orders) {
