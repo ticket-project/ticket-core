@@ -16,7 +16,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.ticket.booking.hold.domain.HoldStore;
+import com.ticket.booking.salespolicy.usecase.PerformanceSaleFinder;
 import com.ticket.booking.seat.domain.PerformanceSeat;
+import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.domain.PerformanceSeatState;
 import com.ticket.booking.seat.domain.SeatOccupancy;
 import com.ticket.booking.selection.domain.SeatSelectionStore;
@@ -27,7 +29,10 @@ import com.ticket.show.api.PerformanceSaleSnapshot;
 @SuppressWarnings("NonAsciiCharacters")
 class GetSeatAvailabilityUseCaseTest {
     @Mock
-    private SeatAvailabilitySnapshotReader seatAvailabilitySnapshotReader;
+    private PerformanceSaleFinder performanceSaleFinder;
+
+    @Mock
+    private PerformanceSeatRepository performanceSeatRepository;
 
     @Mock
     private PerformanceSaleInfoApi performanceSaleInfoApi;
@@ -43,7 +48,8 @@ class GetSeatAvailabilityUseCaseTest {
     @BeforeEach
     void setUp() {
         useCase = new GetSeatAvailabilityUseCase(
-                seatAvailabilitySnapshotReader,
+                performanceSaleFinder,
+                performanceSeatRepository,
                 performanceSaleInfoApi,
                 new SeatOccupancy(seatSelectionStore, holdStore));
     }
@@ -55,11 +61,8 @@ class GetSeatAvailabilityUseCaseTest {
                 List.of(PerformanceSeatFixture.seat(501L, 1L, 31L, PerformanceSeatState.AVAILABLE));
         PerformanceSaleSnapshot saleSnapshot = saleSnapshotWithGrade(31L, "VIP", "VIP석", 1);
 
-        when(seatAvailabilitySnapshotReader.read(10L)).thenReturn(stateRows);
-        when(performanceSaleInfoApi.getSaleSnapshot(10L, Set.of())).thenReturn(saleSnapshot);
         // seat 1은 selecting으로 점유돼 잔여석에서 빠진다. holding인 seat 2는 이 회차 좌석 목록에 없어 결과에 영향이 없다.
-        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of(1L));
-        when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of(2L));
+        stub(stateRows, saleSnapshot, Set.of(1L), Set.of(2L));
         // when
         GetSeatAvailabilityUseCase.Output output = useCase.execute(new GetSeatAvailabilityUseCase.Input(10L));
         // then
@@ -75,11 +78,7 @@ class GetSeatAvailabilityUseCaseTest {
                 PerformanceSeatFixture.seat(501L, 1L, 31L, PerformanceSeatState.AVAILABLE),
                 PerformanceSeatFixture.seat(502L, 2L, 31L, PerformanceSeatState.RESERVED));
 
-        when(seatAvailabilitySnapshotReader.read(10L)).thenReturn(stateRows);
-        when(performanceSaleInfoApi.getSaleSnapshot(10L, Set.of()))
-                .thenReturn(saleSnapshotWithGrade(31L, "VIP", "VIP석", 1));
-        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of());
-        when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
+        stub(stateRows, saleSnapshotWithGrade(31L, "VIP", "VIP석", 1), Set.of(), Set.of());
 
         final GetSeatAvailabilityUseCase.Output output = useCase.execute(new GetSeatAvailabilityUseCase.Input(10L));
 
@@ -94,11 +93,7 @@ class GetSeatAvailabilityUseCaseTest {
         final List<PerformanceSeat> stateRows =
                 List.of(PerformanceSeatFixture.seat(501L, 1L, 31L, PerformanceSeatState.RESERVED));
 
-        when(seatAvailabilitySnapshotReader.read(10L)).thenReturn(stateRows);
-        when(performanceSaleInfoApi.getSaleSnapshot(10L, Set.of()))
-                .thenReturn(saleSnapshotWithGrade(31L, "VIP", "VIP석", 1));
-        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of());
-        when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
+        stub(stateRows, saleSnapshotWithGrade(31L, "VIP", "VIP석", 1), Set.of(), Set.of());
 
         final GetSeatAvailabilityUseCase.Output output = useCase.execute(new GetSeatAvailabilityUseCase.Input(10L));
 
@@ -127,10 +122,7 @@ class GetSeatAvailabilityUseCaseTest {
                         32L,
                         new PerformanceSaleSnapshot.GradeInfo(32L, "R", "같은이름", 2, BigDecimal.valueOf(5))));
 
-        when(seatAvailabilitySnapshotReader.read(10L)).thenReturn(stateRows);
-        when(performanceSaleInfoApi.getSaleSnapshot(10L, Set.of())).thenReturn(saleSnapshot);
-        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of());
-        when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
+        stub(stateRows, saleSnapshot, Set.of(), Set.of());
         // when
         GetSeatAvailabilityUseCase.Output output = useCase.execute(new GetSeatAvailabilityUseCase.Input(10L));
         // then
@@ -140,9 +132,9 @@ class GetSeatAvailabilityUseCaseTest {
                 .containsExactlyInAnyOrder(31L, 32L);
     }
 
-    /** 회차 존재 확인과 좌석 상태 조회를 한 짧은 트랜잭션에서 끝내고, Redis·show 호출은 그 밖에서 한다. */
+    /** DB 읽기(판매 정책 캐시·좌석 편성)도 Redis·show 호출도 트랜잭션 없이 한다. use case가 트랜잭션을 열면 외부 호출이 connection을 쥔다. */
     @Test
-    void DB_읽기는_짧은_트랜잭션에서_끝내고_use_case는_트랜잭션을_열지_않는다() throws NoSuchMethodException {
+    void use_case는_트랜잭션을_열지_않는다() throws NoSuchMethodException {
         assertThat(GetSeatAvailabilityUseCase.class.isAnnotationPresent(
                         org.springframework.transaction.annotation.Transactional.class))
                 .isFalse();
@@ -150,22 +142,29 @@ class GetSeatAvailabilityUseCaseTest {
                         .getDeclaredMethod("execute", GetSeatAvailabilityUseCase.Input.class)
                         .isAnnotationPresent(org.springframework.transaction.annotation.Transactional.class))
                 .isFalse();
-        assertThat(SeatAvailabilitySnapshotReader.class
-                        .getDeclaredMethod("read", Long.class)
-                        .getAnnotation(org.springframework.transaction.annotation.Transactional.class)
-                        .readOnly())
-                .isTrue();
     }
 
     @Test
     void 회차의_좌석_상태가_없으면_show_판매_snapshot을_조회하지_않는다() {
         // given
-        when(seatAvailabilitySnapshotReader.read(10L)).thenReturn(List.of());
+        when(performanceSeatRepository.findAllByPerformanceId(10L)).thenReturn(List.of());
         // when
         useCase.execute(new GetSeatAvailabilityUseCase.Input(10L));
         // then
+        verify(performanceSaleFinder).requirePolicy(10L);
         verify(performanceSaleInfoApi, org.mockito.Mockito.never())
                 .getSaleSnapshot(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anySet());
+    }
+
+    private void stub(
+            final List<PerformanceSeat> seats,
+            final PerformanceSaleSnapshot saleSnapshot,
+            final Set<Long> selectingSeatIds,
+            final Set<Long> holdingSeatIds) {
+        when(performanceSeatRepository.findAllByPerformanceId(10L)).thenReturn(seats);
+        when(performanceSaleInfoApi.getSaleSnapshot(10L, Set.of())).thenReturn(saleSnapshot);
+        when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(selectingSeatIds);
+        when(holdStore.getHoldingSeatIds(10L)).thenReturn(holdingSeatIds);
     }
 
     private PerformanceSaleSnapshot saleSnapshotWithGrade(
