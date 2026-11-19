@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -47,7 +47,7 @@ public class GetLatestShowsUseCase {
                         ShowSort.LATEST)
                 .items();
         final Map<Long, VenueSnapshot> venuesById = venueLookupApi.getSummaries(
-                Set.copyOf(shows.stream().map(Show::getVenueId).toList()));
+                shows.stream().map(Show::getVenueId).collect(Collectors.toSet()));
         return new Output(
                 shows.stream().map(show -> toResponse(show, venuesById)).toList());
     }

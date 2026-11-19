@@ -68,7 +68,7 @@ public class GetMyShowLikesUseCase {
                 page.items().stream().map(LikeSnapshot::targetId).collect(Collectors.toSet());
         final Map<Long, Show> shows = showRepository.findSummaries(showIds);
         final Map<Long, VenueSnapshot> venuesById = venueLookupApi.getSummaries(
-                Set.copyOf(shows.values().stream().map(Show::getVenueId).toList()));
+                shows.values().stream().map(Show::getVenueId).collect(Collectors.toSet()));
 
         final List<ShowLikeResponse> items = page.items().stream()
                 .map(entry -> toResponse(entry, shows.get(entry.targetId()), venuesById))

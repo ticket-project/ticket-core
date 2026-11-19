@@ -195,7 +195,7 @@ public class GetShowDetailUseCase {
                 venue.venueId(),
                 venue.name(),
                 venue.address(),
-                venue.region() == null ? null : venue.region().code(),
+                venue.regionCode(),
                 venue.latitude(),
                 venue.longitude(),
                 venue.phone(),
