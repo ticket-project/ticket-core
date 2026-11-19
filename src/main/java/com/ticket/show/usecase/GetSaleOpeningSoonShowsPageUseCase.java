@@ -5,7 +5,7 @@ import static com.ticket.shared.api.InputChecks.requireProvided;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Map;
-import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -60,7 +60,7 @@ public class GetSaleOpeningSoonShowsPageUseCase {
                 input.size(),
                 input.sort());
         final Map<Long, VenueSnapshot> venuesById = venueLookupApi.getSummaries(
-                Set.copyOf(page.items().stream().map(Show::getVenueId).toList()));
+                page.items().stream().map(Show::getVenueId).collect(Collectors.toSet()));
         return page.map(show -> toResponse(show, venuesById));
     }
 

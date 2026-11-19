@@ -3,7 +3,7 @@ package com.ticket.show.usecase;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -24,9 +24,7 @@ public class GetSaleOpeningSoonShowsUseCase {
     private final ShowQuerydslRepository showQuerydslRepository;
     private final VenueLookupApi venueLookupApi;
 
-    public record Input(String category, int size) {
-        public Input {}
-    }
+    public record Input(String category, int size) {}
 
     public record Output(List<ShowResponse> shows) {}
 
@@ -47,7 +45,7 @@ public class GetSaleOpeningSoonShowsUseCase {
                         ShowSort.SALE_START_APPROACHING)
                 .items();
         final Map<Long, VenueSnapshot> venuesById = venueLookupApi.getSummaries(
-                Set.copyOf(shows.stream().map(Show::getVenueId).toList()));
+                shows.stream().map(Show::getVenueId).collect(Collectors.toSet()));
         return new Output(
                 shows.stream().map(show -> toResponse(show, venuesById)).toList());
     }
