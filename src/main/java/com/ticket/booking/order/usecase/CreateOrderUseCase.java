@@ -18,7 +18,6 @@ import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.hold.domain.Hold;
 import com.ticket.booking.hold.domain.HoldStore;
 import com.ticket.booking.hold.domain.TimeOrderedKeys;
-import com.ticket.booking.order.domain.OrderRemainingTime;
 import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.order.domain.OrderState;
 import com.ticket.booking.order.usecase.BookingPreflightReader.Preflight;
@@ -134,7 +133,7 @@ public class CreateOrderUseCase {
                 orderKey,
                 OrderState.PENDING,
                 hold.expiresAt(),
-                OrderRemainingTime.seconds(OrderState.PENDING, hold.expiresAt(), LocalDateTime.now(clock)));
+                Duration.between(LocalDateTime.now(clock), hold.expiresAt()).getSeconds());
     }
 
     /**

@@ -144,6 +144,26 @@ class OrderTest {
         assertThat(order.getTotalAmount()).isEqualByComparingTo("0");
     }
 
+    @Test
+    void 남은_시간은_유효한_pending일_때만_1초_미만을_버린_초다() {
+        LocalDateTime now = LocalDateTime.of(2026, 8, 12, 12, 0);
+
+        assertThat(createOrder(now.plusMinutes(10)).remainingSeconds(now)).isEqualTo(600L);
+        assertThat(createOrder(now.plusNanos(999_999_999L)).remainingSeconds(now))
+                .isZero();
+    }
+
+    @Test
+    void 만료_시각이_지났거나_종료된_주문의_남은_시간은_0이다() {
+        LocalDateTime now = LocalDateTime.of(2026, 8, 12, 12, 0);
+        Order canceled = createOrder(now.plusMinutes(10));
+        canceled.cancel(now);
+
+        assertThat(createOrder(now).remainingSeconds(now)).isZero();
+        assertThat(createOrder(now.minusSeconds(1)).remainingSeconds(now)).isZero();
+        assertThat(canceled.remainingSeconds(now)).isZero();
+    }
+
     private Order createOrder(final LocalDateTime expiresAt) {
         return new Order(
                 1L, 10L, "order-key", "hold-key", expiresAt, "show-title", expiresAt.minusDays(1), "venue-name");

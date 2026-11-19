@@ -9,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ticket.booking.exception.BookingErrorCode;
 import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.order.domain.Order;
-import com.ticket.booking.order.domain.OrderRemainingTime;
 import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.order.domain.OrderState;
 
@@ -31,7 +30,7 @@ public class GetOrderStatusUseCase {
         // 만료 시각이 지난 PENDING은 청소가 DB를 바꾸기 전이어도 EXPIRED로 보인다(주문 유효성은 만료 시각이 정한다).
         final LocalDateTime now = LocalDateTime.now(clock);
         final OrderState status = order.effectiveStatus(now);
-        final long remainingSeconds = OrderRemainingTime.seconds(status, order.getExpiresAt(), now);
+        final long remainingSeconds = order.remainingSeconds(now);
 
         return new Output(order.getOrderKey(), status, order.getExpiresAt(), remainingSeconds);
     }
