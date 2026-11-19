@@ -39,7 +39,7 @@ class GetOrderStatusUseCaseTest {
 
     @Test
     void 결제대기_주문의_남은시간을_반환한다() {
-        when(repository.findByOrderKeyAndMemberId("order-key", 1L)).thenReturn(Optional.of(order()));
+        when(repository.findByOrderKeyAndMemberId("order-key", 1L)).thenReturn(Optional.of(order(LocalDateTime.of(2026, 3, 15, 19, 10))));
 
         GetOrderStatusUseCase.Output output = useCase.execute(new OrderKeyInput("order-key", 1L));
 
@@ -50,15 +50,7 @@ class GetOrderStatusUseCaseTest {
     /** 주문 유효성은 만료 시각이 정한다. 청소가 DB를 바꾸기 전이어도 만료 시각이 지난 PENDING은 EXPIRED로 보인다. */
     @Test
     void 만료_시각이_지난_결제대기_주문은_EXPIRED로_보인다() {
-        final Order expired = new Order(
-                1L,
-                10L,
-                "order-key",
-                "hold-key",
-                LocalDateTime.of(2026, 3, 15, 19, 0),
-                "뮤지컬",
-                LocalDateTime.of(2026, 3, 20, 19, 30),
-                "올림픽홀");
+        final Order expired = order(LocalDateTime.of(2026, 3, 15, 19, 0));
         when(repository.findByOrderKeyAndMemberId("order-key", 1L)).thenReturn(Optional.of(expired));
 
         GetOrderStatusUseCase.Output output = useCase.execute(new OrderKeyInput("order-key", 1L));
@@ -77,13 +69,13 @@ class GetOrderStatusUseCaseTest {
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E5003);
     }
 
-    private Order order() {
+    private Order order(final LocalDateTime expiresAt) {
         return new Order(
                 1L,
                 10L,
                 "order-key",
                 "hold-key",
-                LocalDateTime.of(2026, 3, 15, 19, 10),
+                expiresAt,
                 "뮤지컬",
                 LocalDateTime.of(2026, 3, 20, 19, 30),
                 "올림픽홀");
