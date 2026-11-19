@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -38,6 +39,7 @@ import com.ticket.booking.selection.persistence.RedissonSeatSelectionStore;
 import com.ticket.booking.selection.persistence.SeatSelectionRedisKey;
 import com.ticket.booking.websocket.SeatBatchBroadcaster;
 import com.ticket.booking.websocket.SeatStatusRelay;
+import com.ticket.security.oauth.RedisOAuth2AuthCodeStore;
 import com.ticket.security.token.AuthRefreshToken;
 import com.ticket.security.token.RedisRefreshTokenStore;
 import com.ticket.testsupport.TestContainerImages;
@@ -203,6 +205,40 @@ class CoreRedisIntegrationTest {
 
         assertThat(consumed.stream().flatMap(Optional::stream)).containsExactly(7L);
         assertThat(store.validateWithoutConsume(refreshToken)).isEmpty();
+    }
+
+    @Test
+    void refresh_token_is_stored_under_prefix_with_ttl_and_revoked_only_by_owner() {
+        RedisRefreshTokenStore store = new RedisRefreshTokenStore(redissonClient);
+        String token = store.createRefreshToken(7L, 120L);
+        AuthRefreshToken refreshToken = new AuthRefreshToken(token);
+        String key = "refresh_token:" + token;
+
+        assertThat(UUID.fromString(token)).hasToString(token);
+        assertThat(redissonClient.getBucket(key, StringCodec.INSTANCE).remainTimeToLive())
+                .isBetween(1L, 120_000L);
+        assertThat(store.validateWithoutConsume(refreshToken)).contains(7L);
+
+        assertThat(store.revokeIfOwned(refreshToken, 8L)).isFalse();
+        assertThat(store.validateWithoutConsume(refreshToken)).contains(7L);
+        assertThat(store.revokeIfOwned(refreshToken, 7L)).isTrue();
+        assertThat(redissonClient.getKeys().countExists(key)).isZero();
+    }
+
+    @Test
+    void oauth2_auth_code_lives_at_most_30_seconds_and_is_consumed_once() throws Exception {
+        RedisOAuth2AuthCodeStore store = new RedisOAuth2AuthCodeStore(redissonClient);
+        String code = store.createCode(7L);
+        String key = "oauth2_auth_code:" + code;
+
+        assertThat(UUID.fromString(code)).hasToString(code);
+        assertThat(redissonClient.getBucket(key, StringCodec.INSTANCE).remainTimeToLive())
+                .isBetween(1_000L, 30_000L);
+
+        List<Optional<Long>> consumed = runConcurrently(16, ignored -> store.consumeCode(code));
+
+        assertThat(consumed.stream().flatMap(Optional::stream)).containsExactly(7L);
+        assertThat(redissonClient.getKeys().countExists(key)).isZero();
     }
 
     /** 만료는 Redis가 비동기로 처리하므로 조건이 참이 될 때까지 기다린다. */
