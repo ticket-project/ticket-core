@@ -20,7 +20,6 @@ on:
       - 'ops/terraform/**'
       - 'ops/datadog/**'
       - '.agents/**'
-      - 'skills-lock.json'
       - '.claude/**'
       - '.codex/**'
       - '.github/ISSUE_TEMPLATE/**'
