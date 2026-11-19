@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.ticket.shared.exception.NotFoundException;
+import com.ticket.show.api.PerformanceSummarySnapshot;
 import com.ticket.show.persistence.ShowQuerydslRepository;
 import com.ticket.venue.api.VenueLookupApi;
 import com.ticket.venue.api.VenueSnapshot;
@@ -47,7 +48,7 @@ class GetPerformanceSummaryUseCaseTest {
                         null,
                         new VenueSnapshot.SeatMapLayout(0, 0, 0.0))));
 
-        GetPerformanceSummaryUseCase.Output output = useCase.execute(new GetPerformanceSummaryUseCase.Input(1L));
+        PerformanceSummarySnapshot output = useCase.execute(new GetPerformanceSummaryUseCase.Input(1L));
 
         assertThat(output.title()).isEqualTo("싱어게인");
         assertThat(output.region()).isEqualTo("충청");
@@ -71,7 +72,7 @@ class GetPerformanceSummaryUseCaseTest {
                 .thenReturn(new VenueSnapshot(
                         5L, "venue", null, null, null, null, null, null, new VenueSnapshot.SeatMapLayout(0, 0, 0.0)));
 
-        GetPerformanceSummaryUseCase.Output output = useCase.execute(new GetPerformanceSummaryUseCase.Input(1L));
+        PerformanceSummarySnapshot output = useCase.execute(new GetPerformanceSummaryUseCase.Input(1L));
 
         assertThat(output.region()).isNull();
     }
