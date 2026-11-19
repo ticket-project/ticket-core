@@ -66,7 +66,7 @@ public class NotifyExpiredSelectionsUseCase {
         int popped = 0;
         while (true) {
             final List<ExpiredSelection> expired = seatSelectionStore.popExpired(BATCH_SIZE);
-            expired.forEach(selection -> delay.record(Duration.ofMillis(Math.max(0L, selection.delayMillis()))));
+            expired.forEach(selection -> delay.record(Duration.ofMillis(selection.delayMillis())));
             expired.stream()
                     .collect(Collectors.groupingBy(ExpiredSelection::performanceId))
                     .forEach(this::notifyPerformance);

@@ -1,5 +1,7 @@
 package com.ticket.booking.seat.usecase;
 
+import static com.ticket.shared.api.InputChecks.requirePositiveId;
+
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -7,7 +9,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ticket.booking.exception.ShowPerformanceNotFoundException;
-import com.ticket.shared.exception.InvalidRequestException;
 import com.ticket.show.api.PerformanceLayoutApi;
 
 import lombok.RequiredArgsConstructor;
@@ -22,9 +23,7 @@ public class GetShowSeatMapUseCase {
 
     public record Input(Long showId) {
         public Input {
-            if (showId == null || showId <= 0) {
-                throw new InvalidRequestException("showId는 양수여야 합니다.");
-            }
+            showId = requirePositiveId(showId, "showId");
         }
     }
 
