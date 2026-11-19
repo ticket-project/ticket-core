@@ -31,6 +31,7 @@ import com.ticket.booking.hold.domain.HoldStore;
 import com.ticket.booking.salespolicy.domain.BookingWindow;
 import com.ticket.booking.salespolicy.domain.HoldPolicy;
 import com.ticket.booking.salespolicy.domain.PerformanceSalesPolicy;
+import com.ticket.booking.salespolicy.domain.SalesPolicyFixture;
 import com.ticket.booking.salespolicy.domain.PerformanceSalesPolicyRepository;
 import com.ticket.booking.salespolicy.domain.QueueMode;
 import com.ticket.booking.salespolicy.domain.QueuePolicy;
@@ -122,7 +123,7 @@ class GetOccupiedSeatsUseCaseTest {
     @Test
     void 대기열이_필요한_회차는_좌석을_읽기_전에_입장을_검사한다() {
         when(performanceSalesPolicyRepository.findById(10L))
-                .thenReturn(Optional.of(policy(NOW.minusHours(1), NOW.plusHours(1), true)));
+                .thenReturn(Optional.of(SalesPolicyFixture.policy(10L, NOW.minusHours(1), NOW.plusHours(1), true)));
         doThrow(new AdmissionTokenException(AdmissionErrorCode.E8000, "admission token missing"))
                 .when(admissionVerifier)
                 .verify(10L, 100L, "admission-token");
@@ -135,15 +136,6 @@ class GetOccupiedSeatsUseCaseTest {
     }
 
     private PerformanceSalesPolicy openPolicy() {
-        return policy(NOW.minusHours(1), NOW.plusHours(1), false);
-    }
-
-    private PerformanceSalesPolicy policy(
-            final LocalDateTime orderOpenTime, final LocalDateTime orderCloseTime, final boolean queueRequired) {
-        return new PerformanceSalesPolicy(
-                10L,
-                new BookingWindow(orderOpenTime, orderCloseTime),
-                new HoldPolicy(4, Duration.ofSeconds(300)),
-                queueRequired ? new QueuePolicy(QueueMode.FORCE_ON, null) : new QueuePolicy(null, null));
+        return SalesPolicyFixture.policy(10L, NOW.minusHours(1), NOW.plusHours(1), false);
     }
 }
