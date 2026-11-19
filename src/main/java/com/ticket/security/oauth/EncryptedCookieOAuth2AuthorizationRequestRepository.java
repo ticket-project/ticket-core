@@ -29,6 +29,7 @@ import org.springframework.security.oauth2.client.web.AuthorizationRequestReposi
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.WebUtils;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
@@ -102,10 +103,12 @@ public class EncryptedCookieOAuth2AuthorizationRequestRepository
         }
         final StoredAuthorizationRequest stored = StoredAuthorizationRequest.of(
                 authorizationRequest,
+                state,
                 frontendRedirectResolver.resolveFrontendBaseUrl(request),
                 clock.instant().plus(MAX_AGE).getEpochSecond());
         final String name = cookieName(state);
-        writeCookie(response, name, encrypt(jsonMapper.writeValueAsBytes(stored), name), MAX_AGE);
+        final byte[] encrypted = encrypt(jsonMapper.writeValueAsBytes(stored), name);
+        writeCookie(response, name, Base64.getUrlEncoder().withoutPadding().encodeToString(encrypted), MAX_AGE);
     }
 
     @Override
@@ -126,13 +129,13 @@ public class EncryptedCookieOAuth2AuthorizationRequestRepository
 
     private @Nullable StoredAuthorizationRequest read(final HttpServletRequest request, final String state) {
         final String name = cookieName(state);
-        final String value = findCookie(request, name);
-        if (value == null) {
+        final Cookie cookie = WebUtils.getCookie(request, name);
+        if (cookie == null) {
             return null;
         }
         final StoredAuthorizationRequest stored;
         try {
-            stored = jsonMapper.readValue(decrypt(value, name), StoredAuthorizationRequest.class);
+            stored = jsonMapper.readValue(decrypt(cookie.getValue(), name), StoredAuthorizationRequest.class);
         } catch (final GeneralSecurityException | IllegalArgumentException | JacksonException e) {
             // 변조, 다른 키, 다른 state의 값을 옮겨 붙인 경우다. 로그인 실패(authorization_request_not_found)로 끝난다.
             return null;
@@ -185,11 +188,6 @@ public class EncryptedCookieOAuth2AuthorizationRequestRepository
     }
 
     private void writeCookie(
-            final HttpServletResponse response, final String name, final byte[] value, final Duration maxAge) {
-        writeCookie(response, name, Base64.getUrlEncoder().withoutPadding().encodeToString(value), maxAge);
-    }
-
-    private void writeCookie(
             final HttpServletResponse response, final String name, final String value, final Duration maxAge) {
         final ResponseCookie cookie = ResponseCookie.from(name, value)
                 .httpOnly(true)
@@ -199,19 +197,6 @@ public class EncryptedCookieOAuth2AuthorizationRequestRepository
                 .maxAge(maxAge)
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
-    }
-
-    private static @Nullable String findCookie(final HttpServletRequest request, final String name) {
-        final Cookie[] cookies = request.getCookies();
-        if (cookies == null) {
-            return null;
-        }
-        for (final Cookie cookie : cookies) {
-            if (name.equals(cookie.getName())) {
-                return cookie.getValue();
-            }
-        }
-        return null;
     }
 
     /** state에는 쿠키 이름에 쓸 수 없는 '='가 들어갈 수 있어 해시로 바꾼다. */
@@ -250,14 +235,12 @@ public class EncryptedCookieOAuth2AuthorizationRequestRepository
             Map<String, Object> attributes,
             @Nullable String frontendBaseUrl,
             long expiresAtEpochSecond) {
+        /** @param state 호출자가 null이 아님을 확인한 {@code request.getState()}다. */
         static StoredAuthorizationRequest of(
                 final OAuth2AuthorizationRequest request,
+                final String state,
                 final @Nullable String frontendBaseUrl,
                 final long expiresAtEpochSecond) {
-            final String state = request.getState();
-            if (state == null) {
-                throw new IllegalStateException("state가 없는 OAuth2 authorization request입니다.");
-            }
             return new StoredAuthorizationRequest(
                     request.getAuthorizationUri(),
                     request.getClientId(),
