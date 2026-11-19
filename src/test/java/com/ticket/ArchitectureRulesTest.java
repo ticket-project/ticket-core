@@ -61,11 +61,11 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
  * 규칙이 걸린다.
  *
  * <p><b>여기 있는 규칙은 "어느 module에서든 같은 뜻인 것"뿐이다</b> — 계층 방향, 공개면 순수성, module 경계. 특정 BC의 사정을 아는 규칙은 그 BC의 테스트에 남고, 이미 다른
- * 테스트가 덮는 것(package cycle, 공개면 밖 참조와 shared의 업무 module 역참조 — 뒤의 둘은 각 module의
- * {@code allowedDependencies}를 Modulith {@code verify()}가 강제한다)은 여기 두지 않는다.
+ * 테스트가 덮는 것(package cycle, 공개면 밖 참조와 shared의 업무 module 역참조 — 뒤의 둘은 각 module의 {@code allowedDependencies}를 Modulith
+ * {@code verify()}가 강제한다)은 여기 두지 않는다.
  *
- * <p>JUnit {@code @Tag}는 {@code @Test} 메서드를, ArchUnit {@code @ArchTag}는 {@code @ArchTest} 규칙을 {@code architectureTest}에 넣는다.
- * ArchUnit 엔진은 {@code @Tag}를 읽지 않으므로 둘 다 붙인다.
+ * <p>JUnit {@code @Tag}는 {@code @Test} 메서드를, ArchUnit {@code @ArchTag}는 {@code @ArchTest} 규칙을 {@code architectureTest}에
+ * 넣는다. ArchUnit 엔진은 {@code @Tag}를 읽지 않으므로 둘 다 붙인다.
  *
  * <p>역할 package가 없는 곳({@code security}, {@code booking.admission})은 방향 규칙의 대상이 아니다 — 근거는
  * {@code docs/adr/0013-layer-first-package-layout-and-security-owns-authentication.md}다.
@@ -377,9 +377,9 @@ class ArchitectureRulesTest {
     /**
      * 업무 module(BC)의 {@code domain}은 다른 BC를 모른다. 조합은 그 BC의 {@code usecase}가 상대 BC의 공개 계약을 불러서 한다.
      *
-     * <p>대상 패턴 {@code com.ticket.<bc>..domain..}은 module 직속({@code member.domain})과 capability 아래({@code booking.order.domain})를
-     * 함께 잡는다. {@code shared}는 모든 module에 허용된 기술 module이라 대상이 아니다. module 사이 의존 자체는 {@code ModularityTests}가 막고,
-     * 이 규칙은 그 의존이 domain으로 새는 것만 막는다(ADR 0006).
+     * <p>대상 패턴 {@code com.ticket.<bc>..domain..}은 module 직속({@code member.domain})과 capability
+     * 아래({@code booking.order.domain})를 함께 잡는다. {@code shared}는 모든 module에 허용된 기술 module이라 대상이 아니다. module 사이 의존 자체는
+     * {@code ModularityTests}가 막고, 이 규칙은 그 의존이 domain으로 새는 것만 막는다(ADR 0006).
      */
     @ArchTest
     static final ArchRule BC_domain은_다른_BC를_참조하지_않는다 =
@@ -611,10 +611,7 @@ class ArchitectureRulesTest {
 
     // ---------------------------------------------------------------- helper
 
-    /**
-     * module마다 같은 모양의 규칙을 만들어 하나로 합친다. 규칙을 module 수만큼 손으로 복사하면 module이 늘 때 조용히 빠진다 —
-     * 목록 상수 하나만 고치면 되게 한다.
-     */
+    /** module마다 같은 모양의 규칙을 만들어 하나로 합친다. 규칙을 module 수만큼 손으로 복사하면 module이 늘 때 조용히 빠진다 — 목록 상수 하나만 고치면 되게 한다. */
     private static ArchRule combine(final List<String> modules, final Function<String, ArchRule> factory) {
         CompositeArchRule composite = null;
         for (final String module : new LinkedHashSet<>(modules)) {

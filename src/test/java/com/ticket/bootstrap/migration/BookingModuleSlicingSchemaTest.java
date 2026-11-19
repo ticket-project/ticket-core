@@ -17,10 +17,11 @@ import com.ticket.booking.ticket.domain.Ticket;
 import com.ticket.testsupport.PostgreSqlTestDatabase;
 
 /**
- * {@code booking} module이 {@code __root} + 자신의 migration만으로(show·member 등 다른 module의 migration 없이) {@link PerformanceSeat}·
- * {@link Ticket} 매핑과 맞는 schema를 만들고({@code ddl-auto=validate}), CRUD와 {@code ticket_key}/{@code order_seat_id} unique 제약이
- * 동작하는지 검증한다. {@code @DataJpaTest @ModuleSlicing}을 쓰려면 {@code verifyAutomatically = false}가 필요하다
- * ({@code BookingModuleTests}가 같은 이유로 쓴다) — 전체 애플리케이션 구조 검증은 {@code com.ticket.ModularityTests}가 전담한다.
+ * {@code booking} module이 {@code __root} + 자신의 migration만으로(show·member 등 다른 module의 migration 없이)
+ * {@link PerformanceSeat}· {@link Ticket} 매핑과 맞는 schema를 만들고({@code ddl-auto=validate}), CRUD와
+ * {@code ticket_key}/{@code order_seat_id} unique 제약이 동작하는지 검증한다. {@code @DataJpaTest @ModuleSlicing}을 쓰려면
+ * {@code verifyAutomatically = false}가 필요하다 ({@code BookingModuleTests}가 같은 이유로 쓴다) — 전체 애플리케이션 구조 검증은
+ * {@code com.ticket.ModularityTests}가 전담한다.
  */
 class BookingModuleSlicingSchemaTest {
     @Test
