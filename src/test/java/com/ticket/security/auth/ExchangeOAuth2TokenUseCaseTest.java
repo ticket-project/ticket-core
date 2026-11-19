@@ -40,7 +40,7 @@ class ExchangeOAuth2TokenUseCaseTest {
     void valid_code_issues_tokens() {
         AuthenticatedMember member = new AuthenticatedMember(1L, "MEMBER");
         IssuedAuthTokens response =
-                new IssuedAuthTokens("access-token-value", "refresh-token-value", "Bearer", 1800L, 1209600L, 7L);
+                new IssuedAuthTokens("access-token-value", "refresh-token-value", 1800L, 1209600L, 7L);
 
         when(oauth2AuthCodeStore.consumeCode("oauth-code")).thenReturn(Optional.of(7L));
         when(memberAccountApi.findActiveIdentity(7L)).thenReturn(Optional.of(member));

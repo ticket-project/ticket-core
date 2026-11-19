@@ -41,7 +41,7 @@ class RefreshAuthTokenUseCaseTest {
     void valid_refresh_token_issues_new_tokens() {
         AuthenticatedMember member = new AuthenticatedMember(1L, "MEMBER");
         IssuedAuthTokens response =
-                new IssuedAuthTokens("access-token-value", "new-refresh-token-value", "Bearer", 1800L, 1209600L, 3L);
+                new IssuedAuthTokens("access-token-value", "new-refresh-token-value", 1800L, 1209600L, 3L);
 
         AuthRefreshToken refreshToken = new AuthRefreshToken("refresh-token");
         when(refreshTokenStore.consume(refreshToken)).thenReturn(Optional.of(3L));
