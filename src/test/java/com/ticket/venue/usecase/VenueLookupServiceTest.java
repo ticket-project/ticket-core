@@ -99,9 +99,7 @@ class VenueLookupServiceTest extends ReadRepositoryTestSupport {
 
     @Test
     void 지역_인자가_null이면_거부한다() {
-        assertThatThrownBy(() -> venueLookupApi.findIdsByRegion(null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessage("regionCode must not be null");
+        assertThatThrownBy(() -> venueLookupApi.findIdsByRegion(null)).isInstanceOf(NullPointerException.class);
     }
 
     /** 코드 판정은 값 집합을 소유한 venue의 몫이다 - 호출하는 module은 지역 코드 목록을 알지 못한다. */

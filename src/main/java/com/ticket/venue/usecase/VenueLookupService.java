@@ -1,7 +1,6 @@
 package com.ticket.venue.usecase;
 
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -49,7 +48,7 @@ public class VenueLookupService implements VenueLookupApi {
 
     @Override
     public Set<Long> findIdsByRegion(final String regionCode) {
-        Objects.requireNonNull(regionCode, "regionCode must not be null");
+        // null이면 Region.valueOf가 NullPointerException을 던진다(VenueLookupApi 계약).
         return Set.copyOf(venueRepository.findIdsByRegion(Region.from(regionCode)));
     }
 
