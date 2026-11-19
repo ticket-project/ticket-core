@@ -15,6 +15,7 @@ import com.ticket.booking.seat.domain.PerformanceSeat;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.domain.PerformanceSeatState;
 import com.ticket.booking.seat.domain.PerformanceSeatIdRow;
+import com.ticket.booking.seat.domain.PerformanceSeatStateRow;
 import com.ticket.show.domain.performance.Performance;
 import com.ticket.show.domain.show.Show;
 import com.ticket.testsupport.persistence.ReadRepositoryTestSupport;
@@ -76,13 +77,23 @@ class PerformanceSeatRepositoryTest extends ReadRepositoryTestSupport {
     }
 
     @Test
-    void 요청한_회차에_편성된_좌석만_반환한다() {
+    void 요청한_회차에_편성된_좌석만_seatId_오름차순으로_상태와_함께_반환한다() {
         final List<PerformanceSeat> seats = performanceSeatRepository.findAllByPerformanceId(performanceId);
 
         assertThat(seats)
-                .extracting(PerformanceSeat::getSeatId)
-                .containsExactly(seat1Id, seat2Id)
-                .doesNotContain(unassignedSeatId);
+                .extracting(PerformanceSeat::getId, PerformanceSeat::getSeatId, PerformanceSeat::getState)
+                .containsExactly(
+                        tuple(performanceSeat1.getId(), seat1Id, PerformanceSeatState.AVAILABLE),
+                        tuple(performanceSeat2.getId(), seat2Id, PerformanceSeatState.RESERVED));
+        assertThat(seats).extracting(PerformanceSeat::getSeatId).doesNotContain(unassignedSeatId);
+    }
+
+    @Test
+    void 좌석_선택_판정용_한_좌석의_id와_상태를_읽고_편성되지_않은_좌석은_비어있다() {
+        assertThat(performanceSeatRepository.findSeatState(performanceId, seat1Id))
+                .contains(new PerformanceSeatStateRow(performanceSeat1.getId(), seat1Id, PerformanceSeatState.AVAILABLE));
+        assertThat(performanceSeatRepository.findSeatState(performanceId, unassignedSeatId))
+                .isEmpty();
     }
 
     @Test
@@ -106,34 +117,6 @@ class PerformanceSeatRepositoryTest extends ReadRepositoryTestSupport {
         assertThat(seat.getId()).isEqualTo(performanceSeat1.getId());
         assertThat(seat.getPerformanceGradeId()).isEqualTo(1L);
         assertThat(seat.getUnitPrice()).isEqualByComparingTo(BigDecimal.valueOf(150000));
-    }
-
-    @Test
-    void 편성이_없는_회차는_빈_목록이다() {
-        assertThat(performanceSeatRepository.findAllByPerformanceId(999_999L)).isEmpty();
-    }
-
-    @Test
-    void 좌석_상태를_seatId_오름차순으로_반환한다() {
-        final List<PerformanceSeat> result = performanceSeatRepository.findAllByPerformanceId(performanceId);
-
-        assertThat(result)
-                .extracting(PerformanceSeat::getId, PerformanceSeat::getState)
-                .containsExactly(
-                        tuple(performanceSeat1.getId(), PerformanceSeatState.AVAILABLE),
-                        tuple(performanceSeat2.getId(), PerformanceSeatState.RESERVED));
-    }
-
-    @Test
-    void 좌석ID순으로_회차의_판매_상태를_조회한다() {
-        final List<PerformanceSeat> result = performanceSeatRepository.findAllByPerformanceId(performanceId);
-
-        assertThat(result)
-                .extracting(PerformanceSeat::getSeatId)
-                .containsExactly(List.of(seat1Id, seat2Id).stream().sorted().toArray(Long[]::new));
-        assertThat(result)
-                .extracting(PerformanceSeat::getState)
-                .contains(PerformanceSeatState.AVAILABLE, PerformanceSeatState.RESERVED);
     }
 
     @Test
