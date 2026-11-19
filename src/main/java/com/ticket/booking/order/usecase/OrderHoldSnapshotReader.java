@@ -1,15 +1,12 @@
 package com.ticket.booking.order.usecase;
 
 import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ticket.booking.order.domain.Order;
 import com.ticket.booking.order.domain.OrderRepository;
-import com.ticket.booking.order.domain.OrderSeat;
 
 import lombok.RequiredArgsConstructor;
 
@@ -24,13 +21,9 @@ import lombok.RequiredArgsConstructor;
 public class OrderHoldSnapshotReader {
     private final OrderRepository orderRepository;
 
-    @Transactional(readOnly = true)
-    public Optional<OrderHoldSnapshot> read(final Long orderId) {
-        return orderRepository.findById(orderId).map(OrderHoldSnapshotReader::snapshotOf);
-    }
-
     /**
      * 주문 여러 건을 한 번에 읽는다. 주문은 IN 조회 한 번, 좌석은 {@code Order.orderSeats}의 {@code @BatchSize}로 IN 조회 한 번이다. 없는 주문은 결과에서 빠진다.
+     * 취소 후처리는 한 건짜리 목록으로 부른다.
      */
     @Transactional(readOnly = true)
     public List<OrderHoldSnapshot> readAll(final List<Long> orderIds) {
@@ -43,12 +36,8 @@ public class OrderHoldSnapshotReader {
         return new OrderHoldSnapshot(
                 order.getPerformanceId(),
                 order.getHoldKey(),
-                seatIdsOf(order),
                 order.getOrderSeats().stream()
-                        .collect(Collectors.toMap(OrderSeat::getSeatId, OrderSeat::getPerformanceSeatId)));
-    }
-
-    private static List<Long> seatIdsOf(final Order order) {
-        return order.getOrderSeats().stream().map(OrderSeat::getSeatId).toList();
+                        .map(seat -> new OrderHoldSnapshot.Seat(seat.getPerformanceSeatId(), seat.getSeatId()))
+                        .toList());
     }
 }

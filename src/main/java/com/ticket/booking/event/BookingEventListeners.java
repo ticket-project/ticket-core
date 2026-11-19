@@ -2,6 +2,7 @@ package com.ticket.booking.event;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
@@ -64,13 +65,9 @@ class BookingEventListeners {
 
     @ApplicationModuleListener(id = ORDER_TERMINATED_LISTENER_ID, propagation = Propagation.NOT_SUPPORTED)
     void on(final OrderTerminated event) {
-        final OrderHoldSnapshot snapshot =
-                orderHoldSnapshotReader.read(event.orderId()).orElse(null);
-        if (snapshot == null) {
-            log.debug("hold 해제 후처리를 건너뜁니다. 주문을 찾을 수 없습니다. orderId={}", event.orderId());
-            return;
-        }
-        release(snapshot, event.holdKey(), LocalDateTime.now(clock));
+        // 주문이 없으면(빈 목록) 아무것도 하지 않는다.
+        final LocalDateTime now = LocalDateTime.now(clock);
+        orderHoldSnapshotReader.readAll(List.of(event.orderId())).forEach(snapshot -> release(snapshot, now));
     }
 
     /**
@@ -83,7 +80,7 @@ class BookingEventListeners {
         RuntimeException failure = null;
         for (final OrderHoldSnapshot snapshot : orderHoldSnapshotReader.readAll(event.orderIds())) {
             try {
-                release(snapshot, snapshot.holdKey(), now);
+                release(snapshot, now);
             } catch (final RuntimeException e) {
                 log.warn("만료 주문의 hold 해제에 실패했습니다. holdKey={}", snapshot.holdKey(), e);
                 if (failure == null) {
@@ -98,15 +95,15 @@ class BookingEventListeners {
         }
     }
 
-    private void release(final OrderHoldSnapshot snapshot, final String holdKey, final LocalDateTime now) {
+    private void release(final OrderHoldSnapshot snapshot, final LocalDateTime now) {
         holdStore.release(
                 snapshot.performanceId(),
-                holdKey,
-                snapshot.seatIds().stream()
-                        .map(seatId -> new SeatStatusEvent(
+                snapshot.holdKey(),
+                snapshot.seats().stream()
+                        .map(seat -> new SeatStatusEvent(
                                 snapshot.performanceId(),
-                                snapshot.performanceSeatIdBySeatId().get(seatId),
-                                seatId,
+                                seat.performanceSeatId(),
+                                seat.seatId(),
                                 SeatStatusAction.RELEASED,
                                 now))
                         .toList());

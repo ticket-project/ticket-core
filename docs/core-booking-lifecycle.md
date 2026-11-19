@@ -184,7 +184,8 @@ CancelOrderUseCase / ExpireOrderUseCase
   -> BookingEventListeners.on(...) (@ApplicationModuleListener, 커밋 후, 트랜잭션 없음)
        -> OrderHoldSnapshotReader: 필요한 값만 짧은 읽기 트랜잭션에서 완성
           (만료 묶음은 주문·좌석을 IN 조회로 한 번에 읽고 hold key도 DB에서 얻는다.
-           seatId→performanceSeatId 매핑도 담아 Redis 작업에서 DB를 재조회하지 않는다)
+           좌석마다 performanceSeatId·seatId를 담아 Redis 작업에서 DB를 재조회하지 않는다.
+           취소는 같은 묶음 조회를 주문 한 건으로 부른다)
        -> 주문마다 아래 해제. 만료 묶음은 한 주문이 실패해도 나머지를 끝내고 마지막에 실패를 던진다
        -> holdStore.release → Lua 한 번:
             -> 좌석별 현재 holdKey가 일치하는 hold만 해제(compare-and-delete), meta 삭제

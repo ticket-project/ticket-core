@@ -24,10 +24,7 @@ import org.springframework.data.repository.query.Param;
 public interface OrderRepository extends Repository<Order, Long> {
     <S extends Order> S save(S order);
 
-    /** 잠금 없이 주문을 조회한다. 커밋 뒤 이벤트 listener가 현재 상태를 읽기 전용으로 다시 확인할 때 쓴다. */
-    Optional<Order> findById(Long orderId);
-
-    /** 잠금 없이 주문 여러 건을 IN 조회 한 번으로 읽는다. 만료 묶음 후처리가 쓴다. 없는 id는 결과에서 빠진다. */
+    /** 잠금 없이 주문 여러 건을 IN 조회 한 번으로 읽는다. 커밋 뒤 취소·만료 후처리가 쓴다. 없는 id는 결과에서 빠진다. */
     List<Order> findByIdIn(Collection<Long> orderIds);
 
     /** 주문을 잠근 뒤 반환한다. 상태 전이 전에 동시 갱신을 막기 위해 쓴다. */
