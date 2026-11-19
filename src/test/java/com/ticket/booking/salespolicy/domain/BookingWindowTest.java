@@ -24,5 +24,4 @@ class BookingWindowTest {
 
         assertThat(window.statusAt(CLOSES_AT)).isEqualTo(BookingWindowStatus.OPEN);
     }
-
 }

@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.ticket.booking.seat.domain.PerformanceSeat;
+import com.ticket.booking.seat.domain.PerformanceSeatIdRow;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.domain.PerformanceSeatState;
-import com.ticket.booking.seat.domain.PerformanceSeatIdRow;
 import com.ticket.booking.seat.domain.PerformanceSeatStateRow;
 import com.ticket.show.domain.performance.Performance;
 import com.ticket.show.domain.show.Show;
@@ -91,7 +91,8 @@ class PerformanceSeatRepositoryTest extends ReadRepositoryTestSupport {
     @Test
     void 좌석_선택_판정용_한_좌석의_id와_상태를_읽고_편성되지_않은_좌석은_비어있다() {
         assertThat(performanceSeatRepository.findSeatState(performanceId, seat1Id))
-                .contains(new PerformanceSeatStateRow(performanceSeat1.getId(), seat1Id, PerformanceSeatState.AVAILABLE));
+                .contains(
+                        new PerformanceSeatStateRow(performanceSeat1.getId(), seat1Id, PerformanceSeatState.AVAILABLE));
         assertThat(performanceSeatRepository.findSeatState(performanceId, unassignedSeatId))
                 .isEmpty();
     }

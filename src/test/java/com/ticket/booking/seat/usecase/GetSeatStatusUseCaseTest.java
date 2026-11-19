@@ -3,13 +3,10 @@ package com.ticket.booking.seat.usecase;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -27,20 +24,13 @@ import com.ticket.booking.admission.BookingEntryGuard;
 import com.ticket.booking.admission.JwtAdmissionVerifier;
 import com.ticket.booking.exception.AdmissionErrorCode;
 import com.ticket.booking.exception.AdmissionTokenException;
-import com.ticket.booking.exception.BookingErrorCode;
-import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.hold.domain.HoldStore;
-import com.ticket.booking.salespolicy.domain.BookingWindow;
-import com.ticket.booking.salespolicy.domain.HoldPolicy;
 import com.ticket.booking.salespolicy.domain.PerformanceSalesPolicy;
-import com.ticket.booking.salespolicy.domain.SalesPolicyFixture;
 import com.ticket.booking.salespolicy.domain.PerformanceSalesPolicyRepository;
-import com.ticket.booking.salespolicy.domain.QueueMode;
-import com.ticket.booking.salespolicy.domain.QueuePolicy;
+import com.ticket.booking.salespolicy.domain.SalesPolicyFixture;
 import com.ticket.booking.salespolicy.usecase.PerformanceSaleFinder;
-import com.ticket.booking.seat.domain.PerformanceSeatRepository;
-import com.ticket.booking.seat.domain.PerformanceSeatState;
 import com.ticket.booking.seat.domain.PerformanceSeatIdRow;
+import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.domain.SeatOccupancy;
 import com.ticket.booking.seat.usecase.GetSeatStatusUseCase.SeatStatus;
 import com.ticket.booking.selection.domain.SeatSelectionStore;
@@ -86,9 +76,7 @@ class GetSeatStatusUseCaseTest {
     void redis가_점유중인_available_좌석은_occupied로_변환한다() {
         when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy()));
         when(performanceSeatRepository.findSeatIdsByPerformanceId(10L))
-                .thenReturn(List.of(
-                        new PerformanceSeatIdRow(101L, 1L),
-                        new PerformanceSeatIdRow(102L, 2L)));
+                .thenReturn(List.of(new PerformanceSeatIdRow(101L, 1L), new PerformanceSeatIdRow(102L, 2L)));
         when(performanceSeatRepository.findReservedSeatIds(10L)).thenReturn(List.of(2L));
         when(seatSelectionStore.getSelectingSeatIds(10L)).thenReturn(Set.of(1L));
         when(holdStore.getHoldingSeatIds(10L)).thenReturn(Set.of());
@@ -104,9 +92,8 @@ class GetSeatStatusUseCaseTest {
 
     @Test
     void redis_점유좌석이_없으면_판매_확정_좌석만_occupied로_반환한다() {
-        List<PerformanceSeatIdRow> dbStates = List.of(
-                new PerformanceSeatIdRow(101L, 1L),
-                new PerformanceSeatIdRow(102L, 2L));
+        List<PerformanceSeatIdRow> dbStates =
+                List.of(new PerformanceSeatIdRow(101L, 1L), new PerformanceSeatIdRow(102L, 2L));
         when(performanceSalesPolicyRepository.findById(10L)).thenReturn(Optional.of(openPolicy()));
         when(performanceSeatRepository.findSeatIdsByPerformanceId(10L)).thenReturn(dbStates);
         when(performanceSeatRepository.findReservedSeatIds(10L)).thenReturn(List.of(2L));

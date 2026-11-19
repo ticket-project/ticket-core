@@ -2,7 +2,6 @@ package com.ticket.booking.hold.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.mock;
 
 import java.time.Duration;
@@ -247,5 +246,4 @@ class RedissonHoldStoreIntegrationTest extends RedisRelayTestSupport {
         return new Hold(
                 holdKey, MEMBER_ID, PERFORMANCE_ID, seatIds, LocalDateTime.now().plusMinutes(5));
     }
-
 }

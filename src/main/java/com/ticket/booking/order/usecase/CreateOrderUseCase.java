@@ -172,8 +172,8 @@ public class CreateOrderUseCase {
     }
 
     /**
-     * 선점 스크립트가 "본인이 선택 중이 아님"을 알렸을 때 오류를 가른다(ADR 0021). 빠진 좌석이 모두 최근에 선택 시간이 지나 풀린 것이면 E4007, 하나라도 선택한 적 없거나 남이
-     * 선택한 좌석이면 E4006이다. 그사이 다시 모두 선택돼 있으면 E4006 그대로다. 만료 기록은 빠진 좌석이 있을 때만 읽는다.
+     * 선점 스크립트가 "본인이 선택 중이 아님"을 알렸을 때 오류를 가른다(ADR 0021). 빠진 좌석이 모두 최근에 선택 시간이 지나 풀린 것이면 E4007, 하나라도 선택한 적 없거나 남이 선택한
+     * 좌석이면 E4006이다. 그사이 다시 모두 선택돼 있으면 E4006 그대로다. 만료 기록은 빠진 좌석이 있을 때만 읽는다.
      */
     private BookingErrorCode notSelectedError(final Input input, final List<Long> seatIds) {
         final String memberKey = input.memberId().toString();

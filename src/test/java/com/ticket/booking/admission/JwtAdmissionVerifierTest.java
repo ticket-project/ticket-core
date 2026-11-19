@@ -91,7 +91,9 @@ class JwtAdmissionVerifierTest {
         String stringPerformanceId = sign(
                 SECRET_KEY,
                 JWSAlgorithm.HS256,
-                new JWTClaimsSet.Builder(validClaims()).claim("performanceId", "20").build());
+                new JWTClaimsSet.Builder(validClaims())
+                        .claim("performanceId", "20")
+                        .build());
         String numericScope = sign(
                 SECRET_KEY,
                 JWSAlgorithm.HS256,

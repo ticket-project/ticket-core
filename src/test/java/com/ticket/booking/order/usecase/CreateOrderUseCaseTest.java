@@ -310,7 +310,8 @@ class CreateOrderUseCaseTest {
     void 빠진_좌석이_모두_최근에_만료됐으면_선택_시간_만료로_거절한다() {
         final List<Long> seatIds = List.of(1L, 2L);
         stubNotSelected(seatIds);
-        when(seatSelectionStore.getSelectedSeatIdsByMember(PERFORMANCE_ID, "20")).thenReturn(Set.of(1L));
+        when(seatSelectionStore.getSelectedSeatIdsByMember(PERFORMANCE_ID, "20"))
+                .thenReturn(Set.of(1L));
         when(seatSelectionStore.getRecentlyExpiredSeatIdsByMember(PERFORMANCE_ID, "20"))
                 .thenReturn(Set.of(2L));
 
@@ -323,7 +324,8 @@ class CreateOrderUseCaseTest {
     void 선택한_적_없는_좌석이_섞여_있으면_선택하지_않은_좌석으로_거절한다() {
         final List<Long> seatIds = List.of(1L, 2L);
         stubNotSelected(seatIds);
-        when(seatSelectionStore.getSelectedSeatIdsByMember(PERFORMANCE_ID, "20")).thenReturn(Set.of());
+        when(seatSelectionStore.getSelectedSeatIdsByMember(PERFORMANCE_ID, "20"))
+                .thenReturn(Set.of());
         when(seatSelectionStore.getRecentlyExpiredSeatIdsByMember(PERFORMANCE_ID, "20"))
                 .thenReturn(Set.of(1L));
 
@@ -335,7 +337,8 @@ class CreateOrderUseCaseTest {
     void 그사이_다시_모두_선택돼_있으면_만료_기록을_읽지_않고_선택하지_않은_좌석으로_거절한다() {
         final List<Long> seatIds = List.of(1L, 2L);
         stubNotSelected(seatIds);
-        when(seatSelectionStore.getSelectedSeatIdsByMember(PERFORMANCE_ID, "20")).thenReturn(Set.of(1L, 2L));
+        when(seatSelectionStore.getSelectedSeatIdsByMember(PERFORMANCE_ID, "20"))
+                .thenReturn(Set.of(1L, 2L));
 
         assertError(seatIds, BookingErrorCode.E4006);
 
