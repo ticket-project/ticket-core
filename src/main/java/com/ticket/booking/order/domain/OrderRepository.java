@@ -65,22 +65,12 @@ public interface OrderRepository extends Repository<Order, Long> {
     boolean existsByMemberIdAndPerformanceIdAndStatus(Long memberId, Long performanceId, OrderState status);
 
     /**
-     * 만료 시각이 지난 PENDING 주문 중 {@code afterOrderId}보다 id가 큰 첫 주문을 잠근다. 다른 트랜잭션이 잠근 행은 기다리지 않고 건너뛴다({@code FOR UPDATE SKIP
-     * LOCKED}) — 모든 인스턴스가 함께 청소해도 같은 주문을 두 번 처리하지 않고 서로 기다리지도 않는다.
+     * 만료 시각이 지난 PENDING 주문 중 {@code afterOrderId}보다 id가 큰 주문을 id 순으로 최대 {@code limit}건 잠근다. 다른 트랜잭션이 잠근 행은 기다리지 않고
+     * 건너뛴다({@code FOR UPDATE SKIP LOCKED}) — 모든 인스턴스가 함께 청소해도 같은 주문을 두 번 처리하지 않고 서로 기다리지도 않는다. 한 건씩 처리하는 폴백은
+     * {@code limit}을 1로 부른다.
      *
      * <p>{@code afterOrderId}는 같은 순회 안의 진행 보장이다. 계속 실패하는 주문은 롤백으로 잠금이 풀려 다시 첫 주문이 되므로, 커서로 지나가야 뒤의 주문이 처리된다.
      */
-    default Optional<Order> findNextExpirableForUpdateSkipLocked(final LocalDateTime now, final long afterOrderId) {
-        return findFirstByStatusAndExpiresAtLessThanEqualAndIdGreaterThanOrderByIdAsc(
-                OrderState.PENDING, now, afterOrderId);
-    }
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
-    Optional<Order> findFirstByStatusAndExpiresAtLessThanEqualAndIdGreaterThanOrderByIdAsc(
-            OrderState status, LocalDateTime expiresAt, Long afterOrderId);
-
-    /** {@link #findNextExpirableForUpdateSkipLocked}의 묶음판이다. 같은 조건·순서로 최대 {@code limit}건을 잠근다. */
     default List<Order> findExpirableForUpdateSkipLocked(
             final LocalDateTime now, final long afterOrderId, final int limit) {
         return findByStatusAndExpiresAtLessThanEqualAndIdGreaterThanOrderByIdAsc(

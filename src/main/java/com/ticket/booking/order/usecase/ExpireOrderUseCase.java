@@ -57,7 +57,8 @@ public class ExpireOrderUseCase {
      */
     @Transactional
     public Optional<ExpiredOrder> expireNext(final LocalDateTime now, final long afterOrderId) {
-        final Optional<Order> next = orderRepository.findNextExpirableForUpdateSkipLocked(now, afterOrderId);
+        final Optional<Order> next = orderRepository.findExpirableForUpdateSkipLocked(now, afterOrderId, 1).stream()
+                .findFirst();
         next.ifPresent(order -> {
             try {
                 expireAll(List.of(order), now);

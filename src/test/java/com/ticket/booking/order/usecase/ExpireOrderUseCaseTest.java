@@ -13,7 +13,6 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,7 +50,7 @@ class ExpireOrderUseCaseTest {
 
     @Test
     void 잠글_만료_주문이_없으면_빈_값이다() {
-        when(orderRepository.findNextExpirableForUpdateSkipLocked(NOW, 0L)).thenReturn(Optional.empty());
+        when(orderRepository.findExpirableForUpdateSkipLocked(NOW, 0L, 1)).thenReturn(List.of());
 
         assertThat(useCase.expireNext(NOW, 0L)).isEmpty();
         verifyNoInteractions(eventPublisher);
@@ -60,7 +59,7 @@ class ExpireOrderUseCaseTest {
     @Test
     void 잠근_만료_주문을_만료하고_id를_돌려준다() {
         final Order order = order(10L, NOW.minusSeconds(1));
-        when(orderRepository.findNextExpirableForUpdateSkipLocked(NOW, 3L)).thenReturn(Optional.of(order));
+        when(orderRepository.findExpirableForUpdateSkipLocked(NOW, 3L, 1)).thenReturn(List.of(order));
 
         assertThat(useCase.expireNext(NOW, 3L)).contains(new ExpireOrderUseCase.ExpiredOrder(10L, NOW.minusSeconds(1)));
         assertThat(order.getStatus()).isEqualTo(OrderState.EXPIRED);
@@ -72,7 +71,7 @@ class ExpireOrderUseCaseTest {
     @Test
     void flush가_실패해도_주문_id를_실은_예외를_던진다() {
         final Order order = order(10L, NOW.minusSeconds(1));
-        when(orderRepository.findNextExpirableForUpdateSkipLocked(NOW, 0L)).thenReturn(Optional.of(order));
+        when(orderRepository.findExpirableForUpdateSkipLocked(NOW, 0L, 1)).thenReturn(List.of(order));
         doThrow(new IllegalStateException("value too long"))
                 .when(orderRepository)
                 .flush();
@@ -106,7 +105,7 @@ class ExpireOrderUseCaseTest {
     @Test
     void 만료가_실패하면_주문_id를_실은_예외를_던진다() {
         final Order order = order(10L, NOW.minusSeconds(1));
-        when(orderRepository.findNextExpirableForUpdateSkipLocked(NOW, 0L)).thenReturn(Optional.of(order));
+        when(orderRepository.findExpirableForUpdateSkipLocked(NOW, 0L, 1)).thenReturn(List.of(order));
         doThrow(new IllegalStateException("boom")).when(eventPublisher).publishEvent(any(Object.class));
 
         assertThatThrownBy(() -> useCase.expireNext(NOW, 0L))
