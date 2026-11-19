@@ -33,5 +33,3 @@ Claude Code는 ticket-project 공용 플러그인 `ticket-rules`(마켓플레이
 플러그인을 사용자 범위로 설치하면 워크스페이스 루트처럼 이 레포 밖에서 연 세션에서도 동작한다. 설치와 자동 업데이트 켜는 법은 플러그인 저장소 README를 따른다.
 
 AI 문서는 backend encyclopedia가 되지 않게 작게 유지한다. 읽는 순서는 `AGENTS → 가장 관련 있는 문서 → 가장 작은 관련 source/tests`이며, 실제 repo 문서·코드·테스트를 generic skill보다 우선한다. 불일치는 근거와 함께 보고하고 정책을 임의로 바꾸지 않는다.
-
-[skills-lock.json](../../skills-lock.json)은 모든 repo-local skill의 출처와 skill 본문 파일 바이트의 SHA-256을 기록하는 provenance/integrity manifest다. Codex/Claude가 skill을 자동 실행시키는 설정이나 외부 registry lockfile이 아니다. Skill 추가·수정·삭제 시 목록과 실제 파일에서 계산한 hash를 함께 갱신한다. [.gitattributes](../../.gitattributes)는 skill 파일의 LF를 고정해 체크아웃 줄바꿈 변환에 따른 hash 차이를 막는다.
