@@ -56,7 +56,8 @@ public class Show extends AuditedEntity {
      * 0007).
      */
     @Embedded
-    private DisplaySaleWindow displaySaleWindow;
+    @Getter(AccessLevel.NONE)
+    private @Nullable DisplaySaleWindow displaySaleWindow;
 
     private String image;
 
@@ -108,14 +109,19 @@ public class Show extends AuditedEntity {
      * 화면에 보여줄 판매 상태다. 실제 주문 접수 가능 여부는 booking의 {@code PerformanceSalesPolicy}가 회차 단위로 따로 판단한다 — 이 메서드는 그 판단을 대체하지 않는다.
      */
     public SaleDisplayStatus saleDisplayStatusAt(final LocalDateTime now) {
-        return displaySaleWindow.statusAt(now);
+        return displaySaleWindow().statusAt(now);
     }
 
     public @Nullable LocalDateTime getDisplaySaleStartsAt() {
-        return displaySaleWindow.getStartsAt();
+        return displaySaleWindow().getStartsAt();
     }
 
     public @Nullable LocalDateTime getDisplaySaleEndsAt() {
-        return displaySaleWindow.getEndsAt();
+        return displaySaleWindow().getEndsAt();
+    }
+
+    /** Hibernate는 열이 모두 null인 {@code @Embedded}를 null로 읽는다. 그때는 시작·종료가 없는 창(=CLOSED)으로 본다. */
+    private DisplaySaleWindow displaySaleWindow() {
+        return displaySaleWindow != null ? displaySaleWindow : new DisplaySaleWindow(null, null);
     }
 }
