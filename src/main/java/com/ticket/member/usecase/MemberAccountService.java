@@ -71,7 +71,7 @@ public class MemberAccountService implements MemberAccountApi {
      *   <li>없으면 이메일로 기존 회원을 찾는다. <b>provider가 검증한 이메일만</b> 쓰고, 검증되지 않았으면 provider ID 기반 대체 주소로 격리해 남의 계정에 붙지 않게 한다.
      *   <li>같은 이메일의 회원이 없으면 새로 만들어 연결한다.
      *   <li>있는데 이 provider 연결이 없으면 그 회원에 연결을 더한다.
-     *   <li>있고 이미 다른 provider 계정 ID로 연결돼 있으면 충돌이다.
+     *   <li>있고 이 provider에 이미 다른 계정 ID가 연결돼 있으면 충돌이다.
      * </ol>
      */
     Member getOrCreateMember(final SocialIdentity identity) {

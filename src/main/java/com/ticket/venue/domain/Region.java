@@ -27,7 +27,7 @@ public enum Region {
     }
 
     /**
-     * 지역 코드 문자열을 enum으로 바꾼다. 앞뒤 공백은 호출하는 show가 미리 지운다({@code ShowListParam.normalizeRegion}).
+     * 지역 코드 문자열을 enum으로 바꾼다. 공백을 다듬지 않는다 — 호출자가 정규화해 넘긴다.
      *
      * @throws InvalidRequestException 값이 지역 코드가 아니면 던진다(400)
      */

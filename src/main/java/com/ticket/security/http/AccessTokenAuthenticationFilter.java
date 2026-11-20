@@ -34,10 +34,10 @@ public class AccessTokenAuthenticationFilter extends OncePerRequestFilter {
     static final String FAILURE_ATTRIBUTE = "jwt.error";
 
     private static final String BEARER_PREFIX = "Bearer ";
-    private final JwtAccessTokenCodec accessTokenReader;
+    private final JwtAccessTokenCodec accessTokenCodec;
 
-    public AccessTokenAuthenticationFilter(final JwtAccessTokenCodec accessTokenReader) {
-        this.accessTokenReader = accessTokenReader;
+    public AccessTokenAuthenticationFilter(final JwtAccessTokenCodec accessTokenCodec) {
+        this.accessTokenCodec = accessTokenCodec;
     }
 
     @Override
@@ -54,7 +54,7 @@ public class AccessTokenAuthenticationFilter extends OncePerRequestFilter {
                 markFailure(request, JwtAccessTokenCodec.INVALID_MESSAGE);
             } else {
                 try {
-                    authenticate(accessTokenReader.authenticate(token));
+                    authenticate(accessTokenCodec.authenticate(token));
                 } catch (final AuthException exception) {
                     markFailure(request, exception.getData());
                 }

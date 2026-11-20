@@ -24,9 +24,8 @@ import com.ticket.security.exception.SecurityErrorCode;
 /**
  * access token을 Nimbus JOSE로 서명·검증한다.
  *
- * <p>jjwt에서 옮기면서 동작을 그대로 맞췄다. 서명 알고리즘은 secret 길이로 정한다(32바이트 이상 HS256, 48 이상 HS384, 64 이상 HS512 — jjwt
- * {@code Keys.hmacShaKeyFor}와 같다). 검증은 이 secret 길이가 허용하는 HS 알고리즘만 받는다. 만료는 주입된 {@link Clock} 기준 허용 오차 0이고, {@code exp}와
- * 같은 순간까지는 유효하다. 만료 판정이 issuer 확인보다 먼저다.
+ * <p>서명 알고리즘은 secret 길이로 정한다(32바이트 이상 HS256, 48 이상 HS384, 64 이상 HS512). 검증은 이 secret 길이가 허용하는 HS 알고리즘만 받는다. 만료는 주입된
+ * {@link Clock} 기준 허용 오차 0이고, {@code exp}와 같은 순간까지는 유효하다. 만료 판정이 issuer 확인보다 먼저다.
  *
  * <p>실패는 {@link AuthException}(E1000)이고 {@code error.data}에 만료·무효를 가르는 안내 문구를 싣는다. HTTP 필터는 이 문구를 401 응답에 그대로 옮기고,
  * WebSocket CONNECT({@link AccessTokenAuthenticationApi})는 구분 없이 인증 실패로만 본다.
@@ -93,7 +92,7 @@ public class JwtAccessTokenCodec implements AccessTokenAuthenticationApi {
                 throw invalid();
             }
             JWTClaimsSet claims = jwt.getJWTClaimsSet();
-            // Nimbus는 숫자 sub를 문자열로 바꿔 읽지만 jjwt는 claim 해석 단계에서 거부했다. 원문 타입으로 같은 시점에 거부한다.
+            // sub가 문자열이 아니면 무효다. Nimbus는 숫자 sub도 문자열로 바꿔 읽으므로 원문 타입을 직접 본다.
             Object rawSubject = jwt.getPayload().toJSONObject().get("sub");
             if (rawSubject != null && !(rawSubject instanceof String)) {
                 throw invalid();

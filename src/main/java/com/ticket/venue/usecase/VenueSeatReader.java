@@ -17,8 +17,8 @@ import lombok.RequiredArgsConstructor;
  * 공연장의 좌석 전체(주소·좌표)를 좌석 ID로 찾게 담아 읽는다. 주문의 좌석 라벨({@link SeatLookupService#findSeats})과 seat-map 배치
  * ({@link SeatLookupService#findAllSeatLayouts})가 같이 쓴다.
  *
- * <p><b>공연장별로 10분 재사용한다({@link CacheNames#VENUE_SEATS}).</b> 좌석 주소는 주문 표시값이고 좌석은 만든 뒤 바뀌지 않는데, 주문마다 좌석 라벨을 DB에서
- * 읽었다(gatling-test capacity-log 2026-11-03). 그 사이 공연장에 더한 좌석은 최대 10분 동안 찾지 못해, 그 좌석의 주문 생성은 실패한다.
+ * <p><b>공연장별로 재사용한다({@link CacheNames#VENUE_SEATS}).</b> 좌석 주소는 주문 표시값이고 좌석은 만든 뒤 바뀌지 않는데, 캐시가 없으면 주문마다 좌석 라벨을 DB에서
+ * 읽는다(gatling-test capacity-log 2026-11-03). 유지 시간과 그 영향은 {@code shared.config.CacheConfig}에 있다.
  *
  * <p><b>왜 좌석 단위가 아니라 공연장 단위인가.</b> 판매 중 한 회차의 좌석은 대부분 한 번씩만 주문되므로, 좌석 단위로 담으면 거의 다시 쓰이지 않는다. 처음 한 번 공연장 좌석 전체(대형
  * 15,000석)를 읽으면 그 뒤 주문은 모두 캐시에서 고른다.

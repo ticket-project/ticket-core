@@ -21,7 +21,7 @@ public record CursorPage<T, P>(
     }
 
     /**
-     * 항목만 다른 타입으로 옮긴다. 예를 들어 조회가 돌려준 raw row 페이지를 application 계층이 cross-module 표시값을 채운 view 페이지로 바꿀 때 쓴다 — 페이지 자체의
+     * 항목만 다른 타입으로 옮긴다. 예를 들어 조회가 돌려준 raw row 페이지를 usecase가 cross-module 표시값을 채운 view 페이지로 바꿀 때 쓴다 — 페이지 자체의
      * {@code hasNext}/{@code nextPosition}은 그대로 옮긴다.
      */
     public <R> CursorPage<R, P> map(final Function<T, R> mapper) {

@@ -10,7 +10,7 @@ import com.ticket.member.api.SocialProvider;
 
 import lombok.extern.slf4j.Slf4j;
 
-/** 연결 해제 실패는 탈퇴를 막지 않는다. 호출자가 결과를 쓰지 않으므로 실패는 여기서 한 번 로그로 남기고 끝낸다. */
+/** 실패 처리 규칙은 {@link SocialAccountUnlinker}를 따른다. */
 @Slf4j
 @Component
 public class ProviderSocialAccountUnlinker implements SocialAccountUnlinker {

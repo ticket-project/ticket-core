@@ -75,8 +75,8 @@ public class ShowController {
 
             ## 정렬 옵션 (sort 파라미터)
             - `popular` (기본값) - 인기순 (조회수 높은 순)
-            - `latest` - 최신순 (생성일 최신순)
-            - `showStartApproaching` - 공연 임박순 (공연 시작일 가까운 순)
+            - `latest` - 최신순 (판매 마감되지 않은 공연 먼저, 그 안에서 등록일 최신순)
+            - `showStartApproaching` - 공연 임박순 (공연 시작일 가까운 순, 이미 시작한 공연은 제외)
             """)
     @GetMapping("/api/v1/shows")
     public ApiResponse<SliceResponse<GetShowsUseCase.ShowResponse>> getShowsPage(
@@ -95,7 +95,9 @@ public class ShowController {
         return showSlice(output, size);
     }
 
-    @Operation(summary = "메인 홈 최신 공연 목록 조회", description = "특정 카테고리의 최신 등록된 공연 10개를 조회합니다.")
+    @Operation(summary = "메인 홈 최신 공연 목록 조회", description = """
+            특정 카테고리의 공연 10개를 최신순(판매 마감되지 않은 공연 먼저, 그 안에서 등록일 최신순)으로 조회합니다.
+            """)
     @GetMapping("/api/v1/shows/latest")
     public ApiResponse<GetLatestShowsUseCase.Output> getLatestShows(
             @Parameter(description = "카테고리", example = "CONCERT") @RequestParam(defaultValue = "CONCERT")
@@ -104,7 +106,9 @@ public class ShowController {
         return ApiResponse.success(getLatestShowsUseCase.execute(input));
     }
 
-    @Operation(summary = "메인 홈 오픈예정 공연 목록 조회", description = "특정 카테고리의 예매오픈마감 임박 순 공연 5개를 조회합니다.")
+    @Operation(summary = "메인 홈 오픈예정 공연 목록 조회", description = """
+            특정 카테고리에서 판매 시작 전인 공연을 판매 시작일이 가까운 순으로 `size`개(기본 5, 최대 100) 조회합니다.
+            """)
     @GetMapping("/api/v1/shows/sale-opening-soon")
     public ApiResponse<GetSaleOpeningSoonShowsUseCase.Output> getShowsSaleOpeningSoon(
             @Parameter(description = "카테고리", example = "CONCERT") @RequestParam(defaultValue = "CONCERT")
@@ -127,7 +131,7 @@ public class ShowController {
             ## 정렬 옵션
             - `saleStartApproaching` (기본값) - 판매 시작일 오름차순
             - `popular` - 인기순 (조회수 높은 순)
-            - `latest` - 최신순 (생성일 최신순)
+            - `latest` - 최신순 (판매 마감되지 않은 공연 먼저, 그 안에서 등록일 최신순)
             - `showStartApproaching` - 공연 임박순 (공연 시작일 가까운 순)
             """)
     @GetMapping("/api/v1/shows/sale-opening-soon/page")
@@ -156,14 +160,14 @@ public class ShowController {
             ## 검색 조건
             - **keyword**: 공연명 검색 (부분 일치)
             - **category**: 카테고리 필터 (CONCERT, THEATER, MUSICAL 등)
-            - **bookingStatus**: 예매 상태 필터 (BEFORE_OPEN, ON_SALE, CLOSED)
+            - **bookingStatus**: 예매 상태 필터 (BEFORE_OPEN, ON_SALE, CLOSED). 화면 표시용 판매 상태라 실제 주문 가능 여부와 다를 수 있음(ADR 0007)
             - **startDateFrom/To**: 공연 시작일 범위
             - **region**: 지역 필터
 
             ## 정렬 옵션
             - `popular` (기본값) - 조회순 (조회수 높은 순)
-            - `latest` - 최신순 (생성일 최신순)
-            - `showStartApproaching` - 공연 임박순 (공연 시작일 가까운 순)
+            - `latest` - 최신순 (판매 마감되지 않은 공연 먼저, 그 안에서 등록일 최신순)
+            - `showStartApproaching` - 공연 임박순 (공연 시작일 가까운 순, 이미 시작한 공연은 제외)
             """)
     @GetMapping("/api/v1/shows/search")
     public ApiResponse<SliceResponse<SearchShowsUseCase.ShowResponse>> searchShows(

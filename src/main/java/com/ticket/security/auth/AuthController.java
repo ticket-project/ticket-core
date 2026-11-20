@@ -31,7 +31,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Tag(name = "인증(Auth)", description = "토큰 재발급, 로그아웃, 소셜 로그인 관련 API")
 public class AuthController {
-    /** 응답 본문의 tokenType이다. access token은 늘 Bearer로 쓴다. */
     private static final String TOKEN_TYPE = "Bearer";
 
     private final RefreshAuthTokenUseCase refreshAuthTokenUseCase;
@@ -86,10 +85,16 @@ public class AuthController {
                 .toUriString();
     }
 
-    @Operation(summary = "로그아웃", description = "Refresh Token을 무효화하고 쿠키를 삭제합니다. Access Token은 만료 시간까지 자연스럽게 무효화됩니다.")
+    @Operation(summary = "로그아웃", description = """
+            Refresh Token을 무효화하고 쿠키를 삭제합니다.
+            Access Token은 서버가 폐기하지 않아 만료될 때까지 유효합니다.
+            """)
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "로그아웃 성공"),
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "인증 필요")
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "인증 필요"),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "403",
+                description = "다른 회원의 Refresh Token (E1001)")
     })
     @PostMapping("/logout")
     public ApiResponse<Map<String, Object>> logout(

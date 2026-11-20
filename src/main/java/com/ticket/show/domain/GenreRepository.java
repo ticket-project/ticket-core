@@ -10,10 +10,6 @@ import org.springframework.data.repository.query.Param;
 public interface GenreRepository extends Repository<Genre, Long> {
     List<Genre> findAllByOrderByCategoryIdAscNameAsc();
 
-    /**
-     * Category는 Genre와 다른 aggregate라 {@code categoryId} scalar로만 연결된다 — 옛 {@code findAllByCategory_CodeOrderByName} 파생
-     * 쿼리(연관관계 경로 탐색)를 명시적 join JPQL로 바꿨다.
-     */
     @Query("""
             SELECT g
             FROM Genre g

@@ -27,8 +27,7 @@ import lombok.RequiredArgsConstructor;
  * booking이 쓰는 {@link PerformanceSaleInfoApi}(주문 표시값·등급별 잔여석)와 {@link PerformanceLayoutApi}(정적 seat-map)의 show 소유 구현이다.
  * 둘 다 회차 단위 표시값(공연·회차·등급)을 {@link PerformanceSaleHeaderReader}에서 꺼내고 venue 값을 붙여 booking에게 scalar snapshot만 넘긴다.
  *
- * <p>venue 조합(venue 이름·좌석 주소·seat-map 좌표)은 이 application 계층이 한다 — local 조회({@link ShowQuerydslRepository})는 show 자기 DB만
- * 본다.
+ * <p>venue 조합(venue 이름·좌석 주소·seat-map 좌표)은 이 usecase가 한다 — show 조회({@link ShowQuerydslRepository})는 show 자기 DB만 본다.
  */
 @Service
 @RequiredArgsConstructor

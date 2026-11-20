@@ -15,7 +15,6 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
-/** 장르 관련 API Controller */
 @RestController
 @RequestMapping("/api/v1/genres")
 @RequiredArgsConstructor
@@ -23,7 +22,6 @@ import lombok.RequiredArgsConstructor;
 public class GenreController {
     private final GetGenresByCategoryUseCase getGenresByCategoryUseCase;
 
-    /** 카테고리별 장르 목록 조회 - categoryCode가 없으면 전체 장르 조회 - categoryCode가 있으면 해당 카테고리에 속한 장르만 조회 */
     @Operation(summary = "장르 목록 조회", description = "카테고리별 장르 목록을 조회합니다. 카테고리 코드를 지정하지 않으면 전체 장르를 조회합니다.")
     @GetMapping
     public ApiResponse<List<GetGenresByCategoryUseCase.GenreResponse>> getGenres(

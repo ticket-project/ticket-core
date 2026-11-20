@@ -2,8 +2,9 @@ spring:
   application:
     name: ticket-core
   # 종료할 때 하던 일을 마치고 내려간다(스케일 아웃 결정 D4-1). 요청 마무리(graceful shutdown) 최대 20초 뒤
-  # 주문 종료 후처리 같은 비동기 작업을 최대 10초 기다린다. 합 30초라 운영 compose의 stop_grace_period(40초)와 ALB
-  # 대상 그룹 대기 시간보다 짧아야 한다. 끊긴 후처리는 staleness(10분) 뒤 다시 처리된다.
+  # 주문 종료 후처리 같은 비동기 작업을 최대 10초 기다린다. 합 30초라 운영 ECS 태스크의 stopTimeout(40초,
+  # ops/ecs/ticket-be.json)과 ALB deregistration_delay(40초, ops/terraform/alb.tf)보다 짧아야 한다.
+  # 끊긴 후처리는 staleness(10분) 뒤 다시 처리된다.
   lifecycle:
     timeout-per-shutdown-phase: 20s
   task:
@@ -72,6 +73,7 @@ spring:
             user-info-uri: https://kapi.kakao.com/v2/user/me
             user-name-attribute: id
   flyway:
+    # 기본은 끄고 local·prod 프로파일이 켠다.
     enabled: false
     locations: classpath:db/migration-vendor/postgresql
     # Flyway 기본값(트랜잭션 잠금)은 잠금용 트랜잭션을 migration 내내 열어 둔다. CREATE INDEX CONCURRENTLY는 열린 트랜잭션이
@@ -86,11 +88,14 @@ logging:
     console: '%clr(%d{HH:mm:ss.SSS}){faint}|%clr(%5p)|%32X{traceId:-},%16X{spanId:-}|%clr(%-40.40logger{39}){cyan}%clr(|){faint}%m%n%wEx'
 
 server:
+  # 운영은 ALB가 HTTPS를 끝내고 HTTP로 넘긴다. X-Forwarded-*를 읽어야 OAuth redirect-uri의 {baseUrl}과
+  # 소셜 로그인 URL이 https로 만들어진다. 빼면 소셜 로그인이 깨진다.
   forward-headers-strategy: framework
   tomcat:
     # ALB 유휴 시간(60초)보다 길게 둔다. 같거나 짧으면 Tomcat이 막 닫은 연결에 ALB가 요청을 보내 가끔 502가 난다
     # (기본값은 connection-timeout과 같은 60초). scale-out-decisions E-9.
     keep-alive-timeout: 75s
+    # Tomcat 스레드 지표(tomcat_threads_*)는 MBean registry가 켜져 있어야 나온다. Datadog 대시보드가 쓴다.
     mbeanregistry:
       enabled: true
 
@@ -145,6 +150,7 @@ security:
     enforcement-enabled: ${ADMISSION_TOKEN_ENFORCEMENT_ENABLED:false}
     issuer: ${ADMISSION_TOKEN_ISSUER:ticket-queue}
     audience: ${ADMISSION_TOKEN_AUDIENCE:ticket-api}
+    # 기본값은 로컬·테스트 전용이다. 운영은 반드시 ADMISSION_TOKEN_SECRET_KEY로 넣는다.
     secret-key: ${ADMISSION_TOKEN_SECRET_KEY:0123456789abcdef0123456789abcdef}
 
 # background worker(스케줄러) 실행 여부.

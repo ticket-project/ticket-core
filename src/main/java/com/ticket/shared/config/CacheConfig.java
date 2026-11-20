@@ -21,7 +21,7 @@ import com.ticket.shared.api.CacheNames;
  *
  * <p>{@code setCacheNames(List.of())}는 등록하지 않은 이름의 캐시를 만들지 않는 정적 모드만 켠다. 그래서 만료·상한 없는 캐시가 조용히 생기지 않는다.
  *
- * <p>판정 경로의 좌석 상태·회원·진행 중 주문은 캐시하지 않는다. 결제가 붙으면 좌석 상태가 바뀌어 이중 판매가 된다.
+ * <p>판정 경로의 좌석 상태·회원·진행 중 주문은 캐시하지 않는다. 캐시한 옛 상태로 판정하면 이미 팔린 좌석을 다시 팔 수 있다.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableCaching
