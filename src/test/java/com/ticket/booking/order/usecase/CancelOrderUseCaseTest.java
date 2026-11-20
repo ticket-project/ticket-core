@@ -62,7 +62,7 @@ class CancelOrderUseCaseTest {
     }
 
     @Test
-    void 취소하면_좌석_임대를_풀고_모든_좌석을_담은_종료_이벤트를_낸다() {
+    void 취소하면_좌석_선점을_풀고_모든_좌석을_담은_종료_이벤트를_낸다() {
         final Order order = createOrder(LocalDateTime.now(fixedClock).plusMinutes(5));
         order.addOrderSeat(501L, 42L, BigDecimal.TEN, "R", "R석", "1F 가구역 A열 1번");
         order.addOrderSeat(502L, 43L, BigDecimal.TEN, "R", "R석", "1F 가구역 A열 2번");
@@ -73,8 +73,8 @@ class CancelOrderUseCaseTest {
         service.execute(new OrderKeyInput("order-key", 1L));
 
         assertThat(order.getStatus()).isEqualTo(OrderState.CANCELED);
-        // 취소는 좌석 임대를 같은 트랜잭션에서 바로 푼다(ADR 0023).
-        verify(performanceSeatRepository).endLease(Set.of(501L, 502L), "hold-key", expectedNow);
+        // 취소는 좌석 선점을 같은 트랜잭션에서 바로 푼다(ADR 0023).
+        verify(performanceSeatRepository).releaseHold(Set.of(501L, 502L), "hold-key", expectedNow);
         final ArgumentCaptor<OrderTerminated> captor = ArgumentCaptor.forClass(OrderTerminated.class);
         verify(eventPublisher).publishEvent(captor.capture());
         final OrderTerminated event = captor.getValue();

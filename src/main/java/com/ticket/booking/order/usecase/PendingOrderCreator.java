@@ -16,7 +16,8 @@ import com.ticket.booking.hold.domain.Hold;
 import com.ticket.booking.hold.domain.TimeOrderedKeys;
 import com.ticket.booking.order.domain.Order;
 import com.ticket.booking.order.domain.OrderRepository;
-import com.ticket.booking.seat.domain.LeasedSeat;
+import com.ticket.booking.order.domain.OrderState;
+import com.ticket.booking.seat.domain.HeldSeat;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.member.api.MemberLookupApi;
 import com.ticket.show.api.PerformanceSaleInfoApi;
@@ -25,18 +26,15 @@ import com.ticket.show.api.PerformanceSaleSnapshot;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 주문 생성의 DB 구간이다. 회원 확인, 좌석 임대, 주문·주문 좌석 저장을 쓰기 트랜잭션 하나에서 한다. 주문과 주문 좌석과 임대가 함께 커밋되거나 함께 사라진다.
+ * 주문 생성의 DB 구간이자 좌석 판정이다(ADR 0024). 회원 확인, 좌석 선점, 주문·주문 좌석 저장을 쓰기 트랜잭션 하나에서 한다. 주문과 주문 좌석과 선점이 함께 커밋되거나 함께 사라진다. Redis는
+ * 이 트랜잭션 밖(커밋 뒤)에서만 바꾸므로 Redis를 기다리는 동안 connection을 쥐지 않고(gatling-test capacity-log P-013), 실패해도 되돌릴 것이 없다.
  *
- * <p><b>예매 전 읽기 트랜잭션을 따로 두지 않는다</b>(2026-11-20 D6). 예전에는 회원 확인과 좌석 판매 상태 확인을 Redis 선점 전에 읽기 트랜잭션 하나로 했다. 지금은 좌석 임대
- * UPDATE가 판매 가능 확인과 단가·등급 읽기를 함께 하고({@code RETURNING}), 회원 확인은 이 트랜잭션 맨 앞에서 한다. 주문 하나에 DB 문장 하나와 트랜잭션 하나가 줄었다. Redis
- * 선점은 이 트랜잭션 밖에서 이미 끝났으므로 Redis를 기다리는 동안 connection을 쥐지 않는다는 원칙(gatling-test capacity-log P-013)은 그대로다.
+ * <p>좌석 선점 UPDATE가 판매 가능 확인과 단가·등급 읽기를 함께 한다({@code RETURNING}, D6).
  *
- * <p>여기서 실패하면 호출자({@link CreateOrderUseCase})가 Redis 선점을 보상 해제하고, 실패한 요청에서만 원인을 다시 읽어 예전과 같은 오류 코드로 답한다.
- *
- * <p>주문 금액은 show가 준 표시값이 아니라 임대한 판매 좌석의 {@code unitPrice}로만 계산한다(ADR 0005). 총액은 따로 더하지 않고 {@code Order.addOrderSeat}가
+ * <p>주문 금액은 show가 준 표시값이 아니라 선점한 판매 좌석의 {@code unitPrice}로만 계산한다(ADR 0005). 총액은 따로 더하지 않고 {@code Order.addOrderSeat}가
  * 좌석 단가를 누적한다. 좌석은 Order aggregate의 자식이라 별도 Repository 없이 root를 저장할 때 함께 저장된다.
  *
- * <p><b>좌석의 최종 판정은 DB다</b>(ADR 0023). Redis hold를 잃어 다른 활성 주문이 잡은 좌석이 비어 보여도 임대에서 {@code E6000}으로 거절되고 트랜잭션이 롤백된다.
+ * <p><b>좌석의 최종 판정은 DB다</b>(ADR 0023). Redis hold를 잃어 다른 활성 주문이 잡은 좌석이 비어 보여도 선점에서 {@code E6000}으로 거절되고 트랜잭션이 롤백된다.
  */
 @Service
 @RequiredArgsConstructor
@@ -48,8 +46,8 @@ public class PendingOrderCreator {
     private final TimeOrderedKeys timeOrderedKeys;
     private final Clock clock;
 
-    /** 만들어진 주문의 orderKey와 임대한 좌석. 트랜잭션 밖에서 entity를 다시 만지지 않도록 값만 돌려준다. */
-    public record CreatedOrder(String orderKey, List<LeasedSeat> seats) {}
+    /** 만들어진 주문의 orderKey와 선점한 좌석. 트랜잭션 밖에서 entity를 다시 만지지 않도록 값만 돌려준다. */
+    public record CreatedOrder(String orderKey, List<HeldSeat> seats) {}
 
     @Transactional
     public CreatedOrder create(final Hold hold) {
@@ -57,8 +55,8 @@ public class PendingOrderCreator {
         //    좌석을 DB에 실제로 적기 직전, 이 트랜잭션 안에서 한 번만 확인한다.
         memberLookupApi.requireActive(hold.memberId());
 
-        // 2. 좌석 임대. 판매 가능 확인과 주문에 남길 단가·등급 읽기를 함께 한다.
-        final List<LeasedSeat> seats = leaseSeats(hold);
+        // 2. 좌석 선점. 판매 가능 확인과 주문에 남길 단가·등급 읽기를 함께 한다.
+        final List<HeldSeat> seats = holdSeats(hold);
 
         // 3. 주문에 남길 표시값(공연·공연장 이름, 등급, 좌석 라벨). 회차 단위 값은 캐시다. 금액은 여기서 오지 않는다(ADR 0005).
         final PerformanceSaleSnapshot saleSnapshot =
@@ -83,24 +81,28 @@ public class PendingOrderCreator {
     }
 
     /**
-     * hold 만료 시각까지 좌석을 임대한다. 하나라도 못 적으면 이 회차 좌석이 아니거나 판매 불가이거나 다른 활성 주문의 좌석이다 — 어느 쪽인지는 호출자가 실패한 요청에서만 가른다. Redis hold는
-     * 이 만료 시각보다 조금 늦게 풀리므로 정상 흐름에서는 실패하지 않는다. 돌려받는 행의 순서는 정해져 있지 않아 좌석 번호순으로 맞춘다.
+     * hold 만료 시각까지 좌석을 선점한다. 요청 좌석은 본인 선택이라 선택 API가 이 회차의 판매 가능 좌석임을 이미 확인했다. 그래서 못 적은 좌석은 다른 활성 주문의 좌석으로 본다. 돌려받는 행의
+     * 순서는 정해져 있지 않아 좌석 번호순으로 맞춘다.
      */
-    private List<LeasedSeat> leaseSeats(final Hold hold) {
-        final List<LeasedSeat> leased = performanceSeatRepository.leaseAvailableSeats(
+    private List<HeldSeat> holdSeats(final Hold hold) {
+        final List<HeldSeat> held = performanceSeatRepository.holdAvailableSeats(
                 hold.performanceId(), hold.seatIds(), hold.holdKey(), hold.expiresAt(), LocalDateTime.now(clock));
-        if (leased.size() != hold.seatIds().size()) {
-            throw new BookingException(BookingErrorCode.E6000);
+        if (held.size() != hold.seatIds().size()) {
+            // 다른 활성 주문이 잡은 좌석이다. 이 회원의 PENDING 주문이 있으면(더블클릭) 진행 중 주문 오류로 답한다 -- 회원·회차당 PENDING은 하나라
+            // 어느 좌석을 겹쳤든 이 요청은 성립하지 않는다. 트랜잭션은 롤백된다.
+            throw new BookingException(
+                    orderRepository.existsByMemberIdAndPerformanceIdAndStatus(
+                                    hold.memberId(), hold.performanceId(), OrderState.PENDING)
+                            ? BookingErrorCode.E5004
+                            : BookingErrorCode.E6000);
         }
-        return leased.stream()
-                .sorted(Comparator.comparing(LeasedSeat::getSeatId))
-                .toList();
+        return held.stream().sorted(Comparator.comparing(HeldSeat::getSeatId)).toList();
     }
 
     /** 주문 좌석마다 좌석 표시값과 등급 표시값을 붙여 Order에 더한다. 총액은 {@code addOrderSeat}가 좌석 단가로 누적한다. */
     private void addSeatsToOrder(
-            final Order order, final List<LeasedSeat> seats, final PerformanceSaleSnapshot saleSnapshot) {
-        for (final LeasedSeat seat : seats) {
+            final Order order, final List<HeldSeat> seats, final PerformanceSaleSnapshot saleSnapshot) {
+        for (final HeldSeat seat : seats) {
             final PerformanceSaleSnapshot.SeatInfo seatInfo =
                     saleSnapshot.seatInfoBySeatId().get(seat.getSeatId());
             if (seatInfo == null) {
