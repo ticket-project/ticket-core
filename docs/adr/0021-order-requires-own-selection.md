@@ -39,7 +39,7 @@ Hold를 만든다. 아니면 409로 거절하고, 이유를 둘로 나눈다.
 > 실패했을 때만 회원별 선택 인덱스를 읽어 가른다.
 
 > 2026-11-20 갱신: `StartBookingUseCase`는 없어졌다. 예매 시작은 `CreateOrderUseCase`가 하고(`b7b8a201`, 10-02), 예매할 수
-> 있는 회원인지는 그 전에 `BookingPreflightReader`가 확인한다. 본인 선택 확인은 위 Lua 스크립트가 한다.
+> 있는 회원인지는 선점 뒤 주문 쓰기 트랜잭션(`PendingOrderCreator`)이 확인한다(D6). 본인 선택 확인은 위 Lua 스크립트가 한다.
 
 Selection을 Hold로 **승격하지는 않는다.** 주문 성공 뒤 Selection을 정리하고 Hold를 따로 만드는 흐름,
 Hold가 판매 정합성의 기준이라는 점은 ADR 0001 그대로다.

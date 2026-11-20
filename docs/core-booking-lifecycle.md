@@ -22,8 +22,9 @@
 - 주문 저장 또는 상태 변경과 그에 대응하는 이벤트 발행은 같은 DB 트랜잭션에서 처리한다.
 - 커밋 후 처리는 `@ApplicationModuleListener`가 담당하고, 실패는 catch-and-log로 삼키지 않고
   throw해 Event Publication Registry가 FAILED로 기록하고 재시도하게 한다.
-- 예매 정책 조회(booking-local `PerformanceSalesPolicy`), show 표시값 조회, member 회원 확인,
-  admission token 검증은 주문 쓰기 트랜잭션 밖, `BookingPreflightReader`의 읽기 전용 트랜잭션 하나 안에서 끝낸다.
+- 예매 정책 조회(booking-local `PerformanceSalesPolicy`, 1초 캐시)와 admission token 검증은 트랜잭션 없이
+  `BookingPreflightReader.check`가 한다. member 회원 확인, 좌석 판매 상태 확인(좌석 임대), show 표시값 조회는 주문
+  쓰기 트랜잭션 안에서 한다(2026-11-20 D6, 예전에는 Redis 선점 전 읽기 트랜잭션 하나에서 했다).
 - 주문 금액은 오직 `PerformanceSeat.unitPrice`로만 계산한다. 클라이언트가 보낸 가격도, show가 다시 계산한
   가격도 금액 계산 근거로 쓰지 않는다.
 - Order/OrderSeat에 남긴 표시 snapshot(공연명·회차 시작 시각·공연장 이름, 등급 코드·이름, 좌석 라벨,
@@ -36,31 +37,34 @@
 
 ~~~text
 CreateOrderUseCase          (POST /api/v1/orders)
-  -> BookingPreflightReader: 아래 확인과 조회를 짧은 read 트랜잭션 하나(connection 한 번)로 끝낸다
-     -> admission BookingEntryGuard.check: 예매 정책 조회, 예매 기간 확인, 대기열 필요 회차만 token 검증
+  -> BookingPreflightReader.check: 트랜잭션 없이 캐시로 끝낸다
+     -> admission BookingEntryGuard.check: 예매 정책 조회(1초 캐시), 예매 기간 확인, 대기열 필요 회차만 token 검증
         (`security.admission.enforcement-enabled`가 켜진 경우에만, [운영](operations.md#admission-token-검증))
         — 좌석 선택·좌석 상태 조회도 같은 진입 검사를 거친다
      -> PerformanceSalesPolicy.ensureWithinHoldLimit: 요청 좌석 수가 hold 상한 이내인지 확인
-     -> member MemberLookupApi: active member 확인
-     -> 좌석 판매 상태 확인(같은 회원·회차의 진행 중 주문은 미리 읽지 않는다. 주문 저장의 유일 인덱스가 막는다,
-        2026-11-09)
-     -> show PerformanceSaleInfoApi: 요청 좌석의 표시 snapshot(등급 코드/이름, 좌석 라벨,
-        공연명·회차 시작 시각·공연장 이름) 조회 — 가격 자체는 이 snapshot이 아니라 아래 PerformanceSeat에서 온다
   -> holdStore.saveIfAbsent로 Redis 좌석 hold 생성. Lua 한 번으로 요청 좌석이 모두 본인 selection인지 확인하고, 좌석 키가
      하나도 없을 때만 좌석 키·점유 인덱스·메타를 쓴다. 본인 selection이 아니면 E4006이고, 선택 시간이 지나 풀린
      것인지(E4007)는 실패했을 때만 선택 기록을 따로 읽어 가른다
-  -> PendingOrderCreator
-       -> 좌석 임대(ADR 0023): 판매 좌석 행에 holdKey와 hold 만료 시각을 적는다. 임대가 없거나 기한이 지난
-          좌석에만 적고, 하나라도 못 적으면 E6000으로 롤백한다(Redis hold를 잃어도 같은 좌석의 두 활성 주문은 없다)
+  -> PendingOrderCreator     (booking DB 쓰기 트랜잭션 하나)
+       -> member MemberLookupApi: active member 확인
+       -> 좌석 임대(ADR 0023): 회차·좌석 번호로 찾은 판매 좌석 행 중 판매 가능(AVAILABLE)이고 임대가 없거나 기한이
+          지난 좌석에만 holdKey와 hold 만료 시각을 적고, `RETURNING`으로 판매 좌석 id·단가·등급을 받는다. 판매 상태 확인과
+          단가 읽기를 이 문장이 함께 한다(2026-11-20 D6, 예전에는 앞에서 좌석을 따로 읽었다). 하나라도 못 적으면 E6000으로
+          롤백한다(Redis hold를 잃어도 같은 좌석의 두 활성 주문은 없다)
+       -> show PerformanceSaleInfoApi: 요청 좌석의 표시 snapshot(등급 코드/이름, 좌석 라벨,
+          공연명·회차 시작 시각·공연장 이름) 조회(회차 단위 값은 10분 캐시) — 가격 자체는 이 snapshot이 아니라 임대가 돌려준 단가다
        -> 주문 aggregate 조립. 총액은 Order.addOrderSeat가 좌석
           단가를 누적해 만든다 = Σ PerformanceSeat.unitPrice (다른 값을 섞지 않는다)
-       -> PENDING 주문·OrderSeat 저장     (booking DB 트랜잭션)
+       -> PENDING 주문·OrderSeat 저장
             Order에는 show/performance/venue 표시 snapshot을, OrderSeat에는 등급·좌석 라벨·unitPrice
             snapshot을 함께 저장한다 — 둘 다 생성 후 불변이다.
+            같은 회원·회차의 진행 중 주문은 미리 읽지 않는다. 주문 저장의 유일 인덱스가 막는다(2026-11-09)
        -> 이벤트는 발행하지 않는다(2026-11-06부터, 아래 후처리 참고)
-       -> 트랜잭션이 돌려주는 것은 orderKey뿐이다(entity를 트랜잭션 밖으로 내보내지 않는다)
-  -> (이 구간이 실패하면 CreateOrderUseCase가 위에서 만든 Redis hold를 보상 해제한다.
-      해제 실패는 원인 예외에 suppressed로 붙이고 다시 던지지 않는다)
+       -> 트랜잭션이 돌려주는 것은 orderKey와 임대한 좌석 값뿐이다(entity를 트랜잭션 밖으로 내보내지 않는다)
+  -> (선점이나 이 구간이 실패하면 CreateOrderUseCase가 위에서 만든 Redis hold를 보상 해제한다.
+      해제 실패는 원인 예외에 suppressed로 붙이고 다시 던지지 않는다. 실패한 요청에서만
+      BookingPreflightReader.requireBookable이 회원·좌석을 다시 읽어 예전과 같은 오류를 먼저 낸다:
+      탈퇴 회원 E404 → 이 회차 좌석이 아님 E4000 → 판매 불가 좌석 E3003. 모두 통과하면 원래 실패 오류다)
   -> DB 커밋 및 connection 반환
   -> 커밋 뒤 CreateOrderUseCase가 바로 후처리한다(이벤트 보관함을 거치지 않음, 실패하면 로그만 남김)
        -> holdStore.confirmHeld → Lua 한 번:
@@ -85,7 +89,7 @@ hold(선점 메타에 회원 ID를 두어 같은 회원의 hold를 알아본다)
 DB 저장이 실패하면 `CreateOrderUseCase`가 이미 만든 Redis hold를 알림 없이 보상 해제한다(좌석마다 값이 이
 holdKey일 때만 지운다).
 
-현재 동시성 방어는 Redis 스크립트의 원자성, `BookingPreflightReader`의 좌석 판매 상태 확인, 그리고 DB 좌석 임대다.
+현재 동시성 방어는 Redis 스크립트의 원자성과 DB 좌석 임대다(좌석 판매 상태 확인도 임대 조건이 한다).
 Redis는 빠른 문지기, 좌석의 최종 판정은 DB다([ADR 0023](adr/0023-seat-lease-is-guarded-by-db.md)). 주문 생성 트랜잭션이
 `performance_seats`의 `held_by_hold_key`·`held_until`을 조건부 UPDATE로 적는다. 같은 좌석을 동시에 적으면 뒤 트랜잭션이 행
 잠금을 기다렸다가 거절되고, 좌석 집합이 엇갈려 교착이 나면 PostgreSQL이 끊은 쪽도 `E6000`이다. 만료는 임대 기한(= 주문

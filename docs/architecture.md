@@ -56,8 +56,8 @@ DAG의 원본은 `com.ticket.ModularityTests`, 공개 named interface의 원본�
   정책·401/403 변환과 요청 주체를 `AuthenticatedMember`로 두는 인증 필터를 소유하고(controller는
   `@AuthenticationPrincipal`로 받는다), member는 security를 참조하지 않는다.
 - 탈퇴 회원의 access token은 만료 전까지 인증을 통과한다. 그 사이 막아야 하는 것은 좌석을 실제로
-  점유하는 주문 생성뿐이라, booking의 `CreateOrderUseCase`가 부르는 예매 전 확인(`BookingPreflightReader`)이
-  `MemberLookupApi.requireActive`로 확인한다. 조회·좌석 선택·찜 연산은 확인하지 않는다.
+  점유하는 주문 생성뿐이라, booking의 주문 쓰기 트랜잭션(`PendingOrderCreator`)이 좌석 임대 전에
+  `MemberLookupApi.requireActive`로 확인한다(2026-11-20 D6). 조회·좌석 선택·찜 연산은 확인하지 않는다.
 - booking은 그 밖에 주문 상세(`GetOrderDetailUseCase`)에서 `MemberLookupApi.getProfile`로 주문자 이름·이메일을
   읽는다. 탈퇴했거나 없는 회원이면 404(E404)라 탈퇴 회원의 주문은 본인에게도 보이지 않는다.
 - `show -> member`, `like -> member`는 controller가 인증된 회원을 `member.api`의 `AuthenticatedMember`로 받기
