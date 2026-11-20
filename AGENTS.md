@@ -11,7 +11,7 @@
 
 - `ticket-core`는 인증·공연·좌석 선택/선점·주문 등 백엔드 소스, API 계약, 테스트, Flyway migration, 로컬 실행·운영 문서, CI/배포 workflow와 `seed/`를 소유한다. 업무별 책임은 [아키텍처](docs/architecture.md), 현재 예매 동작은 [예매 수명주기](docs/core-booking-lifecycle.md)가 기준이다.
 - `ticket-queue`는 대기열 상태, 입장 처리와 admission token 발급을 소유한다. Core는 회차의 예매 진입 정책과 admission token 검증을 소유한다. 양쪽 설정·연동 경계는 [운영](docs/operations.md#admission-token-검증)을 확인한다.
-- `gatling-test`는 부하 시나리오, feeder, 실행 옵션·분산 실행과 리포트의 원본이다. 실행은 형제 저장소 `../gatling-test`에서 하며, Core 쪽 준비·판정 기준은 [부하 검증](docs/testing.md#core-부하-검증)을 따른다.
+- `gatling-test`는 부하 시나리오, feeder, 실행 옵션·분산 실행과 리포트의 원본이다. 실행은 형제 저장소 `../gatling-test`에서 하며, Core 쪽 안전 수칙은 [부하 검증](docs/testing.md#core-부하-검증), 판정 기준은 [Core 수용량](docs/core-capacity.md#판정-기준)을 따른다.
 - 운영 절차는 [operations.md](docs/operations.md), 자동화는 [배포 workflow](.github/workflows/deploy.yml)가 원본이다. 운영 태스크 정의는 `ops/ecs/ticket-be.json`, 인프라는 `ops/terraform`이 원본이다. 실제 서버 구성·비밀값·migration 적용 여부를 저장소 설정만으로 단정하지 않는다.
 
 ## Minimal Read Order

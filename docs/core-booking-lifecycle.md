@@ -29,10 +29,8 @@
 - Order/OrderSeat에 남긴 표시 snapshot(공연명·회차 시작 시각·공연장 이름, 등급 코드·이름, 좌석 라벨,
   가격)은 생성 이후 다시 조회하지 않는다. show 쪽 표시값이나 가격이 나중에 바뀌어도 이미 만든
   주문 상세는 바뀌지 않는다.
-- 판매 정책은 회차별로 1초, show의 회차 단위 표시값(공연명·회차 시작 시각·공연장 이름·등급)은 회차별로
-  10분 재사용한다(`shared.config.CacheConfig`). 좌석 라벨과 금액은 매번 계산한다. 그래서 정책 변경은 서버마다
-  최대 1초 늦게 반영되고, 주문에 남기는 회차 단위 표시값은 최대 10분 지난 값일 수 있다. 등급별 잔여석
-  조회(`GetSeatAvailabilityUseCase`)의 등급 코드·이름·가격·순서도 같은 10분 캐시 값이다.
+- 판매 정책과 회차 단위 표시값은 로컬 캐시에서 읽어 늦게 반영될 수 있다. 금액은 매번 계산한다. 캐시별 지연은
+  [운영](operations.md#core-용량-관측)의 캐시 표가 원본이다.
 
 ## 주문 생성
 
@@ -56,7 +54,7 @@ CreateOrderUseCase          (POST /api/v1/orders)
           좌석에만 적고, 하나라도 못 적으면 E6000으로 롤백한다(Redis hold를 잃어도 같은 좌석의 두 활성 주문은 없다)
        -> 주문 aggregate 조립. 총액은 Order.addOrderSeat가 좌석
           단가를 누적해 만든다 = Σ PerformanceSeat.unitPrice (다른 값을 섞지 않는다)
-       -> PENDING 주문·OrderSeat 저장     (booking DB 트랜잭션, hold_history는 2026-11-09부터 쓰지 않음)
+       -> PENDING 주문·OrderSeat 저장     (booking DB 트랜잭션)
             Order에는 show/performance/venue 표시 snapshot을, OrderSeat에는 등급·좌석 라벨·unitPrice
             snapshot을 함께 저장한다 — 둘 다 생성 후 불변이다.
        -> 이벤트는 발행하지 않는다(2026-11-06부터, 아래 후처리 참고)
@@ -82,8 +80,8 @@ hold(선점 메타에 회원 ID를 두어 같은 회원의 hold를 알아본다)
 유일 제약에서 부딪힌 경우 PostgreSQL·Hibernate 로그에 유일 인덱스 위반이 남는다. 정상 동작이라 오류로 다루지 않는다.
 자세한 근거는 `CreateOrderUseCase` 주석에 있다.
 
-좌석 분산 락은 없다. 본인 selection 확인과 hold 생성, 선택과 선점 확인, 해제의 소유권 확인은 모두 Redis Lua
-스크립트 하나 안에서 한다. Redis가 스크립트를 하나씩 실행하므로 그 사이에 다른 상태 변경이 끼지 못한다.
+본인 selection 확인과 hold 생성, 선택과 선점 확인, 해제의 소유권 확인은 모두 Redis Lua 스크립트 하나 안에서
+한다([지켜야 할 원칙](#지켜야-할-원칙)). Redis가 스크립트를 하나씩 실행하므로 그 사이에 다른 상태 변경이 끼지 못한다.
 DB 저장이 실패하면 `CreateOrderUseCase`가 이미 만든 Redis hold를 알림 없이 보상 해제한다(좌석마다 값이 이
 holdKey일 때만 지운다).
 
@@ -145,7 +143,7 @@ pub/sub은 최대 한 번 전달이라 구독이 끊긴 동안의 알림은 다�
 
 - `/topic/performance/{performanceId}/seats`: 받은 알림을 바로 하나씩 보낸다. payload는 `SeatStatusEvent`
   (`performanceId`, `performanceSeatId`, `seatId`, `action`, `timestamp`)다. 운영 FE가 읽는 형식이라 그대로 둔다
-  ([프론트엔드 호환](architecture.md#프론트엔드-호환)). 구독 때 입장권을 검사하지 않는다.
+  ([프론트엔드 호환](architecture.md#프론트엔드-호환)). 구독 때 admission token을 검사하지 않는다.
 - `/topic/performance/{performanceId}/seats/batch`: 회차별로 250ms 모아 한 메시지로 보낸다(2026-11-06 묶음, 2026-11-09 이 주소로
   옮김). 하나씩 보내면 구독자마다 보내는 수가 "알림 수 × 구독자 수"라 사용자 수의 제곱으로 늘었다(운영 03-3 25 u/s에서 알림 1,567건
   → 메시지 26만 7,742건). 같은 좌석이 그 사이 여러 번 바뀌면 마지막 상태만 보낸다. payload는 `{"performanceId", "changes":
@@ -167,7 +165,7 @@ pub/sub은 최대 한 번 전달이라 구독이 끊긴 동안의 알림은 다�
 ## 주문 취소와 만료
 
 취소는 소유권과 현재 상태를 검증한다. 만료 시각이 지난 PENDING은 이미 끝난 주문이라 취소하지 않고 `E5002`로
-거절한다. 만료는 청소가 PENDING 주문을 하나씩 잠근다(아래).
+거절한다. 만료는 청소가 PENDING 주문을 최대 100건씩 묶어 잠그고, 묶음이 실패할 때만 한 건씩 다시 처리한다(아래).
 `CancelOrderUseCase.execute`가 짧은 쓰기 트랜잭션 안에서 주문 조회·소유권과 상태 검증·취소·임대 해제·이벤트
 발행을, `ExpireOrderUseCase`가 묶음 만료와 이벤트 발행을 직접 수행한다(두 경로가 공유하는 코드는 없다).
 
@@ -177,7 +175,6 @@ CancelOrderUseCase / ExpireOrderUseCase
   -> 같은 use case 안에서
        -> CANCELED 또는 EXPIRED 전이
        -> 취소면 좌석 임대 기한을 지금으로 당긴다(만료는 기한이 이미 지났다)
-          (hold history는 2026-11-09부터 쓰지 않는다)
        -> 같은 트랜잭션 안에서 이벤트 발행: 취소는 주문마다 OrderTerminated,
           만료는 묶음마다 OrdersExpired(orderIds) 하나(2026-11-18)
   -> DB 커밋 및 connection 반환

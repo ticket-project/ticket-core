@@ -17,20 +17,12 @@
 버전은 저장소에서 확인할 수 없으므로 RDS 콘솔이나 `SELECT version()`으로 확인하고, 메이저 버전이 다르면 자동화 검증
 버전을 맞춘다.
 
-서버의 저장소 밖 compose와 환경변수에는 다음 값을 설정한다. 비밀번호는 별도 secret으로 주입한다.
+운영 Core는 ECS 태스크로 뜬다. DB 접속 값의 원본은 태스크 정의 `ops/ecs/ticket-be.json`이다. `SPRING_PROFILES_ACTIVE`·
+`SPRING_DATASOURCE_USERNAME`은 `environment`에 평문으로, `SPRING_DATASOURCE_URL`·`SPRING_DATASOURCE_PASSWORD`는 `secrets`로
+SSM `/ticket/prod/core/*`에서 받는다. 실제 값은 SSM에만 있다. 인증서 파일은 마운트하지 않는다. DB 이름은 `ticket_core_db`다.
 
-```text
-SPRING_PROFILES_ACTIVE=prod
-SPRING_DATASOURCE_URL=jdbc:postgresql://<RDS endpoint>:5432/ticket?sslmode=verify-full&sslrootcert=/app/certs/global-bundle.pem
-SPRING_DATASOURCE_USERNAME=<애플리케이션 계정>
-SPRING_DATASOURCE_PASSWORD=<비밀번호>
-```
-
-AWS RDS CA bundle을 컨테이너의 위 경로에 읽기 전용으로 마운트한다. `verify-full`은 CA와 endpoint 이름을
-함께 확인한다([AWS SSL 안내](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL.Concepts.General.SSL.html)).
-`seedProd`는 같은 JDBC URL을 사용하되 `sslrootcert`를 실행 PC에서 읽을 수 있는 인증서 경로로 바꾼다.
-애플리케이션 실행 서버에서 RDS로 접속할 수 있게 VPC·보안 그룹·5432 접근과 DB 계정의 schema 생성·DDL 권한을
-준비한다.
+RDS는 공개 접속이 꺼져 있다. PC에서 붙을 때(`seedProd`, 조회)는 SSM 포트 포워딩으로 연다
+([ops/terraform](../ops/terraform/README.md#운영-db에-접속하기)의 "운영 DB에 접속하기"). DB 계정에는 schema 생성·DDL 권한이 있어야 한다.
 
 Oracle에서 RDS PostgreSQL로의 전환(데이터 이관 절차 포함)은 2026-10에 끝났다. 당시 절차는 git 이력에 있다.
 
@@ -49,6 +41,8 @@ session은 Queue Server의 TTL로 만료되므로, 운영 중에는 Queue의 ent
 
 ## Redis 운영과 전환
 
+- 운영 Redis는 ElastiCache Valkey 9.1, `maxmemory-policy=noeviction`이다(`ops/terraform/redis.tf`). 로컬·테스트는
+  `redis:7.4-alpine`이라, Lua 스크립트나 새 Redis 명령을 바꿀 때는 Valkey 9.1에서도 같은지 확인한다.
 - 운영 Redis에서 `KEYS`를 사용하지 않는다. 필요한 조회는 인덱스(Sorted Set 등)로 만든다.
 - key 형식·인덱스 구조를 바꾸면 기존 key가 남아 있는 상태의 전환 절차(신규 요청 차단 후 TTL 이상 대기,
   `SCAN`으로 옛 key가 0개인지 확인, 배포, 재개 — 무중단이면 백필 또는 호환 조회)를 함께 설계한다.
@@ -109,8 +103,8 @@ Core는 `/actuator/prometheus`에서 용량 판정에 필요한 메트릭을 노
 - `http_server_requests_seconds_bucket/count`: URI·method·status별 처리량과 p95/p99. 칸(bucket)은 `application.yml`의
   `slo` 경계 10개뿐이라 p값은 그 경계 단위("250ms 이하")로 나온다. 자동 칸(`percentiles-histogram`)은 조합마다 약 68칸을
   만들어 `/actuator/prometheus`를 약 600KB로 키워서 껐다.
-- `hikaricp_connections_active/pending/max/min`: DB connection pool 사용량과 대기
-- `tomcat_threads_busy_threads/current_threads/config_max_threads`: 요청 스레드 사용량과 상한
+- `hikaricp_connections_active/pending/max/min`: DB connection pool 사용량과 대기(`min`은 `/actuator/prometheus`에만 있고 Datadog에는 안 간다)
+- `tomcat_threads_busy_threads/current_threads/config_max_threads`: 요청 스레드 사용량과 상한(`current_threads`는 `/actuator/prometheus`에만 있다)
 - `jvm_gc_pause_seconds`, `jvm_memory_used_bytes`, `process_cpu_usage`: JVM·CPU 포화 여부
 - `executor_active_threads`, `executor_queued_tasks`: background worker 사용량과 적체. 좌석 상태 relay 전달
   executor(`seatStatusRelayExecutor`, 단일 스레드·큐 상한 없음)는 `name` 태그로 구분한다.
@@ -140,17 +134,19 @@ capacity-log P-015). 이 스레드는 요청과 같은 Hikari 풀에서 연결�
 | `showVenueLayout` | show 공연장 이름·좌석 그림 크기(`GetShowVenueLayoutUseCase`) | 쓴 뒤 10분 | 100개 | 화면에 최대 10분 옛 값이 보인다 |
 
 모든 캐시가 `recordStats()`를 켰지만 `/actuator/prometheus`에 `cache_*` 지표가 나오는지는 실행으로 확인하지 않았다.
-운영 측정에서 판매 정책 캐시(`sync = true`)가 채워지기를 기다리는 주문 스레드가 연결을 쥐고, 캐시를 채우는 스레드는 연결을
-기다려 Core가 멈춘 사례가 있다(gatling-test capacity-log P-022, 결정 대기). 캐시가 붙은 경로에서 Hikari pending이 길게
-이어지면 이 경합을 먼저 의심한다.
+`sync = true` 캐시는 적재를 기다리는 요청이 연결을 쥔 채 적재 요청의 연결을 막으면 Core가 멈춘다(운영 60 u/s에서 3분 넘게,
+gatling-test capacity-log P-022). 그래서 판매 정책 캐시는 트랜잭션 안·밖 양쪽에서 불려 `sync`를 두지 않는다(`PerformanceSaleFinder`).
+`sync = true`인 캐시는 한쪽에서만 부른다 — `occupiedSeats`·`performanceSeatIds`·`seatAvailabilityBits`·`showVenueLayout`은 트랜잭션
+밖, `performanceDisplay`·`venueSeats`는 적재가 부른 쪽 연결을 쓰도록 트랜잭션 안. 새 `sync = true` 캐시도 이 규칙을 지키고,
+캐시가 붙은 경로에서 Hikari pending이 길게 이어지면 이 경합을 먼저 의심한다.
 
 모든 메트릭에는 `service`, `environment`, `version` 태그가 붙는다. 운영 task에는 `DD_SERVICE=ticket-be`,
 `DD_ENV=prod`, `DD_VERSION=<배포버전>`을 동일하게 주입해야 task별 비교와 배포 전후 비교가 가능하다. 운영은 `ticket-be`이고,
 `DD_SERVICE`가 없을 때의 기본값(`application.yml`)도 `ticket-be`다.
 
 **Datadog에는 읽는 지표와 추적만 보낸다**(2026-11-19, [진행 계획](plans/core-cpu-ab-plan.md) D4). 에이전트는 `/actuator/prometheus`
-전체가 아니라 `ops/ecs/ticket-be.json`의 `includedNames`에 적은 이름만 15초마다 가져간다(대시보드·알림, 위 목록, GC 분석).
-Datadog에서 새 지표를 보려면 그 목록에 더한다. 부하 측정 도구는 따로 전체를 읽는다. WebSocket 메시지마다 남던 추적(span)은
+전체가 아니라 `ops/ecs/ticket-be.json`의 `includedNames`에 적은 이름만 15초마다 가져간다(대시보드·알림, GC 분석).
+Datadog에 무엇이 가는지는 이 목록이 원본이고, 위 관측 목록과 다를 수 있다. Datadog에서 새 지표를 보려면 그 목록에 더한다. 부하 측정 도구는 따로 전체를 읽는다. WebSocket 메시지마다 남던 추적(span)은
 `DD_TRACE_WEBSOCKET_MESSAGES_ENABLED=false`로 끄고, 진행 중 요청 타이머(`http_server_requests_active_seconds`)는 만들지 않는다.
 
 **운영 프로파일러는 CPU 표본과 메모리 할당만 켠다**(2026-11-18 결정, `ops/ecs/ticket-be.json`). 어느 코드가 CPU를 쓰고
@@ -166,8 +162,8 @@ Datadog에서 새 지표를 보려면 그 목록에 더한다. 부하 측정 도
 | `DD_PROFILING_HEAP_ENABLED` | `false` | 살아 있는 힙(누수 찾기). 누수 증상이 없다 |
 
 2026-11-03에는 모든 기록을 켠 프로파일러가 2 vCPU 서버에서 사용자당 CPU를 약 35% 늘려 껐다(capacity-log 2026-11-03).
-위 설정의 부담은 다음 운영 측정에서 끈 상태와 같은 부하로 재고, 수용량 확정 실행에서 켜 둘지 정한다. 측정 숫자는 프로파일러를
-켠 실행과 끈 실행끼리 섞어 비교하지 않는다. 끄려면 `DD_PROFILING_ENABLED`를 `false`로 바꿔 배포한다.
+위 설정은 같은 부하에서 사용자당 CPU를 약 10% 늘린다(gatling-test capacity-log P-041). 그래도 수용량 측정은 켠 채로 한다
+(사용자 결정 2026-11-19). 측정 숫자는 프로파일러를 켠 실행과 끈 실행끼리 섞어 비교하지 않는다. 끄려면 `DD_PROFILING_ENABLED`를 `false`로 바꿔 배포한다.
 
 ```promql
 histogram_quantile(0.99, sum by (le, uri, method) (rate(http_server_requests_seconds_bucket{service="ticket-be"}[1m])))

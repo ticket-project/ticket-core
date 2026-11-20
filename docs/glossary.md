@@ -68,8 +68,8 @@ _Avoid_: 회차석, SeatInstance, `ShowSeat`(쓰지 않는다 — Show 단위 �
 회원이 좌석을 고르고 결제 화면으로 넘어갈 때 만들어지는 예매 건이다. 결제 전에 생성되며,
 정해진 시간 안에 결제되지 않으면 만료된다. Member 1명은 Order 여러 건을 가지며(`1:0..N`),
 하나의 Order는 OrderSeat 1개 이상을 가진다(`1:1..N`, 빈 주문은 없다). 좌석·등급·가격 표시값은
-OrderSeat가 주문 시점 스냅샷으로 보존하므로, 이후 원본이 바뀌어도 바뀌지 않는다. 공연명·회차 시작 시각·
-공연장 이름·등급은 회차별 10분 캐시(`shared.config.CacheConfig`)에서 읽으므로 주문 시점보다 최대 10분 지난 값일 수 있다.
+OrderSeat가 주문 시점 스냅샷으로 보존하므로, 이후 원본이 바뀌어도 바뀌지 않는다. 회차 단위 표시값은 캐시에서 읽어
+주문 시점보다 늦은 값일 수 있다([운영](operations.md#core-용량-관측)의 캐시 표).
 _Avoid_: 예약, 구매, Reservation, Purchase, Booking
 
 **OrderSeat**:
@@ -111,8 +111,7 @@ orderKey는 외부에 보이는 주문 번호로 URL에 쓰이고, 내부 숫자
 **PerformanceSalesPolicy**:
 회차 하나의 예매 기간·선점 한도·대기열 정책을 갖는 개념이다. 예매 가능 여부
 (BEFORE_OPEN/OPEN/CLOSED)와 대기열 필요 여부를 스스로 판정하며, 없는 회차는 판매 정책이 아직
-구성되지 않았다는 뜻이다. Core는 회차별로 1초 재사용하므로(`shared.config.CacheConfig`) DB에서 바꾸면 서버마다 최대 1초
-늦게 반영된다.
+구성되지 않았다는 뜻이다. Core는 캐시에서 읽어 DB 변경이 늦게 반영된다([운영](operations.md#core-용량-관측)의 캐시 표).
 _Avoid_: 이 정책을 Show가 갖는다는 서술, BookingPolicySnapshot
 
 **예매 기간(BookingWindow)**:
@@ -187,7 +186,7 @@ Worker가 시각이 지난 항목을 꺼내 "좌석 비었음"을 알린다.
 
 **좌석 상태 relay**:
 좌석 상태를 바꾸는 Lua 스크립트가 그 자리에서 Redis 채널 `seat:status:relay`에 발행하고, 모든 인스턴스가 받아 자기
-WebSocket 사용자에게 보내는 경로다.
+WebSocket 사용자에게 보내는 경로다. 좌석 분산 락 없이 Lua 하나가 확인·변경·발행을 한다([예매 수명주기](core-booking-lifecycle.md#지켜야-할-원칙)).
 
 **멱등 상태 알림**:
 좌석 상태 WebSocket 알림(`SELECTED`/`DESELECTED`/`HELD`/`RELEASED`)은 "좌석을 이 상태로 맞춰라"로 읽는다. 같은
@@ -195,7 +194,7 @@ WebSocket 사용자에게 보내는 경로다.
 
 **Snapshot**:
 어느 시점의 값을 복사해 고정한 것이다. 네 가지로 쓴다. (1) 가격 체인 `PerformanceGrade.price` →
-`PerformanceSeat.unitPrice` → `OrderSeat.unitPrice`, (2) 주문에 저장한 공연명·회차 시작 시각·공연장 이름과 좌석 라벨 같은 표시 snapshot(회차 단위 값은 회차별 10분 캐시에서 읽어 최대 10분 지난 값일 수 있다),
+`PerformanceSeat.unitPrice` → `OrderSeat.unitPrice`, (2) 주문에 저장한 공연명·회차 시작 시각·공연장 이름과 좌석 라벨 같은 표시 snapshot(회차 단위 값은 캐시 값일 수 있다),
 (3) 다른 모듈에 entity 대신 내보내는 `*Snapshot` 값, (4) 트랜잭션 안에서 읽어 밖으로 들고 나가는 값(`OrderHoldSnapshot`).
 
 **entity-only 단계**:
