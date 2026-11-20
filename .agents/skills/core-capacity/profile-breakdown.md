@@ -58,7 +58,7 @@ const STEPS = {                                       // 이름: [정규식, 속
   "주문 저장": ["^PendingOrderCreator$"],
   "회원 확인": ["^requireActive\\(", "읽기 준비"],
   "좌석 확인": ["^requireAvailableSeats\\(", "읽기 준비"],
-  "좌석 임대": ["^leaseSeats\\(", "주문 저장"],
+  "좌석 선점": ["^leaseSeats\\(", "주문 저장"],
   "Redis 선점": ["^saveIfAbsent\\("],
   "커밋 뒤 Redis": ["^clearSelectionsAndPublishHeld\\("],
 };
@@ -82,6 +82,9 @@ return { window: WINDOW, query: QUERY, endpoint: ENDPOINT,
   zeroMatches: Object.entries(steps).filter(([, s]) => s.perMin === 0).map(([n]) => n), overParent };
 ```
 
+- 위 `STEPS`의 클래스·메서드 이름은 예시 창(11-19, `e239a3e4`) 버전 기준이다. 2026-11-20 뒤 버전(ADR 0024)은
+  `BookingPreflightReader`·`saveIfAbsent`가 없고, 좌석 선점은 `^holdSeats\\(`, 커밋 뒤 Redis 표시는 `^markHeld\\(`다. 재는 창의 버전에
+  맞춰 고친다.
 - `zeroMatches`에 이름이 있으면 정규식이 틀린 것이다. 규칙의 표를 다시 본다.
 - `overParent`에 이름이 있으면 그 메서드 값에 다른 클래스가 섞였다. 클래스로 고르거나 더 고유한 이름을 쓴다.
 - 결과와 조건(시간 창, 쿼리, 정규식)을 그대로 일지에 붙인다.

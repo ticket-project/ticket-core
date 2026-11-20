@@ -177,7 +177,7 @@ C·D·E를 구역 4개(booking·payment, show·venue·like, security·member·sh
 
 ## 봤지만 제안하지 않은 것
 
-- 예외로 흐름을 나누는 만료 청소의 묶음 → 한 건씩 폴백, `releaseHold` 보상, 좌석 임대(ADR 0023): 데이터 정합성.
+- 예외로 흐름을 나누는 만료 청소의 묶음 → 한 건씩 폴백, `releaseHold` 보상, 좌석 선점(ADR 0023): 데이터 정합성.
 - `SeatSelectionStore`·`HoldStore` 인터페이스(구현 1개): `docs/architecture.md`가 "usecase는 Redis 구현을 직접 부르지 않는다"로 정함.
 - `NoCompressionUpgradeStrategy`: Tomcat 11.0.24에 끄는 시스템 속성이 없음(jar 확인).
 - `TimeOrderedKeys`(손으로 만든 UUIDv7): JDK 25에 표준 API 없음.

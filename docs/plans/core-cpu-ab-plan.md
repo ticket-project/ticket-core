@@ -21,7 +21,7 @@
 | D3 | 코드 개선을 먼저 끝내고, Core 대수 측정은 그 뒤 최종 버전으로 따로 한다 | 11-19 |
 | D4 | 아무도 읽지 않는 측정 넷을 한 묶음으로 끈다: WebSocket 메시지 span(`DD_TRACE_WEBSOCKET_MESSAGES_ENABLED=false`), Spring Modulith insight 의존성, 진행 중 요청 타이머(`management.metrics.enable.http.server.requests.active=false`), Datadog 에이전트의 `/actuator/prometheus` 전체 수집(`includedNames`로 대시보드·알림이 쓰는 이름만). insight는 `3d364d7e`(PR #329)로 이미 master에 들어가, D4 비교는 나머지 셋이다 | 11-19 |
 | D5 | 좌석 지도 캐시는 만료 대신 미리 새로 고친다. `ShowSeatMapBody`가 Caffeine `LoadingCache`(`refreshAfterWrite` 10분, `expireAfterAccess` 1시간)를 직접 가진다 | 11-19 |
-| D6 | 주문 생성의 좌석 확인 SELECT를 없앤다. 좌석 임대 UPDATE가 `RETURNING id, seat_id, unit_price, performance_grade_id`로 확인과 값 읽기를 함께 하고, 회원 활성 확인은 Redis 선점 뒤 쓰기 트랜잭션 안으로 옮겨 읽기 트랜잭션을 없앤다. 실패할 때만 원인을 조회해 지금 오류 코드(E4000·E3003·E6000·E404)를 그대로 돌려준다. 탈퇴 회원 목록을 Redis에 두는 안은 하지 않는다(얻는 것 주문당 약 0.12ms, 대신 이벤트·리스너·키와 Redis 유실 시 최대 30분 노출). 효과 추정: 주문 1.65ms 중 약 0.29ms, DB 문장 5→4, 트랜잭션 2→1 | 11-20 |
+| D6 | 주문 생성의 좌석 확인 SELECT를 없앤다. 좌석 선점 UPDATE가 `RETURNING id, seat_id, unit_price, performance_grade_id`로 확인과 값 읽기를 함께 하고, 회원 활성 확인은 Redis 선점 뒤 쓰기 트랜잭션 안으로 옮겨 읽기 트랜잭션을 없앤다. 실패할 때만 원인을 조회해 지금 오류 코드(E4000·E3003·E6000·E404)를 그대로 돌려준다. 탈퇴 회원 목록을 Redis에 두는 안은 하지 않는다(얻는 것 주문당 약 0.12ms, 대신 이벤트·리스너·키와 Redis 유실 시 최대 30분 노출). 효과 추정: 주문 1.65ms 중 약 0.29ms, DB 문장 5→4, 트랜잭션 2→1 | 11-20 |
 
 D4의 각 항목과 비용은 아래 "근거"에, D5의 원인은 gatling-test 일지 2026-11-19 P-054에 있다.
 
@@ -147,9 +147,9 @@ ECS 측정 환경은 켜 두면 하루 약 20달러로 추정한다. 운영 이�
 
 - 3번 GC: A안(힙 `-Xms1536m -Xmx1536m`, 태스크 메모리 3,072MB)만 할지, B안(WebSocket 받기 버퍼 8KB → 4KB)까지 할지. 운영 비교로
   둘 다 재는 쪽을 추천한다.
-- 주문 생성 좌석 임대를 무엇으로 실행할지(11번)와 주문 저장(12번)은 보류. 11-20 D6은 사용자 결정대로 A(Spring Data, `@Modifying`를
+- 주문 생성 좌석 선점을 무엇으로 실행할지(11번)와 주문 저장(12번)은 보류. 11-20 D6은 사용자 결정대로 A(Spring Data, `@Modifying`를
   빼고 조회처럼 선언)로 구현했다(안 되면 JdbcClient였으나 실제 PostgreSQL 통합 테스트에서 롤백까지 함께 묶여 A로 됐다). 남은 후보는
-  B: JdbcClient로 임대만(주문당 약 0.05~0.1ms 감소 추정), E: 임대·주문·주문 좌석을 PostgreSQL 한 문장으로(약 0.25~0.35ms 감소 추정,
+  B: JdbcClient로 선점만(주문당 약 0.05~0.1ms 감소 추정), E: 선점·주문·주문 좌석을 PostgreSQL 한 문장으로(약 0.25~0.35ms 감소 추정,
   주문 INSERT가 JPA 밖 SQL로 감). 12번 후보(ID 시퀀스, StatelessSession, INSERT 둘을 한 문장)는 E와 같은 결정으로 묶인다.
 - 추적기를 끈 상태로 한 번 잴지.
 - 중복 지표를 Micrometer 쪽으로 모을지.
