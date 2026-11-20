@@ -85,7 +85,8 @@ PostgreSQL에서 migration이 실패한 뒤 재시도하기 전에는 실제 sch
 
 ## 배포
 
-`master` push는 `deploy.yml`의 `deploy-ecs` job이 CI(`ci.yml`)를 통과시킨 jar로 이미지를 만들어 ECR에 커밋 태그로 올리고,
+`master` push는 `deploy.yml`이 CI(`ci.yml`)를 먼저 통과시킨 뒤, `deploy-ecs` job이 같은 커밋으로 jar를 다시 빌드해 이미지를 만들어
+ECR에 커밋 태그로 올리고(CI 산출물로 jar를 넘기지 않는다. 비공개 저장소의 산출물 저장 한도 때문, 2026-11-20),
 `ops/ecs/ticket-be.json`의 자리 표시(`<IMAGE>`, `<COMMIT>`, `<ACCOUNT_ID>`)를 채워 태스크 정의 새 버전을 등록한 뒤 ECS 서비스
 `ticket-be`를 그 버전으로 바꾼다([스케일 아웃 결정](plans/scale-out-decisions.md) E-11). AWS 인증은 OIDC 역할 `ticket-core-deploy`
 (`ops/terraform/github.tf`)이고 역할 ARN은 저장소 secret `AWS_ACCOUNT_ID`로 만든다. ECS가 꺼져 있으면(개수 0) 태스크 정의만
