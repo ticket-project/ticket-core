@@ -45,6 +45,14 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   용도 토큰이 통과할 수 있다(queue 쪽 키 공유 여부는 확인하지 못함). 후보: `aud` 발급·검증.
 - **운영 노출.** `/actuator/prometheus`와 Swagger가 permitAll이고 management 포트가 앱 포트와 같다. nginx 차단 여부는
   확인하지 못했다.
+- **springdoc 취약 버전(2026-11-18 외부 감사 SEC-05, 2026-11-20 확인).** `gradle/libs.versions.toml`의 springdoc가 `3.0.1`이고
+  그 안의 swagger-ui는 `5.31.0`이다. springdoc 3.1.1 릴리스 노트는 swagger-ui에 들어 있는 DOMPurify의 XSS(CVE-2026-75838)를
+  swagger-ui `5.32.14`로 고쳤다고 적는다. 같은 릴리스의 `Accept-Language`별 OpenAPI 캐시 메모리 고갈(GHSA-rhhx-6j8h-8cvw)이 3.0.1에도
+  해당하는지는 확인하지 못했다. 후보: 3.1.1 이상으로 올리고 API 문서 테스트를 돌린다. 운영 Swagger 차단은 위 "운영 노출"과 함께 정한다.
+- **Java 런타임 보안 패치(2026-11-18 외부 감사 SEC-06, 2026-11-20 확인).** Oracle 2026-11 Critical Security Patch Update가 Java SE
+  25.0.5에 해당하는 패치 11건을 냈다. `Dockerfile`이 digest로 고정한 `eclipse-temurin:25-jre-alpine`은 2026-11-20 Docker Hub의 같은
+  태그 digest(2026-11-05 빌드)와 달라 그보다 옛 빌드이고, 공지 뒤의 Temurin 빌드는 아직 없다. 고정 이미지의 `java -version`은 확인하지
+  못했다. 후보: 패치된 Temurin 이미지가 나오면 digest를 다시 고정하고 ECR 검사 결과와 `java -version`을 확인한다.
 - **CI/CD.** 배포 workflow에 environment 보호가 없어 아무 브랜치에서나 운영 배포를 부를 수 있다(2026-11-09 리뷰 D1, ECR·OIDC
   전환 뒤 OIDC 역할의 브랜치 제한은 다시 확인하지 않음). Dependabot, Gradle wrapper 검증, `distributionSha256Sum`도
   없다(10-28 P2-7). 옛 EC2 SSH 배포(`appleboy/ssh-action`, Docker Hub 자격 증명)는 2026-11-19에 지웠다. 후보: 액션 커밋
@@ -56,13 +64,14 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   쓴다. Modulith 2.1.1은 최대 4건을 `publicationDate asc`로 읽은 뒤 필터를 메모리에서 적용하므로, 재시도 상한을 넘긴
   오래된 FAILED 4건이 생기면 이후 실패 publication은 재처리되지 않는다(바이트코드로 확인). 후보: 상한 초과 건을 FAILED
   집합에서 빼기, `maxInFlight` 조정, "poison 5건 + 정상 1건" 테스트.
-- **주문 청소 쿼리용 인덱스 없음(2026-11-09 리뷰 R2).** 청소는 서버마다 5초마다
-  `status=PENDING AND expires_at<=now AND id>? ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED`로 찾는데, `orders`에는
-  pk와 `(member_id, performance_id) WHERE status='PENDING'` 유일 인덱스뿐이다(전용 인덱스는 10/26 revert로 사라졌다).
-  확정 주문도 `expires_at`이 과거라 pk를 따라 끝까지 걸을 수 있다(실행 계획은 추정). 후보: booking V6로
-  `orders (expires_at, id) WHERE status='PENDING'` 부분 인덱스를 더하고(V5는 좌석 임대가 씀), 쿼리는 `@Query`로 상태를
-  상수로 둬 부분 인덱스를 쓰게 한 뒤 운영에서 `EXPLAIN (ANALYZE, BUFFERS)`로 확인한다. 아래 "좌석 선택 만료·주문 만료"의
-  "청소 조회 인덱스(지금 만들지 않는다)" 결정을 이것으로 바꿀지 함께 정한다.
+- **주문 청소 조회의 부분 인덱스(2026-11-09 리뷰 R2, 2026-11-20 지금 상태로 고침).** 청소는 서버마다 5초마다 만료된 PENDING
+  주문을 id 커서로 100건씩 `FOR UPDATE SKIP LOCKED`로 찾는다
+  (`OrderRepository.findByStatusAndExpiresAtLessThanEqualAndIdGreaterThanOrderByIdAsc`). 인덱스는 2026-11-17 booking V6
+  `orders (id) WHERE status='PENDING'`를 더했고, `(expires_at, id)`는 [만료 후처리 묶음 계획](plans/order-expiration-batch.md) D3대로
+  측정에서 보이면 다시 본다. 남은 위험: 상태가 바인딩 값이라 PostgreSQL이 값을 보지 않는 실행 계획(generic plan)으로 바꾸면
+  부분 인덱스를 못 쓰고 pk를 훑는다([조사](research/postgres-generic-plan-partial-index.md)). 후보: `@Query`로 상태를 상수로 두고
+  운영에서 `EXPLAIN (ANALYZE, BUFFERS)`로 확인한다. 아래 "좌석 선택 만료·주문 만료"의 "청소 조회 인덱스(지금 만들지 않는다)"
+  결정도 V6에 맞게 고친다.
 - **주문 좌석 수 상한(13).** `CreateOrderRequest.seatIds`에 `@Size`가 없고 `max_hold_seat_count`는 NULL을 허용한다.
   좌석이 많으면(약 340석 이상, 추정) 취소의 `OrderTerminated`가 `serialized_event VARCHAR(4000)`을 넘어 취소가 500으로
   롤백된다. 만료는 2026-11-18부터 주문 id만 담는 `OrdersExpired`를 내서 해당 없다. `OrderTerminated` 필드 축소 대신 이
@@ -77,9 +86,11 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   `event_publication`에 그 미완료 행이 하나라도 있으면 이벤트 재처리 전체가 멈춘다. 후보: 운영 행 수 확인(사용자 승인
   필요), 있으면 정리 migration.
 - **스케줄 작업이 WebSocket 브로커 스케줄러에서 돈다(10-28 B2).** WebSocket이 `TaskScheduler` 빈을 등록해 Boot 스케줄러
-  풀 설정이 무시되고, 주문 청소·이벤트 재처리·`SeatStatusRelay` 묶음 전송이 그 스케줄러를 같이 쓴다. [스케일 아웃 결정
+  풀 설정이 무시되고, 주문 청소·선택 만료 알림·이벤트 재처리가 그 스케줄러를 같이 쓴다. 선택 만료 알림
+  (`NotifyExpiredSelectionsUseCase`)은 꽉 찬 묶음이면 실행당 상한 없이 계속 꺼내므로, 만료가 몰리면 주문 청소를 늦출 수 있다
+  (2026-11-18 외부 감사 COR-02). `SeatStatusRelay` 묶음 전송은 자기 스레드로 옮겨 해당 없다(2026-11-20 확인). [스케일 아웃 결정
   목록](plans/scale-out-decisions.md)의 대응 "`spring.task.scheduling.pool.size`를 2로"는 효과가 없다. 후보: `taskScheduler`
-  이름의 `ThreadPoolTaskScheduler` 빈(풀 2~3).
+  이름의 `ThreadPoolTaskScheduler` 빈(풀 2~3), 선택 만료 알림의 실행당 시간·건수 상한.
 - **선택 만료 Worker의 조회 실패(10-28 B3).** `NotifyExpiredSelectionsUseCase.notifyPerformance`가 회차별 DB 조회를 try
   밖에서 한다. 조회가 실패하면 장부에서 이미 꺼낸 알림 최대 100건이 사라진다. 후보: 조회를 try로 감싸고 빈 Map으로 계속.
 - **장부를 같은 ms에 꺼내면 알림이 빠진다(10-28 B5-2).** `RedissonSeatSelectionStore`의 장부 꺼내기가 점수 "현재 이하"
@@ -92,6 +103,15 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   선점 시간 동안 남고 같은 회원의 재시도는 `E5004`를 받는다.
 - **주문 조회 Swagger 설명(10-28 B5-4).** `OrderController`의 주문 조회 설명은 "만료 시각이 지나도 만료 처리 전에는
   PENDING"이라 하지만 `GetOrderStatusUseCase`는 만료 시각이 지나면 바로 `EXPIRED`로 응답한다. 문구만 고친다.
+- **동시 재발급 경합(2026-11-18 외부 감사 REL-04, #279, 2026-11-20 확인).** `RedisRefreshTokenStore`는 리프레시 토큰을
+  `getAndDelete`로 한 번만 쓰게 해서, 같은 토큰의 재발급 요청이 동시에 오면 하나만 성공하고 나머지는 401이다. FE
+  (`ticket-fe/src/lib/api.ts`)는 401을 받은 요청마다 따로 재발급을 부르고 실패하면 로그아웃하므로, 한 화면에서 API 두 개가 동시에
+  401을 받으면 사용자가 로그아웃된다. 재사용 탐지는 없다. FE는 고칠 수 없으므로 후보: 직전 토큰으로 몇 초 안에 다시 오면 같은 새
+  토큰을 돌려주는 유예.
+- **카카오 연결 해제 실패 로그(2026-11-20 확인).** `ProviderSocialAccountUnlinker`의 카카오 호출이 모든 예외를 잡아 식별자 없이
+  "카카오 unlink 호출에 실패했습니다."만 남긴다. 그래서 memberId·provider를 남기는 `WithdrawCurrentMemberUseCase`의 catch는 실행되지
+  않고, 실패한 연결을 손으로 다시 해제할 대상을 찾을 수 없다. 자동 재시도가 없는 것은 ADR 0012의 결정이다. 후보: 안쪽 로그에
+  카카오 사용자 ID를 넣거나 예외를 바깥 catch로 넘긴다.
 
 ### 다음 대규모 판매 전
 
@@ -101,6 +121,11 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
 - **좌석 이벤트 팬아웃(P0-4).** `SeatStatusRelay`는 옛 주소(`.../seats`)로 알림을 받는 대로 하나씩 그 회차 구독자 전원에게
   보낸다(보내는 수가 "알림 수 × 구독자 수"). 회차별 250ms 병합은 묶음 주소(`.../seats/batch`)에만 있고, outbound 큐·transport
   한도가 없다. 후보: FE가 묶음 주소로 옮기면 옛 주소 제거, 시퀀스 번호, outbound·transport 한도.
+- **Redis 유실 때 좌석 화면(2026-11-18 외부 감사 COR-01, 2026-11-20 확인).** 좌석 상태·점유 조회는 DB의 `RESERVED`와 Redis의
+  선택·선점만 합치고(`SeatOccupancy`, `GetSeatStatusUseCase`), DB 좌석 임대(`performance_seats.held_until`)는 읽지 않는다. Redis가
+  재시작되거나 비면(운영 ElastiCache는 노드 하나·스냅샷 0) PENDING 주문이 임대한 좌석이 선점 기한까지 빈 좌석으로 보이고 선택도
+  된다. 이중 판매는 임대 UPDATE가 막아, 그 좌석을 고른 사람의 주문이 E6000으로 실패한다. 후보: Redis 장애 동안 선택을 막기, 또는
+  활성 임대 좌석을 점유에 더하기(조회마다 DB 읽기가 는다).
 - **좌석맵·가용성 캐시(15).** 공연 좌석 배치도(`/shows/{showId}/seats`)는 2026-11-05 공연별 10분 동안 JSON·gzip 바이트를 담아
   그대로 보낸다. 좌석 상태(`/seats/status`)는 판매 편성 좌석 ID 목록만 회차별 10분 담고 판매 확정 좌석·Redis 점유는 요청마다 읽는다.
   남은 것: 회차 배치도(`/performances/{performanceId}/seat-map`)·가용성은 요청마다 좌석 전체를 읽고, 좌석 상태는 요청마다 15,000석
@@ -179,6 +204,26 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   `DataIntegrityViolationException`을 통째로 잡는다.
 - 영향: 다른 NOT NULL·길이 위반도 "진행 중인 주문" 409로 응답해 원인을 가린다. 발생 가능성은 낮다.
 - 후보: 제약 이름(`uk_orders_pending_member_performance`)으로 걸러 그 경우만 E5004로 바꾼다.
+
+### 주문 만료 지연 지표가 밀릴수록 작게 나온다
+
+- 사실: `ExpirePendingOrdersUseCase`는 지연 지표(`booking_order_expiration_delay_seconds`)를 "만료 시각부터 순회 시작
+  시각(`now`)까지"로 잰다.
+  한 순회 안에서 앞 묶음을 처리하느라 걸린 시간은 뒤 묶음 주문의 지연에 들어가지 않는다(2026-11-20 코드로 확인, 실행하지 않음).
+- 영향: 만료가 밀려 순회가 길어질수록 실제 지연보다 작게 기록된다. 이 지표에 경보(아래 "좌석 선택 만료·주문 만료"의 "관측
+  지표")를 걸면 정작 밀릴 때 늦게 울린다.
+- 후보: 주문마다 처리를 마친 시각(`clock`)으로 잰다.
+
+### JPA 슬라이스 테스트가 Modulith 이벤트 엔티티를 모른다
+
+- 사실: `JpaSliceTestSupport`가 `@EntityScan("com.ticket")`을 둔다. 명시적 `@EntityScan`은 Modulith가 자동 등록하는
+  `DefaultJpaEventPublication` 엔티티를 빼는데, 슬라이스는 Modulith 이벤트 자동 설정을 끄지 않아 `eventPublicationRegistry`가 뜬다.
+  그래서 컨텍스트를 닫을 때 미완료 publication 조회가 `UnknownEntityException` WARN을 내고(CI 3회, 2026-11-18 외부 감사 OPS-02),
+  시작 직후 `StalenessMonitorConfiguration` 예약 작업도 같은 예외를 낸다(로컬 `build/test-results`의 `OrderRepositoryIntegrationTest`
+  등 4개). 테스트 결과는 성공이다.
+- 영향: 실제 종료 오류가 생겨도 이 잡음에 묻힌다.
+- 후보: 슬라이스의 `spring.autoconfigure.exclude`에 Modulith 이벤트 자동 설정을 더하거나, `@EntityScan`에 Modulith JPA 이벤트
+  패키지를 더한다. 어느 쪽도 실행으로 확인하지 않았다.
 
 ### 회차 시작 시각의 null 계약이 세 곳에서 다르다
 
@@ -326,7 +371,7 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
 - **계획 4절 시나리오 중 테스트가 없는 것.** 선택 키 삭제와 hold 생성 사이 장애, WebSocket 재접속, Worker가 꺼낸 뒤
   장애, 장부 적체, 주문 만료 수만 건 적체, 재시작 뒤 복구. 나머지(만료 직후 재선택, 다시 선택된 좌석의 만료 무발행,
   선점 좌석 선택 거절, 잠긴 주문 건너뛰기, 실패 주문 건너뛰기, TTL로 풀린 hold의 RELEASED)는 통합·단위 테스트가 있다.
-- **청소 조회 인덱스.** 위 "주문 청소 쿼리용 인덱스 없음(R2)"으로 옮겼다.
+- **청소 조회 인덱스.** 위 "주문 청소 조회의 부분 인덱스(R2)"로 옮겼다.
 - **수용량 판정의 과부하 신호.** 좌석 락을 걷어내 Core가 `E6003`을 내지 않는다. gatling-test 판정의 "과부하(`E6003`)
   1명 이상이면 FAIL"은 이제 걸리지 않으므로, 대신 볼 신호를 정하고 [Core 수용량](core-capacity.md)과 gatling-test를
   고친다.
