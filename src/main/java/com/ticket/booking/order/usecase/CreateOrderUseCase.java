@@ -33,10 +33,10 @@ import lombok.extern.slf4j.Slf4j;
  * 선택한 좌석으로 예매를 시작한다 — 좌석을 선점하고 결제를 기다리는 PENDING 주문을 만든다.
  *
  * <p>이 use case가 하는 일은 {@code Order} entity 하나를 만드는 것이 아니라 <b>주문 생성이라는 workflow를 조율</b>하는 것이다. 그래서 {@link #execute}를
- * 읽으면 검증 → 좌석 선점 → 주문 생성 → 실패 시 보상이라는 업무 순서가 그대로 보인다. HTTP 계약은 {@code POST /api/v1/orders}로 예전과 같다.
+ * 읽으면 검증 → 좌석 선점 → 주문 생성 → 실패 시 보상이라는 업무 순서가 그대로 보인다.
  *
  * <p><b>Redis 선점과 DB 주문은 하나의 트랜잭션이 아니다.</b> 이 method 전체에 {@code @Transactional}을 붙이지 않는다 — 그러면 Redis 왕복이 전부 DB 트랜잭션 안에
- * 들어가 connection을 오래 쥔다. 대신 경계를 셋으로 나눈다.
+ * 들어가 connection을 오래 쥔다. 대신 경계를 넷으로 나눈다.
  *
  * <ul>
  *   <li>예매 전 확인(판매 정책·입장권·회원·좌석 판매 상태·표시값) — {@link BookingPreflightReader}의 짧은 읽기 트랜잭션
@@ -47,7 +47,7 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <p><b>후처리는 이벤트 보관함(event publication)을 거치지 않는다</b>(2026-11-06). 보관함은 주문마다 DB 문장 다섯 개(저장·처리 중 표시·다시 읽기·기록 복사·삭제)를 썼는데,
  * 서버가 커밋과 후처리 사이에 죽었을 때 되살리는 시점이 약 5~6분 뒤(staleness 5분 + 재처리 1분)라 그때는 선택 키가 이미 만료됐고(5분) 화면은 SELECTED와 HELD를 같은 "점유"로
- * 그린다. 판매 정확성은 Redis 선점 키가 지킨다. 그래서 후처리는 실패해도 주문을 실패시키지 않고 로그만 남긴다.
+ * 그린다. 판매 정확성은 DB 좌석 임대가 최종 판정한다(ADR 0023). 그래서 후처리는 실패해도 주문을 실패시키지 않고 로그만 남긴다.
  *
  * <p>마지막 구간이 실패하면 이미 만들어진 Redis 선점을 되돌린다({@link #releaseHold}). 두 저장소를 하나의 ACID 트랜잭션으로 묶을 수 없으므로 보상으로 맞춘다.
  *
@@ -141,7 +141,8 @@ public class CreateOrderUseCase {
      *
      * <p>스크립트는 "본인이 선택 중이 아님"(E4006)만 안다. 선택 시간이 지나 풀린 것(E4007)인지는 실패했을 때만 선택 기록을 따로 읽어 가른다 — 정상 주문은 Redis를 한 번만 부른다.
      *
-     * <p>유효 시간은 판매 정책이 정하고 {@code expiresAt}으로 표현한다. 이 값을 Redis TTL로 적용하는 일은 {@link HoldStore} 구현이 한다.
+     * <p>유효 시간은 판매 정책이 정한다. {@code expiresAt}은 주문 만료 시각이고, Redis TTL은 {@link HoldStore} 구현이 같은 유효 시간을 스크립트 실행 시각부터
+     * 적용한다.
      */
     private Hold holdSeats(
             final Input input,

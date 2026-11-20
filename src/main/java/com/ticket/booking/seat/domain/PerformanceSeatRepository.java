@@ -35,7 +35,7 @@ public interface PerformanceSeatRepository extends Repository<PerformanceSeat, L
     @Query("select s from PerformanceSeat s where s.performanceId = :performanceId order by s.seatId")
     List<PerformanceSeat> findAllByPerformanceId(@Param("performanceId") Long performanceId);
 
-    /** 판매 편성된 좌석의 두 id만 seatId 오름차순으로 읽는다. 엔티티로 읽지 않는 이유는 {@link PerformanceSeatStateRow}에 있다. */
+    /** 판매 편성된 좌석의 두 id만 seatId 오름차순으로 읽는다. 엔티티로 읽지 않는 이유는 {@link PerformanceSeatIdRow}에 있다. */
     @Query("""
             select new com.ticket.booking.seat.domain.PerformanceSeatIdRow(s.id, s.seatId)
             from PerformanceSeat s

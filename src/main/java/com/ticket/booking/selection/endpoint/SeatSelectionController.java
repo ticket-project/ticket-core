@@ -40,13 +40,15 @@ public class SeatSelectionController {
             """)
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "좌석 선택 성공"),
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "이미 선택된 좌석")
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "409",
+                description = "이미 선택된 좌석(E4001), 이미 선점된 좌석(E6000), 선택 한도 초과(E6001)")
     })
     @PostMapping("/{seatId}/select")
     public ApiResponse<Void> selectSeat(
             @Parameter(description = "회차 ID", example = "1") @PathVariable @Positive final Long performanceId,
             @Parameter(description = "좌석 ID", example = "42") @PathVariable @Positive final Long seatId,
-            // 헤더 이름은 ticket-queue와 맞춘 계약이다. admission 내부 상수를 import하지 않는다.
+            // 헤더 이름은 ticket-queue와 맞춘 계약이다.
             @Parameter(description = "Queue Server가 발급한 admission token")
                     @RequestHeader(value = "X-Admission-Token", required = false)
                     final String admissionToken,
@@ -58,7 +60,7 @@ public class SeatSelectionController {
 
     @Operation(summary = "좌석 선택 해제", description = """
             특정 좌석의 선택 상태를 해제합니다.
-            본인이 선택한 좌석만 해제할 수 있으며, 성공하면 WebSocket으로 DESELECTED 이벤트를 전파합니다.
+            본인이 선택한 좌석만 해제할 수 있으며, 실제로 해제됐고 그 좌석에 선점이 없을 때만 WebSocket으로 DESELECTED 이벤트를 전파합니다.
             """)
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "좌석 선택 해제 성공"),
@@ -76,7 +78,7 @@ public class SeatSelectionController {
     @Operation(summary = "내 선택 좌석 전체 해제", description = """
             현재 사용자가 해당 회차에서 선택한 좌석을 모두 해제합니다.
             브라우저 종료나 페이지 이탈 직전에 호출하는 정리용 API로 사용할 수 있습니다.
-            해제된 각 좌석에 대해 WebSocket으로 DESELECTED 이벤트를 전파합니다.
+            실제로 해제됐고 선점이 없는 각 좌석에 대해 WebSocket으로 DESELECTED 이벤트를 전파합니다.
             """)
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "내 선택 좌석 전체 해제 성공")

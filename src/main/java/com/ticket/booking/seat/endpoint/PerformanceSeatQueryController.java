@@ -64,7 +64,7 @@ public class PerformanceSeatQueryController {
     @GetMapping("/{performanceId}/seats/status")
     public ApiResponse<GetSeatStatusUseCase.Output> getSeatStatus(
             @Parameter(description = "회차 ID", example = "1") @PathVariable @Positive final Long performanceId,
-            // 헤더 이름은 ticket-queue와 맞춘 계약이다. admission 내부 상수를 import하지 않는다.
+            // 헤더 이름은 ticket-queue와 맞춘 계약이다.
             @Parameter(description = "Queue Server가 발급한 admission token")
                     @RequestHeader(value = "X-Admission-Token", required = false)
                     final String admissionToken,
@@ -81,7 +81,7 @@ public class PerformanceSeatQueryController {
     @GetMapping("/{performanceId}/seats/occupied")
     public ApiResponse<GetOccupiedSeatsUseCase.Output> getOccupiedSeats(
             @Parameter(description = "회차 ID", example = "1") @PathVariable @Positive final Long performanceId,
-            // 헤더 이름은 ticket-queue와 맞춘 계약이다. admission 내부 상수를 import하지 않는다.
+            // 헤더 이름은 ticket-queue와 맞춘 계약이다.
             @Parameter(description = "Queue Server가 발급한 admission token")
                     @RequestHeader(value = "X-Admission-Token", required = false)
                     final String admissionToken,
@@ -98,7 +98,7 @@ public class PerformanceSeatQueryController {
     @GetMapping("/{performanceId}/seats/occupancy")
     public ApiResponse<SeatAvailabilityBitsReader.Snapshot> getSeatOccupancy(
             @Parameter(description = "회차 ID", example = "1") @PathVariable @Positive final Long performanceId,
-            // 헤더 이름은 ticket-queue와 맞춘 계약이다. admission 내부 상수를 import하지 않는다.
+            // 헤더 이름은 ticket-queue와 맞춘 계약이다.
             @Parameter(description = "Queue Server가 발급한 admission token")
                     @RequestHeader(value = "X-Admission-Token", required = false)
                     final String admissionToken,

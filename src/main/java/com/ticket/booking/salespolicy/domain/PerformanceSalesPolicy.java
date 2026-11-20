@@ -62,7 +62,7 @@ public class PerformanceSalesPolicy extends AuditedEntity {
         return bookingWindow.statusAt(now);
     }
 
-    /** 예매 기간 안인지 확인한다. 옛 {@code BookingPolicyGuard.ensureBookingOpen}과 같은 오류(E3002/E3001)를 그대로 던진다. */
+    /** 예매 기간 안인지 확인한다. 열리기 전이면 E3002, 끝났으면 E3001을 던진다. */
     public void ensureWithinBookingWindow(final LocalDateTime now) {
         final BookingWindowStatus status = bookingWindowStatus(now);
         if (status == BookingWindowStatus.BEFORE_OPEN) {
@@ -73,7 +73,7 @@ public class PerformanceSalesPolicy extends AuditedEntity {
         }
     }
 
-    /** 한도가 없는 회차는 좌석 수를 제한하지 않는다. 옛 {@code BookingPolicyGuard.ensureWithinHoldLimit}와 같은 오류(E6001)를 그대로 던진다. */
+    /** 한도를 넘으면 E6001을 던진다. 한도가 없는 회차는 좌석 수를 제한하지 않는다. */
     public void ensureWithinHoldLimit(final long requestedSeatCount) {
         if (holdPolicy.isOverMaxSeatCount(requestedSeatCount)) {
             throw new BookingException(BookingErrorCode.E6001);

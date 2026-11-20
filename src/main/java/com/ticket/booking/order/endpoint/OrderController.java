@@ -58,13 +58,20 @@ public class OrderController {
                     @Header(name = "X-Order-Key", description = "생성된 주문 키")
                 }),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "400",
+                description = "예매 기간 밖(E3001·E3002), 판매된 좌석(E3003), 회차에 없는 좌석(E4000)"),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "403",
+                description = "입장 토큰 없음·만료·무효(E8000~E8002)"),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "회차 판매 정책 없음"),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
                 responseCode = "409",
-                description = "이미 선점된 좌석이 있거나 진행 중인 PENDING 주문이 존재")
+                description = "본인 선택이 아님(E4006), 선택 시간 지남(E4007), 진행 중 주문(E5004), 이미 선점(E6000), 한도 초과(E6001)")
     })
     @PostMapping
     public ResponseEntity<ApiResponse<CreateOrderUseCase.Output>> createOrder(
             @RequestBody @Valid final CreateOrderRequest request,
-            // 헤더 이름은 ticket-queue와 맞춘 계약이다. admission 내부 상수를 import하지 않는다.
+            // 헤더 이름은 ticket-queue와 맞춘 계약이다.
             @Parameter(description = "Queue Server가 발급한 admission token")
                     @RequestHeader(value = "X-Admission-Token", required = false)
                     final String admissionToken,
@@ -83,8 +90,7 @@ public class OrderController {
 
     @Operation(
             summary = "주문 조회",
-            description = "주문/결제 화면 진입 시 호출합니다. 만료 시각이 지나도 만료 처리 전에는 PENDING이며 remainingSeconds는 0입니다."
-                    + " 만료 처리 뒤에는 EXPIRED로 표시됩니다.")
+            description = "주문/결제 화면 진입 시 호출합니다. 만료 시각이 지나면 만료 처리(청소) 전이어도 EXPIRED, remainingSeconds 0으로" + " 응답합니다.")
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "주문 조회 성공"),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "본인 주문이 아님")
