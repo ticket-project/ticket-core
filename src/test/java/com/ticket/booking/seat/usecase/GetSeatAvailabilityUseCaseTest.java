@@ -71,7 +71,6 @@ class GetSeatAvailabilityUseCaseTest {
                         new GetSeatAvailabilityUseCase.GradeResponse(31L, "VIP", "VIP석", BigDecimal.TEN, 1, 0L));
     }
 
-    /** 옛 {@code SeatAvailabilityCalculatorTest}에서 옮겨 온다 — 집계가 use case의 private method가 됐다. */
     @Test
     void RESERVED_좌석은_잔여석에서_제외한다() {
         final List<PerformanceSeat> stateRows = List.of(

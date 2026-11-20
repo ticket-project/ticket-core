@@ -25,7 +25,7 @@ class ProviderSocialAccountUnlinkerTest {
     @Mock
     private KakaoUnlinkApiClient kakaoUnlinkApiClient;
 
-    /** 옛 {@code KakaoUnlinkHttpClientTest}가 고정하던 form data 형식을 이어받는다. */
+    /** 카카오 unlink는 admin key 헤더와 form data({@code target_id_type=user_id}, {@code target_id})로 보낸다. */
     @Test
     @SuppressWarnings("unchecked")
     void 정상요청이면_카카오_unlink_API를_카카오_form_형식으로_호출한다() {

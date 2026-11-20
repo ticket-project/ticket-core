@@ -23,14 +23,14 @@ import com.ticket.testsupport.persistence.MigratedSchema;
  *
  * <p>STANDALONE bootstrap mode는 {@code com.ticket.booking} package tree만 component-scan한다. show
  * {@code PerformanceSaleInfoApi}·{@code PerformanceLayoutApi}·{@code PerformanceSummaryApi}(예매 정책은 booking의
- * {@code PerformanceSalesPolicy}가 소유하므로 show의 정책 공개 계약은 없다), member {@code MemberLookupApi}·
+ * {@code PerformanceSalesPolicy}가 소유하므로 show의 정책 공개 계약은 없다), member {@code MemberLookupApi}, security
  * {@code AccessTokenAuthenticationApi}(WebSocket 인증이 참조)는 그 필터 밖이라 {@code @MockitoBean}으로 대체한다. {@code shared}는
- * {@code @Modulith(sharedModules = "shared")} 덕에 이 테스트에도 포함되므로 {@code com.ticket.shared.config}의
- * {@code JPAQueryFactory}·{@code Clock} bean도 함께 등록되지만, 둘 다 {@code @MockitoBean}으로 대체한다({@code @MockitoBean}은 같은 타입의 실제
- * bean 정의를 대체한다) — 이 테스트는 booking bean들이 module 경계 안에서 서로 정상 연결되는지만 확인하는 wiring smoke test이지 실제 DB 접근이나 시간 계산을 검증하지
- * 않는다. {@code SimpMessagingTemplate}은 {@code SeatStatusRelay}(좌석 상태 relay를 받아 WebSocket으로 보냄)가 필요로 한다. 이 bean을 만드는
- * {@code @EnableWebSocketMessageBroker} 설정({@code booking.websocket.WebSocketConfig})은 booking 소유라 스캔 범위 안이지만, wiring
- * smoke test에서 실제 STOMP 브로커 설정까지 띄울 이유가 없어 {@code @MockitoBean}으로 대체한다.
+ * {@code @Modulith(sharedModules = "shared")} 덕에 이 테스트에도 포함되므로 {@code com.ticket.shared.config}의 bean도 함께 등록된다. 그중
+ * {@code Clock}만 {@code @MockitoBean}으로 대체한다. DB는 {@link MigratedSchema}가 migration으로 만든 실제 스키마를 쓴다 — 이 테스트는 booking
+ * bean들이 module 경계 안에서 서로 정상 연결되고 기동하는지만 확인하는 wiring smoke test이고, 시간 계산은 검증하지 않는다. {@code SimpMessagingTemplate}은
+ * {@code SeatStatusRelay}(좌석 상태 relay를 받아 WebSocket으로 보냄)가 필요로 한다. 이 bean을 만드는 {@code @EnableWebSocketMessageBroker}
+ * 설정({@code booking.websocket.WebSocketConfig})은 booking 소유라 스캔 범위 안이지만, wiring smoke test에서 실제 STOMP 브로커 설정까지 띄울 이유가
+ * 없어 {@code @MockitoBean}으로 대체한다.
  */
 @MigratedSchema
 @ApplicationModuleTest(verifyAutomatically = false)
