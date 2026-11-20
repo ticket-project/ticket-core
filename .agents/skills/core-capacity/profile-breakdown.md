@@ -23,6 +23,8 @@
   기본은 클래스로 고른다. 메서드로 고를 때는 우리 코드에만 있을 이름(`requireActive`, `leaseSeats`)을 쓰고, `rg "requireActive\("
   src/main/java`로 그 이름이 우리 코드 안에서 하나인지 본다. `execute`·`read`·`create`·`save`·`get`처럼 라이브러리에도 흔한 이름은 쓰지
   않는다. 이름 중복은 API로 확인하지 못한다(호출 그래프가 노드 250개까지만 돌려줘 작은 메서드가 빠진다).
+- **값의 단위는 결과마다 다르다.** 같은 요청 안에서도 큰 값은 초, 작은 값은 마이크로초로 온다(`Http11InputBuffer` 833 마이크로초/분).
+  아래 코드는 단위를 바꾸고, 모르는 단위면 멈춘다. 단위를 빼먹으면 833을 초로 읽어 요청 전체의 375배가 나온다.
 - **정규식은 RE2다.** `(?!...)` 같은 앞보기는 400 오류다. 빼고 싶은 것은 고를 것을 나열해 쓴다.
 - **라이브러리 패키지 필터는 감싸는 프레임 때문에 부푼다.** 필터·프록시처럼 아래 일을 감싸는 프레임이 있으면 그 아래 전부가 잡힌다.
   주문 생성에서 Micrometer 47%, Redisson·Netty 86%, Hikari 21%가 나왔다. 단계는 우리 클래스로 고르고, 라이브러리 몫은 감싸지 않는
@@ -61,7 +63,9 @@ const STEPS = {                                       // 이름: [정규식, 속
   "커밋 뒤 Redis": ["^clearSelectionsAndPublishHeld\\("],
 };
 const api = new v2.ProfilingApi(client.createConfiguration());
-const sec = v => ({ milliseconds: v.value / 1000, minutes: v.value * 60, nanoseconds: v.value / 1e9 })[v.unit] ?? v.value;
+// 단위는 결과마다 다르다(초·밀리초·마이크로초 등). 모르는 단위면 멈춘다.
+const sec = v => { const k = { nanoseconds: 1e-9, microseconds: 1e-6, milliseconds: 1e-3, seconds: 1, minutes: 60 }[v.unit];
+  if (k === undefined) throw new Error(`모르는 단위: ${v.unit}`); return v.value * k; };
 const read = (extra) => api.getProfilingFlamegraph({ body: { profileType: "cpu-time",
   filter: { query: QUERY, from: new Date(WINDOW[0]), to: new Date(WINDOW[1]) },
   limitTopStacktraces: 1, maxStackTraceSize: 1, percentCutoff: 0, ...extra } }).then(r => sec(r.totalMatchingValue));
