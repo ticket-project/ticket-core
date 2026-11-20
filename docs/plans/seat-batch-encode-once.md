@@ -5,7 +5,7 @@
 
 ## 쉬운 말 요약
 
-- 좌석 묶음 알림(`/topic/performance/{performanceId}/seats/batch`)은 0.25초마다 회차당 한 통이다. 지금은 Core가 이 한 통을 구독자마다
+- 좌석 묶음 알림(`/topic/performance/{performanceId}/seats/batch`)은 0.25초마다 회차당 한 통이다. 바꾸기 전에는 Core가 이 한 통을 구독자마다
   처음부터 다시 만들어 보낸다. 구독자가 1,000명이면 1초에 4,000번 만든다.
 - 다시 만드는 이유는 둘이다. ① STOMP 머리말(구독 번호·메시지 번호)이 구독자마다 달라 Spring 브로커가 구독자마다 새 메시지를 만든다.
   ② 텍스트 프레임은 Tomcat이 보낼 때마다 문자열을 UTF-8로 다시 바꾼다. 표준 WebSocket API에 "이미 UTF-8인 바이트를 텍스트로 보내기"가 없다.

@@ -1,12 +1,12 @@
-# 남은 작업 (2026-10-25 주석·문서 조사, 2026-10-17 코드 리뷰)
+# 남은 작업
 
 2026-10-25 주석·문서 전수 조사에서 찾았지만 문서·주석 수정만으로 끝나지 않아 남긴 항목이다. 코드·설정·테스트를
 바꾸거나 정책을 정해야 한다. 미해결 항목의 추적 원본은 [CONTRIBUTING](../CONTRIBUTING.md#이슈와-라벨)대로 GitHub
-Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 각 항목의 줄 번호는 조사 시점(`67d197fae`) 기준이다.
+Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다.
 작업 대화에서 나왔지만 하지 않은 일도 사용자가 승인하면 아래 해당 절에 같은 형식으로 더한다.
 
 2026-10-17 전체 코드 리뷰에서 남은 항목도 함께 둔다. 수평 확장 논의에서 남은 결정과 구현은
-[스케일 아웃 결정 목록](plans/scale-out-decisions.md)에 모았다. 2026-10-25에 `6fe601ec1` 기준으로 코드에 그대로
+[스케일 아웃 결정 목록](plans/scale-out-decisions.md#결정-뒤-구현할-것)에 모았다. 2026-10-25에 `6fe601ec1` 기준으로 코드에 그대로
 남아 있는지 grep으로 다시 확인했고, 동작을 실행해 확인하지는 않았다. 괄호 안의 번호(P0-1 등)는 그 리뷰 문서의 번호다.
 "2026-11-09 리뷰 S1"·"10-28 B3"·"10-12 M14" 같은 번호는 저장소 밖 작업 폴더에 두었던 리뷰 보고서(2026-10-02·10-12·10-28·11-09)와
 과잉 설계 감사(2026-10-26·11-09)의 번호다. 2026-11-16에 남은 항목을 master `49692720` 코드로 다시 확인해 이 문서로 옮기고
@@ -70,8 +70,7 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   `orders (id) WHERE status='PENDING'`를 더했고, `(expires_at, id)`는 [만료 후처리 묶음 계획](plans/order-expiration-batch.md) D3대로
   측정에서 보이면 다시 본다. 남은 위험: 상태가 바인딩 값이라 PostgreSQL이 값을 보지 않는 실행 계획(generic plan)으로 바꾸면
   부분 인덱스를 못 쓰고 pk를 훑는다([조사](research/postgres-generic-plan-partial-index.md)). 후보: `@Query`로 상태를 상수로 두고
-  운영에서 `EXPLAIN (ANALYZE, BUFFERS)`로 확인한다. 아래 "좌석 선택 만료·주문 만료"의 "청소 조회 인덱스(지금 만들지 않는다)"
-  결정도 V6에 맞게 고친다.
+  운영에서 `EXPLAIN (ANALYZE, BUFFERS)`로 확인한다.
 - **주문 좌석 수 상한(13).** `CreateOrderRequest.seatIds`에 `@Size`가 없고 `max_hold_seat_count`는 NULL을 허용한다.
   좌석이 많으면(약 340석 이상, 추정) 취소의 `OrderTerminated`가 `serialized_event VARCHAR(4000)`을 넘어 취소가 500으로
   롤백된다. 만료는 2026-11-18부터 주문 id만 담는 `OrdersExpired`를 내서 해당 없다. `OrderTerminated` 필드 축소 대신 이
@@ -101,8 +100,6 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   막아 화면만 틀어진다. 후보: 보상 전 `hold_key`로 주문 존재 확인.
 - **Redis 선점 타임아웃(10-28 B5-1).** 선점 스크립트가 타임아웃으로 실패했지만 Redis에서는 실행된 경우, 주인 없는 hold가
   선점 시간 동안 남고 같은 회원의 재시도는 `E5004`를 받는다.
-- **주문 조회 Swagger 설명(10-28 B5-4).** `OrderController`의 주문 조회 설명은 "만료 시각이 지나도 만료 처리 전에는
-  PENDING"이라 하지만 `GetOrderStatusUseCase`는 만료 시각이 지나면 바로 `EXPIRED`로 응답한다. 문구만 고친다.
 - **동시 재발급 경합(2026-11-18 외부 감사 REL-04, #279, 2026-11-20 확인).** `RedisRefreshTokenStore`는 리프레시 토큰을
   `getAndDelete`로 한 번만 쓰게 해서, 같은 토큰의 재발급 요청이 동시에 오면 하나만 성공하고 나머지는 401이다. FE
   (`ticket-fe/src/lib/api.ts`)는 401을 받은 요청마다 따로 재발급을 부르고 실패하면 로그아웃하므로, 한 화면에서 API 두 개가 동시에
@@ -119,8 +116,9 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   타임아웃 설정이 없다. 후보: 커넥션 대기 2~3초, DB 문장·락 타임아웃, Redisson 0.5~1초, 풀 고갈은 503과
   `Retry-After`.
 - **좌석 이벤트 팬아웃(P0-4).** `SeatStatusRelay`는 옛 주소(`.../seats`)로 알림을 받는 대로 하나씩 그 회차 구독자 전원에게
-  보낸다(보내는 수가 "알림 수 × 구독자 수"). 회차별 250ms 병합은 묶음 주소(`.../seats/batch`)에만 있고, outbound 큐·transport
-  한도가 없다. 후보: FE가 묶음 주소로 옮기면 옛 주소 제거, 시퀀스 번호, outbound·transport 한도.
+  보낸다(보내는 수가 "알림 수 × 구독자 수"). 회차별 250ms 병합은 묶음 주소(`.../seats/batch`)에만 있다. 세션별 보내기 한도(10초·512KB)는
+  Spring 기본값이 걸려 있고 `SeatBatchBroadcaster`도 같은 값을 직접 건다. 상한이 없는 것은 outbound 채널 큐와 묶음 보내기 큐다.
+  후보: FE가 묶음 주소로 옮기면 옛 주소 제거, 시퀀스 번호, 두 큐의 상한.
 - **Redis 유실 때 좌석 화면(2026-11-18 외부 감사 COR-01, 2026-11-20 확인).** 좌석 상태·점유 조회는 DB의 `RESERVED`와 Redis의
   선택·선점만 합치고(`SeatOccupancy`, `GetSeatStatusUseCase`), DB 좌석 임대(`performance_seats.held_until`)는 읽지 않는다. Redis가
   재시작되거나 비면(운영 ElastiCache는 노드 하나·스냅샷 0) PENDING 주문이 임대한 좌석이 선점 기한까지 빈 좌석으로 보이고 선택도
@@ -155,10 +153,6 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   뒤집힘(N4), 후처리 실패 시 선택 한도 5분 막힘(N6), 찜 목록 빈 페이지에 `hasNext`(Q-N5), 포스터 108MB가 jar에
   들어감(X1, `src/main/resources/static`), `forward-headers-strategy: framework`가 X-Forwarded를 무조건 믿음(L3, nginx 의존),
   잘못된 Authorization 헤더마다 WARN 로그(L5).
-
-### 수평 확장 구현(ADR 0022 채택 뒤)
-
-[스케일 아웃 결정 목록](plans/scale-out-decisions.md#결정-뒤-구현할-것)으로 옮겼다.
 
 ## 코드·설정·테스트 수정
 
@@ -288,26 +282,22 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
 
 ### ADR이 지운 `AuditorPrincipal` 이름을 쓴다
 
-- 사실: 실제 이름은 `shared/api/AuditorPrincipalApi`인데 ADR 0011·0012·0014·0018이 옛 이름을 쓴다.
+- 사실: 실제 이름은 `shared/api/AuditorPrincipalApi`인데 ADR 0011(10·28행)·0012(101행)·0018(72행)이 갱신 메모 없이 옛 이름을
+  쓴다. 0014는 갱신 메모가 있다.
 - 후보: 각 ADR에 갱신 메모를 단다(본문은 결정 당시 기록이라 그대로 둔다).
 
 ## 정해야 할 것
 
-### 측정 사다리 상한과 확정 규칙
+### 측정 사다리 상한
 
-[Core 수용량](core-capacity.md#측정-순서) 5단계는 50 users/sec까지 오르고 확정 규칙이 없다.
-core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까지 오르고 "C를 새 회차로 두 번 더 재서
-세 번 모두 PASS면 확정"한다. 2026-10-25 운영 측정은 60 users/sec까지 쟀다. 원본(core-capacity.md)을 어느 쪽으로 정할지
-결정한 뒤 두 문서를 맞춘다.
+[Core 수용량](core-capacity.md#측정-순서) 5단계와 core-capacity skill은 60 위로 10씩 오르는 것까지 같고, 확정은
+`/core-capacity-confirm`이 한다. 남은 차이: skill(`.agents/skills/core-capacity/SKILL.md` 3단계 "끝")은 100 users/sec까지
+PASS하면 멈추는데, 2026-11-19 Core 2대 측정은 350까지 올라갔다. 상한을 없앨지 올릴지 정한다.
 
 ### 주석의 `ponytail:` 표식
 
-`GetSaleOpeningSoonShowsPageUseCase`, `RedissonHoldStore`, `SeatSelectionRedisKey`, `ShowSeatMapController`에 미뤄 둔 작업 표식이 있지만 표기
+`GetSaleOpeningSoonShowsPageUseCase`, `RedissonHoldStore`, `SeatBatchBroadcaster`, `SeatSelectionRedisKey`, `ShowSeatMapController`에 미뤄 둔 작업 표식이 있지만 표기
 규칙이 문서에 없다. Issue로 옮길지, 규칙을 문서화할지 정한다.
-
-### 수평 확장
-
-[스케일 아웃 결정 목록](plans/scale-out-decisions.md)으로 옮겼다.
 
 ### 좌석 선택 만료·주문 만료
 
@@ -335,18 +325,23 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
 - **주문 청소의 중복 방지(2026-10-28).** 모든 인스턴스가 청소하고, 주문 한 건마다 트랜잭션을 열어
   `FOR UPDATE SKIP LOCKED`로 다른 인스턴스가 잠그지 않은 만료 주문 하나를 잠가 처리한다. 계속 실패하는 주문은
   `id > 마지막으로 본 id`로 같은 실행에서 다시 잡지 않는다. 계획 3.3·3.4("한 대만", Redis 분산 락)와 글자 그대로는 다르다.
+  2026-11-18부터는 트랜잭션 하나에서 최대 100건씩 잠가 처리하고, 묶음이 실패하면 같은 범위를 한 건씩 다시 한다
+  ([만료 묶음 계획](plans/order-expiration-batch.md) D1·D2).
 - **주문 유효성의 기준(2026-10-28).** 주문이 살아 있는지는 상태가 아니라 만료 시각으로 정한다. 결제 확정·취소·상태 조회는
   상태가 PENDING이어도 만료 시각이 지났으면 끝난 주문으로 다룬다(결제 확정 거절, 취소 거절, 조회는 `EXPIRED`). DB
-  상태를 바꾸는 일은 청소만 한다(계획 3.1). 예외는 아래 "만료된 주문이 새 주문을 막을 때"다. 상태만 보면 만료와 청소
+  상태를 바꾸는 일은 청소만 한다(계획 3.1). 예외였던 아래 "만료된 주문이 새 주문을 막을 때"는 2026-11-09에 뺐다. 상태만 보면 만료와 청소
   사이에 다른 사용자가 같은 좌석을 주문한 뒤 원래 주문이 결제되어 이중 판매가 된다. 상태 조회 응답 변경은 API 계약
   변경이라 FE 사용처를 확인한다.
 - **청소 주기와 실행당 상한(2026-10-28).** 기본 5초(설정값), 실행당 상한 없음, 스케줄러 스레드는 기본값 1개 그대로.
-  한 건씩 처리해 메모리·연결이 서버당 하나라 계획 3.7의 상한이 막을 문제가 없다. 계획 3.7과 다르다.
+  한 건씩 처리해 메모리·연결이 서버당 하나라 계획 3.7의 상한이 막을 문제가 없다. 계획 3.7과 다르다. 2026-11-18 묶음 뒤에도
+  상한은 없고, 메모리는 주문 최대 100건, 연결은 하나다. 스케줄러 스레드는 위 "스케줄 작업이 WebSocket 브로커 스케줄러에서
+  돈다(B2)"를 본다.
 - **만료된 주문이 새 주문을 막을 때(2026-10-28).** 같은 회원·회차의 새 주문이 기존 PENDING 때문에 E5004로 막힐 때
   (주문 전 확인 또는 유일 인덱스 위반), 그 주문의 만료 시각이 지났으면 그 자리에서 `EXPIRED`로 바꾸고 다시 진행한다.
   평소 주문 경로에는 비용이 없다. 계획 3.1("DB 상태 변경은 백그라운드만")의 예외다. 2026-11-09 `6c0bcec9`가 주문 생성
   전 진행 중 주문 조회와 함께 이 즉시 정리를 뺐다. 지금은 청소 전 만료 PENDING이 몇 초 동안 `E5004`를 내고, 청소가
-  멈추면 계속 낸다(위 "청소가 커밋 실패 주문에서 멈춤").
+  멈추면 계속 낸다. 커밋에 실패하는 주문 하나에 청소가 멈추던 문제는 [만료 묶음 계획](plans/order-expiration-batch.md)
+  D2(2026-11-18)가 풀었다.
 - **좌석 선택 장부·Worker(2026-10-28).** 전역 Sorted Set `seat:select:expiry`(값 "회차:좌석", 점수 Redis `TIME` 기준 선택
   만료 시각). 모든 인스턴스가 1초마다 Lua로 최대 100개 꺼내며 지우고(꽉 차면 바로 다시), 비어 있는 좌석만 relay로
   `DESELECTED`. 꺼낸 뒤 죽으면 그 알림은 버린다. 좌석 해제·주문 생성 때 장부 항목은 지우지 않는다.
@@ -356,9 +351,7 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
 - **관측 지표(2026-10-28, 계획 6절).** 청소 지연, 좌석 장부 적체, relay 전달 큐(`executor_queued_tasks`), 늦은 승인 자동
   취소 건수를 본다. 임계값은 구현·부하 측정 뒤에 정한다. 좌석 전체 재동기화 주기는 D2-5에서 보류, Redis 클러스터 대응은
   D1-5에서 정한다.
-- **청소 조회 인덱스(2026-10-28).** 지금 만들지 않는다. 청소를 구현할 때 주문 500만 건 seed로 실행 계획을 보고 느리면
-  추가한다(migration 규칙: 보조 인덱스는 측정으로 필요가 확인된 것만). 추가하면 운영 `orders` 행 수를 보고 일반
-  `CREATE INDEX`와 `CONCURRENTLY` 중에서 고른다.
+- **청소 조회 인덱스(2026-10-28).** 그때는 만들지 않기로 했고, 2026-11-17 booking V6 `idx_orders_pending_id`가 대체했다.
 - **결제 마감(2026-10-28, 결제가 붙는다고 가정).** 결제는 승인까지 주문 만료 시각 안에 끝나야 하고, 넘으면 취소한다.
   승인 요청 직전에 만료 시각을 확인해 지났으면 요청하지 않고, 승인 응답이 만료 뒤에 오면 확정하지 않고 PG에 결제 취소를
   요청하며, 결과를 모르는 결제는 PG 결제 조회로 확인해 취소한다. 확정 때는 좌석 임대를 `RESERVED`로 바꾸는 문장 하나로 좌석이 아직 이 주문
@@ -385,7 +378,7 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
 리뷰 항목과 이 문서의 항목을 GitHub Issue로 옮길지 정한다. 2026-10-17 리뷰 원문 브랜치(`docs/codebase-review-scale-out`)는
 2026-11-06 브랜치 정리 때 지웠다.
 
-### 과잉 설계 감사(2026-11-09)에서 남은 결정
+### 과잉 설계 감사(2026-11-09·11-18)에서 남은 결정
 
 - **3차 감사(2026-11-18).** C(바로 적용)·D(테스트)·E(빌드·ops·문서)는 2026-11-19에 적용했다. A(공개 API 삭제 — 제품 결정),
   B(ADR 의도), F(운영 확인 먼저)와 적용 중 건너뛴 것은 [감사 보고서](plans/ponytail-audit-2026-11-18.md)의 "적용 결과"에 있다.
@@ -409,9 +402,6 @@ core-capacity skill(`.agents/skills/core-capacity/SKILL.md`)은 100 users/sec까
 ### 켜고 끄기·관리
 
 - **RDS 자동 재시작.** AWS는 멈춘 RDS를 7일 뒤 저절로 켠다. 끈 날부터 7일이 되기 전에 `terraform apply -var on=false`를 다시 실행한다.
-- **켤 때 RDS 시작 실패.** 2026-11-17 `apply -var on=true`가 `aws_rds_instance_state`에서 "unexpected state 'stopped'"로
-  실패했다(시작 요청 직후 상태를 읽어 생긴 것으로 추정). `aws rds start-db-instance`로 직접 시작한 뒤 다시 apply하면 됐다.
-  자동 측정(`/core-capacity prod-ecs`)이 켜기에서 멈추지 않게 고친다.
 - **측정용 서버 묶음의 CloudFormation 스택.** 콘솔이 만든 스택이 measure 시작 템플릿·Auto Scaling 그룹·용량 공급자를 아직
   함께 소유한다. 스택을 지우면 Terraform이 관리하는 이 셋도 지워지므로, 스택에서 떼어 낸(retain) 뒤 지울지 그대로 둘지 정한다.
 - **용량 공급자가 서버를 0대로 줄이지 않는다.** 2026-11-16 태스크 0개, Datadog 에이전트 서비스 삭제 뒤에도

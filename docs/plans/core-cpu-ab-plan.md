@@ -19,7 +19,7 @@
 | D1 | 효과 증명은 운영 두 버전 동시 비교로 한다. 새 버전 한 대 → 맞바꿈 순서로 잰다(같은 버전끼리 재는 단계는 뺌) | 11-19 |
 | D2 | 로컬은 기능 테스트와 프로파일 확인만 한다. CPU 수·메모리에 따라 JVM 동작이 바뀌는 항목(GC)만 로컬 Core를 2코어·2,560MB로 제한해 방향을 본다 | 11-19 |
 | D3 | 코드 개선을 먼저 끝내고, Core 대수 측정은 그 뒤 최종 버전으로 따로 한다 | 11-19 |
-| D4 | 아무도 읽지 않는 측정 넷을 한 묶음으로 끈다: WebSocket 메시지 span(`DD_TRACE_WEBSOCKET_MESSAGES_ENABLED=false`), Spring Modulith insight 의존성, 진행 중 요청 타이머(`management.metrics.enable.http.server.requests.active=false`), Datadog 에이전트의 `/actuator/prometheus` 전체 수집(`includedNames`로 대시보드·알림이 쓰는 이름만) | 11-19 |
+| D4 | 아무도 읽지 않는 측정 넷을 한 묶음으로 끈다: WebSocket 메시지 span(`DD_TRACE_WEBSOCKET_MESSAGES_ENABLED=false`), Spring Modulith insight 의존성, 진행 중 요청 타이머(`management.metrics.enable.http.server.requests.active=false`), Datadog 에이전트의 `/actuator/prometheus` 전체 수집(`includedNames`로 대시보드·알림이 쓰는 이름만). insight는 `3d364d7e`(PR #329)로 이미 master에 들어가, D4 비교는 나머지 셋이다 | 11-19 |
 | D5 | 좌석 지도 캐시는 만료 대신 미리 새로 고친다. `ShowSeatMapBody`가 Caffeine `LoadingCache`(`refreshAfterWrite` 10분, `expireAfterAccess` 1시간)를 직접 가진다 | 11-19 |
 
 D4의 각 항목과 비용은 아래 "근거"에, D5의 원인은 gatling-test 일지 2026-11-19 P-054에 있다.
@@ -72,7 +72,8 @@ D4의 각 항목과 비용은 아래 "근거"에, D5의 원인은 gatling-test �
 
 - D4 묶음, D5 좌석 지도 캐시, 3번 GC 후보를 각각 커밋 하나로 만든다.
 - 진행(11-20): D4(`fe846ffe`)와 D5(`3a4849f5`)를 커밋했다(브랜치 `chore/collect-2026-11-20`에 모음). 전체 테스트 804개 통과, 로컬 Core에서
-  지표 필터·좌석 지도 확인. insight를 빼면 module마다 Flyway 이력을 두는 `spring-modulith-runtime`도 빠져 직접 선언했다.
+  지표 필터·좌석 지도 확인. `fe846ffe`는 insight를 빼지 않는다. insight starter는 `3d364d7e`(PR #329, master)가 이미 뺐고, 그때
+  module마다 Flyway 이력을 두는 `spring-modulith-runtime`을 직접 선언했다.
   3번 GC는 묶음 뒤 숫자를 다시 보고 정한다.
 - 로컬에서 확인하는 것:
   - 단위·관련 테스트
@@ -96,7 +97,7 @@ D4의 각 항목과 비용은 아래 "근거"에, D5의 원인은 gatling-test �
    - 30초 사다리로 새 한계를 찾는다.
    - 마지막 PASS 값을 3분 유지한다. 지금 350 u/s는 3분 확인을 못 해 미확정이다([남은 작업](../todo.md)).
    - 30분 넘게 이어서 돌린 동안 "다섯 번째 실행마다 좌석 지도 p99 FAIL"이 사라졌는지 본다(D5).
-4. 환경은 사용자가 끄라고 할 때 끈다.
+3. 환경은 사용자가 끄라고 할 때 끈다.
 
 시간(추정): 단계 하나(배포·예열·세 번)가 약 25분이라 후보 하나가 약 50분이다. 하루 약 3~4시간이다.
 

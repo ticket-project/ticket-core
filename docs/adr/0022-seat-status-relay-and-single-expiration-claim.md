@@ -2,7 +2,9 @@
 
 ## 상태
 
-채택(2026-10-28). 2026-10-25의 제안("Redis 키 만료는 한 인스턴스만 처리한다", claim)을 대체한다. 결정의 근거와 고르지
+채택
+
+2026-10-28에 정했다. 2026-10-25의 제안("Redis 키 만료는 한 인스턴스만 처리한다", claim)을 대체한다. 결정의 근거와 고르지
 않은 안 전체는 [스케일 아웃 결정 목록](../plans/scale-out-decisions.md) D2-1·D2-2에 있다. 좌석 단위 DB 방어선은
 [ADR 0023](0023-seat-lease-is-guarded-by-db.md)이 정했다.
 
@@ -29,11 +31,26 @@ Core를 여러 인스턴스로 늘리려면 인스턴스 메모리 안에서만 
    보낸다**(`SeatStatusRelay`). 발행한 인스턴스도 구독으로 받는다. 전달은 인스턴스마다 단일 스레드, 큐 상한 없음이다.
    destination은 그대로다. 2026-11-06부터 받은 알림을 회차별로 250ms 모아 `changes` 배열 한 메시지로 보낸다(같은 좌석은 마지막 상태만,
    [예매 수명주기](../core-booking-lifecycle.md) 참고).
+
+   > 2026-11-09 갱신: 묶음 메시지는 새 주소 `/seats/batch`로만 보내고, 옛 주소 `/seats`는 좌석 하나짜리 옛 형식으로
+   > 한 건씩 보낸다(`27705a42`). 2026-11-19부터 묶음 보내기는 `SeatBatchBroadcaster`가 보내기 스레드 4개로 한다
+   > (`ac71c0a3`, [seat-batch-encode-once](../plans/seat-batch-encode-once.md)).
+
 3. **주문 만료는 Redis 만료 알림 없이 DB 청소로만 한다.** 5초마다 모든 인스턴스가 돌고, 주문 한 건마다 트랜잭션을 열어
    `FOR UPDATE SKIP LOCKED`로 다른 인스턴스가 잠그지 않은 만료 주문 하나를 `EXPIRED`로 바꾼다. 순회당 상한은 없다.
+
+   > 2026-11-18 갱신: 청소는 트랜잭션 하나에서 만료 주문을 최대 100건(`ExpireOrderUseCase.BATCH_SIZE`)씩 잠가 바꾸고,
+   > 묶음마다 `OrdersExpired` 하나를 발행한다. 묶음이 실패하면 같은 범위를 한 건씩 다시 한다
+   > (`ExpirePendingOrdersUseCase`, [order-expiration-batch](../plans/order-expiration-batch.md)).
+
 4. **주문이 살아 있는지는 상태가 아니라 만료 시각으로 정한다.** 취소·상태 조회(그리고 결제를 붙이면 결제 확정)는 만료
    시각을 직접 비교한다. DB 상태 변경은 청소만 하되, 같은 회원·회차의 새 주문이 만료된 PENDING에 막혔을 때만 그
    자리에서 `EXPIRED`로 바꾼다. 결제는 승인까지 만료 시각 안에 끝나야 하고, 넘으면 결제를 취소한다.
+
+   > 2026-11-09 갱신: 새 주문이 막혔을 때 그 자리에서 `EXPIRED`로 바꾸는 일을 뺐다(`6c0bcec9`). 이제 만료됐지만 청소가
+   > 아직 바꾸지 않은 PENDING이 있으면 그 몇 초 동안 같은 회원·회차 주문은 `E5004`다
+   > ([core-cpu-per-user](../plans/core-cpu-per-user.md) B-1).
+
 5. **좌석 선택 만료 알림은 Redis 장부로 한다.** 선택 스크립트가 전역 Sorted Set `seat:select:expiry`(값 "회차:좌석",
    점수 Redis 시각 기준 만료 시각)에 함께 적고, 모든 인스턴스의 Worker가 1초마다 스크립트 한 번으로 최대 100개 꺼내며
    지운 뒤, 선택도 선점도 없는 좌석에만 `DESELECTED`를 보낸다. 선택권 자체는 선택 키 TTL이 푼다.
