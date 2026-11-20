@@ -1,5 +1,7 @@
 # ECS 손 구성 순서
 
+상태: 완료(2026-11-16). 지금 원본은 [`ops/terraform`](../../ops/terraform/README.md)이다.
+
 작성 2026-11-16. ECS 전환(scale-out-decisions [E 절](scale-out-decisions.md#e-ecs-전환2026-11-13))을 **한 번은 AWS 콘솔에서 손으로**
 만들어 실제로 동작시키고, 그 설정을 Terraform으로 가져오기 위한 순서다. 무엇을 왜 골랐는지(결정)는 E 절이 원본이고, 이 문서는
 단계마다 **무엇을 만드나 → 왜 필요한가 → 어떻게(클릭 순서) → 확인 → 기록**을 적는다.

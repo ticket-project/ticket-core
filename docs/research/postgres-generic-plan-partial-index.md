@@ -7,16 +7,16 @@
 
 ## 대상
 
-- 조회: `OrderRepository.findNextExpirableForUpdateSkipLocked` → Spring Data 파생 쿼리
-  `findFirstByStatusAndExpiresAtLessThanEqualAndIdGreaterThanOrderByIdAsc`. 주문 만료 worker(`ExpirePendingOrdersUseCase`)가 5초마다,
-  Core마다, 만료할 주문 한 건마다 부른다.
+- 조회: `OrderRepository.findExpirableForUpdateSkipLocked` → Spring Data 파생 쿼리
+  `findByStatusAndExpiresAtLessThanEqualAndIdGreaterThanOrderByIdAsc(…, Limit)`. 주문 만료 worker(`ExpirePendingOrdersUseCase`)가 5초마다,
+  Core마다, 최대 100건 묶음마다 부른다(2026-11-18부터, 그 전에는 주문 한 건마다).
 - 실제 SQL(운영 로그): `... where o1_0.status=$1 and o1_0.expires_at<=$2 and o1_0.id>$3 order by o1_0.id fetch first $4 rows only
   for no key update of o1_0 skip locked`. **상태도 `$1` 매개변수다.**
 - 인덱스(V6): `CREATE INDEX CONCURRENTLY idx_orders_pending_id ON orders (id) WHERE status = 'PENDING'`.
 
 ## 쉬운 설명
 
-- Core는 DB에 1분에 수천 번 같은 질문을 한다: "만료된 ○○ 상태 주문 하나 줘. ○○은 지금 알려줄게."
+- Core는 DB에 1분에 수천 번 같은 질문을 한다: "만료된 ○○ 상태 주문 최대 100건 줘. ○○은 지금 알려줄게."
 - 처음엔 DB가 매번 ○○을 보고 길을 찾는다. ○○이 결제 대기면 결제 대기 전용 목록(부분 인덱스)을 본다. 빠르다.
 - 같은 질문이 계속 오면 DB는 "길을 하나로 정해 두자"고 할 수 있다. 이때는 ○○을 안 보고 정하므로, ○○이 다른 상태일 수도 있는
   계획에 결제 대기 전용 목록을 넣을 수 없다. 기본키 훑기 같은 다른 길을 탄다. 느리다.
