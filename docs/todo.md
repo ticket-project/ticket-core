@@ -63,8 +63,6 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
   `orders (expires_at, id) WHERE status='PENDING'` 부분 인덱스를 더하고(V5는 좌석 임대가 씀), 쿼리는 `@Query`로 상태를
   상수로 둬 부분 인덱스를 쓰게 한 뒤 운영에서 `EXPLAIN (ANALYZE, BUFFERS)`로 확인한다. 아래 "좌석 선택 만료·주문 만료"의
   "청소 조회 인덱스(지금 만들지 않는다)" 결정을 이것으로 바꿀지 함께 정한다.
-- **판매 표시 기간 NULL(18).** `Show`의 `@Embedded DisplaySaleWindow`는 두 컬럼이 모두 NULL이면 `null`로 읽히고,
-  `saleDisplayStatusAt` 등 getter가 NPE를 내 공연 상세와 목록 페이지가 500이 된다.
 - **주문 좌석 수 상한(13).** `CreateOrderRequest.seatIds`에 `@Size`가 없고 `max_hold_seat_count`는 NULL을 허용한다.
   좌석이 많으면(약 340석 이상, 추정) 취소의 `OrderTerminated`가 `serialized_event VARCHAR(4000)`을 넘어 취소가 500으로
   롤백된다. 만료는 2026-11-18부터 주문 id만 담는 `OrdersExpired`를 내서 해당 없다. `OrderTerminated` 필드 축소 대신 이
@@ -168,11 +166,11 @@ Issues이므로, 착수하거나 Issue로 옮긴 항목은 여기서 지운다. 
 
 ### 로컬 compose의 Core가 default 프로파일로 떠서 Flyway가 꺼진다
 
-- 사실: `docker-compose-local.yml`의 `core` 서비스, `Dockerfile`, `application.yml`, `../local-env/ticket-core.env`
-  어디에도 `SPRING_PROFILES_ACTIVE`가 없다. default 프로파일은 `spring.flyway.enabled: false`다. 실제 기동으로는
-  확인하지 않았다.
-- 영향: 새 migration(예: booking V4)이 적용되지 않은 채로 부하를 잴 수 있다. gatling-test `reset-local.ps1`의
-  "Core가 기동하며 Flyway로 스키마를 만든다"도 성립하지 않을 수 있다.
+- 사실: 이 PC는 2026-11-12부터 `../local-env/ticket-core.env` 1행이 `SPRING_PROFILES_ACTIVE=local`이라 문제가 없다. 저장소
+  안(`docker-compose-local.yml`의 `core` 서비스, `Dockerfile`, `application.yml`)에는 여전히 없고, default 프로파일은
+  `spring.flyway.enabled: false`다.
+- 영향: 다른 PC에서 env 파일을 새로 만들며 이 줄을 빠뜨리면 새 migration이 적용되지 않은 채로 부하를 잴 수 있다.
+  gatling-test `reset-local.ps1`의 "Core가 기동하며 Flyway로 스키마를 만든다"도 성립하지 않는다.
 - 후보: compose `core` 환경에 `SPRING_PROFILES_ACTIVE: local`을 넣고 기동 로그에서 Flyway 적용을 확인한다.
 
 ### 주문 생성이 모든 무결성 위반을 E5004로 바꾼다
