@@ -15,7 +15,7 @@
 서버를 새로 만들거나 설정을 잃었을 때는 이 절을 처음부터 다시 따른다.
 
 측정 절차 자체(준비·예열·사다리·판정)는 [core-capacity 스킬의 production.md](../../.agents/skills/core-capacity/production.md)가 원본이다.
-운영 서버 쓰기(AWS 콘솔, `terraform apply`, DB 계정)는 사용자가 한다. Claude는 명령을 준비하고 결과를 함께 읽는다.
+측정 중 환경 켜기(`terraform apply`)·측정 계정·대형 회차 보충은 Claude가 한다([production.md](../../.agents/skills/core-capacity/production.md) 머리말). 그 밖의 운영 서버 쓰기(AWS 콘솔, DB 계정 변경)는 사용자가 하고, Claude는 명령을 준비하고 결과를 함께 읽는다.
 비밀값은 이 문서·명령 기록·채팅에 남기지 않는다. `<…>`는 그 자리에서 채운다.
 
 정한 이름(2026-11-12):

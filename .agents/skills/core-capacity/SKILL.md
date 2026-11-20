@@ -2,7 +2,7 @@
 name: core-capacity
 description: Core 수용량 부하 사다리를 돌리고, 문제가 나오면 멈춰서 근거·원인 후보·코드 위치·해결 선택지를 보고한다
 disable-model-invocation: true
-argument-hint: "[local|prod|prod-ecs] [재측정|한계] [prod: 부하 발생기 IP]"
+argument-hint: "[local|prod-ecs] [재측정|한계]"
 ---
 
 # Core 수용량 측정
@@ -15,6 +15,7 @@ argument-hint: "[local|prod|prod-ecs] [재측정|한계] [prod: 부하 발생기
 
 Claude가 고치는 범위는 gatling-test의 측정 도구(시나리오, `scripts/capacity`, 판정)다. 고쳤으면 무엇이 왜 틀렸는지 보고에 쓴다.
 Core 코드, migration·인덱스, DB 데이터, Core 설정(연결 풀·스레드 포함)은 보고 대상이다. 풀 크기를 바꿔 보는 실험도 사용자가 고른 뒤에 한다.
+예외로 운영 측정 중 대형 회차 보충과 측정 계정 `loadtest_ro` 만들기·`GRANT`는 Claude가 한다([production.md](production.md) 머리말).
 
 경로는 ticket 저장소 루트 기준이다. gatling-test는 형제 저장소 `../gatling-test`다.
 
@@ -26,12 +27,10 @@ Core 코드, migration·인덱스, DB 데이터, Core 설정(연결 풀·스레�
 ## 대상
 
 - 인자가 없거나 `local`: [local.md](local.md)를 읽는다. localhost 실행은 이 스킬 호출로 승인된 것이다.
-- `prod`이거나 대상이 localhost가 아니다: [production.md](production.md)를 읽는다. 측정을 시작할 때 대상과 부하를 한
-  블록으로 보여 주고, 실사용자가 없는 동안은 실행마다 승인을 받지 않는다(그 파일의 "승인", 사용자 결정 2026-10-17).
-  대신 준비·예열·사다리·3분 확인 단계가 끝날 때마다 멈추고 사용자의 확인을 받는다(사용자 결정 2026-11-04).
-- `prod-ecs`: [production.md](production.md)의 "ECS 운영 → 자동 진행"을 따른다. 켜기부터 Core 1·2·3대 측정과 보고까지 이어서 하고,
-  이상할 때만 멈춘다. 이 모드에서는 아래 4단계의 "보고하면 멈추고 사용자의 결정을 기다린다"를 그 절의 멈춤 규칙이 대신한다.
-  끝나도 환경은 켠 채로 두고, 끄기는 사용자가 끄라고 할 때만 한다(사용자 결정 2026-11-17).
+- `prod-ecs`이거나 대상이 localhost가 아니다: [production.md](production.md)를 따른다(`prod`라고 하면 `prod-ecs`로 본다. 옛 Core EC2는
+  2026-11-19 종료). 켜기부터 Core 1·2·3대 측정과 보고까지 이어서 하고, 실행마다 승인을 받지 않으며 이상할 때만 멈춘다.
+  이 모드에서는 아래 4단계의 "보고하면 멈추고 사용자의 결정을 기다린다"를 그 파일 "승인"의 멈춤 규칙이 대신한다.
+  끝나도 환경은 켠 채로 두고, 끄기는 사용자가 끄라고 할 때만 한다(사용자 결정 2026-10-17·11-17).
 
 ## 단계
 
@@ -51,7 +50,7 @@ capacity-log README의 문제 목록, 가장 최근 일지, `../gatling-test/dis
 ### 3. 사다리를 오른다
 
 03-3(`-Scenario 03-3`, 인기 공연 오픈) 30초를 5 → 10 → 15 → 20 → 30 → 40 → 50 → 60 users/sec, 60 위로는 10씩
-(70 → 80 → 90 → 100 …) 잰다(사용자 결정 2026-11-03·11-04). 실행마다 새 회차를 쓴다.
+(70 → 80 → 90 → 100 …) 잰다(사용자 결정 2026-11-03·11-04, 원본은 core-capacity.md "측정 순서" 5단계). 실행마다 새 회차를 쓴다.
 같은 Core commit·데이터 조건에서 이미 PASS한 부하는 건너뛴다. 판정은 `run-step.ps1`이 낸 verdict다.
 03(단순 예매)은 지난 기록과 비교할 때만 쓴다. 숫자 N의 뜻과 03-3 판정은 [core-capacity.md](../../../docs/core-capacity.md)의 "내세울 숫자"·"03-3에서 다른 점"이다.
 
@@ -62,7 +61,8 @@ capacity-log README의 문제 목록, 가장 최근 일지, `../gatling-test/dis
 | INVALID (3) | 새 회차로 한 번 더 잰다. 이유가 비즈니스 거절이면 회차·데이터 문제라 측정 도구 탓으로 보지 않고, 거절 원인(`booking-results.csv`의 `errorCode`)을 확인한다. 그 밖의 이유로 또 INVALID면 측정 도구 문제다. 고칠 수 있으면 고치고 이유를 적은 뒤 그 부하부터 다시 잰다. 못 고치면 4단계로 간다 |
 | ABORT (2) | 메시지대로 준비를 고친다. 회차가 이미 쓰였으면 다음 회차를 쓴다 |
 
-끝: FAIL 또는 못 고친 INVALID가 나왔다. 아니면 100 users/sec까지 PASS했다(그 사실을 보고하고 멈춘다).
+끝: FAIL 또는 못 고친 INVALID가 나왔다. 고정 상한은 없다. run-step은 500 users/sec(`-MaxUsersPerSecond`)를 넘는 값을
+거부하므로 거기까지 PASS하면 그 사실을 보고하고 멈춘다.
 
 ### 4. 진단하고 보고한다
 
