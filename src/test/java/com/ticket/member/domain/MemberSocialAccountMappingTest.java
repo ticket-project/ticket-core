@@ -1,6 +1,7 @@
 package com.ticket.member.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.Field;
 import java.time.LocalDateTime;
@@ -61,9 +62,8 @@ class MemberSocialAccountMappingTest {
 
         List<MemberSocialAccount> accounts = member.activeSocialAccounts();
 
-        assertThat(accounts).hasSize(1);
+        assertThatThrownBy(accounts::clear).isInstanceOf(UnsupportedOperationException.class);
         assertThat(member.activeSocialAccounts()).hasSize(1);
-        assertThat(accounts).isNotSameAs(member.activeSocialAccounts());
     }
 
     private OneToMany socialAccountsMapping() throws NoSuchFieldException {

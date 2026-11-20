@@ -41,14 +41,8 @@ import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.show.api.PerformanceSaleSnapshot;
 
 /**
- * 주문 생성의 DB 구간을 고정한다.
- *
- * <p>옛 {@code OrderCreator}(주문 조립)와 옛 {@code CreatePendingOrderTransactionService}(저장·이력·event 발행과 트랜잭션 경계)가 이 한 클래스로
- * 합쳐졌다. 그래서 두 테스트가 각각 고정하던 것을 여기서 함께 본다 — 조립 결과(orderKey, PENDING, 표시 snapshot, 좌석 단가 합계)와 한 트랜잭션 안의 순서(저장, publication
- * 없음).
- *
- * <p>옛 {@code OrderCreatorTest}의 "조립만 하고 저장하지 않는다"는 이 병합으로 뜻이 뒤집혔다. 지금은 저장과 트랜잭션 경계를 이 클래스가 가지므로, 그 자리를
- * {@link #주문_생성_메서드는_트랜잭션으로_실행된다}가 대신한다.
+ * 주문 생성의 DB 구간을 고정한다 — 조립 결과(orderKey, PENDING, 표시 snapshot, 좌석 단가 합계)와 한 트랜잭션 안의 순서(저장, publication 없음). 트랜잭션 경계는
+ * {@link #주문_생성_메서드는_트랜잭션으로_실행된다}가 본다.
  */
 @SuppressWarnings("NonAsciiCharacters")
 @ExtendWith(MockitoExtension.class)
@@ -91,7 +85,7 @@ class PendingOrderCreatorTest {
         verify(orderRepository, never()).save(any(Order.class));
     }
 
-    /** 옛 {@code OrderCreatorTest}의 조립 계약이다. 금액은 show의 표시값이 아니라 좌석 단가만으로 누적한다(ADR 0005). */
+    /** 금액은 show의 표시값이 아니라 좌석 단가만으로 누적한다(ADR 0005). */
     @Test
     void 좌석_단가_합계로_pending_주문과_orderSeat를_조립한다() {
         final PerformanceSeat firstSeat = performanceSeat(101L, 201L, 1L, BigDecimal.TEN);

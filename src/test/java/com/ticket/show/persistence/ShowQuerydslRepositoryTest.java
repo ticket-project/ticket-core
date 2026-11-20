@@ -41,9 +41,7 @@ import com.ticket.venue.domain.Venue;
 /**
  * {@link ShowQuerydslRepository}의 실제 DB 조회 동작을 고정한다.
  *
- * <p>정렬 키·tie breaker, 커서 형식 검증, 최신순의 마감 판정(null 창은 CLOSED)은 예전에 {@code QuerydslShowSortResolverTest} /
- * {@code QuerydslShowCursorConditionBuilderTest} / {@code SaleDisplayStatusPredicatesTest}가 조건식의 <b>형태</b>로 고정하던 것이다. 그
- * helper들이 이 Repository 안으로 흡수되면서 같은 행동을 <b>조회 결과</b>로 검증한다 — 조건식 문자열이 아니라 실제로 무엇이 나오고 무엇이 걸러지는지를 본다.
+ * <p>정렬 키·tie breaker, 커서 형식 검증, 최신순의 마감 판정(null 창은 CLOSED)을 조건식이 아니라 <b>조회 결과</b>로 본다 — 실제로 무엇이 나오고 무엇이 걸러지는지.
  */
 @Import(ShowQuerydslRepository.class)
 @SuppressWarnings("NonAsciiCharacters")
@@ -396,10 +394,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
         assertThat(result.nextPosition()).isNull();
     }
 
-    // 정렬 키와 tie breaker ------------------------------------------------------
-    //
-    // 옛 QuerydslShowSortResolverTest는 OrderSpecifier 배열의 방향만 봤다. 여기서는 같은 규칙을
-    // 실제 조회 결과 순서로 고정한다.
+    // 정렬 키와 tie breaker: 실제 조회 결과 순서로 고정한다 ----------------------------
 
     /** 공연 임박순은 공연일 오름차순이고, 같은 날이면 id 오름차순이다. */
     @Test
@@ -430,10 +425,7 @@ class ShowQuerydslRepositoryTest extends ReadRepositoryTestSupport {
         assertThat(titlesOf(result)).startsWith("Same B", "Same A");
     }
 
-    // 커서 형식 검증 -------------------------------------------------------------
-    //
-    // 옛 QuerydslShowCursorConditionBuilderTest / QuerydslShowSortResolverTest가 helper를 직접
-    // 불러 고정하던 거부 규칙이다. 지금은 조회 입구에서 같은 예외가 나오는지 본다.
+    // 커서 형식 검증: 잘못된 커서는 조회 입구에서 거절한다 ------------------------------
 
     /** 시각 값은 형식만 맞으면 된다. 각 경우는 하나의 규칙만 어긴다. */
     private static final String T = "2026-01-01T00:00";

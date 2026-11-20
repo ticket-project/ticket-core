@@ -1,5 +1,6 @@
 package com.ticket.booking.selection.usecase;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -68,10 +69,10 @@ class DeselectSeatUseCaseTest {
     }
 
     @Test
-    void 선택_정보가_없으면_해제를_건너뛴다() {
+    void 선택_정보가_없으면_예외_없이_끝난다() {
         when(seatSelectionStore.getHolder(10L, 20L)).thenReturn(null);
 
-        useCase.execute(INPUT);
+        assertThatCode(() -> useCase.execute(INPUT)).doesNotThrowAnyException();
     }
 
     @Test
