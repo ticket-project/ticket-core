@@ -571,6 +571,9 @@ top -b -d 1 -n 60 | grep -E '^top|dockerd|containerd|java|agent'
 
 ## 다음: Terraform으로 가져오기
 
+2026-11-16~17에 마쳤다. 지금 원본은 [`ops/terraform`](../../ops/terraform/README.md)이고, 켜고 끄기는
+`terraform apply -var on=true|false`로 한다. 아래는 그때 따른 순서다.
+
 1. 상태 파일용 S3 버킷을 만든다(버전 관리 켬). 이유: 상태 파일을 잃으면 Terraform이 만든 것을 지울 수 없다(E-4).
 2. `ticket/ops/terraform`에 `import` 블록을 적는다. 기록 파일의 ID를 쓴다.
 3. 💰 리소스까지 켜 둔 상태에서 `terraform plan -generate-config-out=generated.tf`를 실행하면 실제 설정이 담긴 코드가 나온다.

@@ -169,7 +169,7 @@ DB 쿼리 속도는 CPU에 효과가 작다. 스레드가 RDS 응답을 기다�
 | 순서 | 항목 | 내용 | 사용자당(추정) | 바꿀 곳 | 걸리는 점 |
 | --- | --- | --- | --- | --- | --- |
 | 0 | 새 프로파일 | #305 뒤 10ms 내역을 다시 나눈다(`DD_PROFILING_ENABLED=true`, 100 u/s 2분) | - | 서버 compose | 이 결과로 아래 순서를 숫자로 다시 정한다 |
-| 1 | HTTPS를 ALB로 | TLS 핸드셰이크(사용자마다 WebSocket 새 연결)·암호화를 서버 밖으로 | 약 1.5~2.5ms | 인프라(D0) | ALB 비용, 인증서 ACM 이전 |
+| 1 | HTTPS를 ALB로(**ECS 전환으로 적용됨(2026-11-16)**) | TLS 핸드셰이크(사용자마다 WebSocket 새 연결)·암호화를 서버 밖으로 | 약 1.5~2.5ms | 인프라(D0) | ALB 비용, 인증서 ACM 이전 |
 | 2 | 배치도·venue-layout nginx 캐시 | `proxy_cache` 60초, 키에 `Accept-Encoding`, `proxy_cache_lock`, `proxy_ignore_headers Cache-Control Expires`(Spring Security가 no-store를 붙임) | 약 1~1.5ms(2요청 × 고정 비용 0.5~0.8ms) | 서버 nginx | 공연 정보 변경이 최대 60초 늦게 보임. 두 API는 `permitAll`이라 사람마다 다른 값 없음 |
 | 3 | 추적기 몫 재기·줄이기 | `DD_TRACE_ENABLED=false`로 120 u/s 한 번 비교. 크면 `repository.operation`(SQL 기록과 겹침)부터 끈다 | 약 0.5~1.5ms | 서버 compose | 끈 기록을 쓰는 대시보드 위젯 2개. 설정 이름은 dd-java-agent 문서로 확인 |
 | 4 | 모듈 계측 끄기(**적용함(2026-11-19)**) | `spring-modulith-starter-insight`의 AOP 계측과 `module_*` 라벨. 읽는 곳 없음 | 약 0.2~0.5ms | Core(build.gradle) | starter를 빼고 module별 Flyway에 필요한 `spring-modulith-runtime`만 남김, 확인 테스트 삭제, `/actuator/modulith` 사라짐 |
@@ -223,7 +223,7 @@ CPU이고 RDS·Redis는 한가했다. Core 2대 CPU 합이 약 3.3~3.5코어에 
 | 2 | 주문 생성 줄이기 | 2차 후보 5(DB 4번·Redis 2번 왕복)와 조회 결과 매핑 | 2~4%p | 2차 후보 5와 같다 |
 | 3 | 추적기 몫 재기·줄이기 | 추적기 관련 프레임(span 만들기·보내기·지표 집계)이 약 4~5% | 1~2%p | 운영 관측과 맞바꾼다(2차 후보 3) |
 | 4 | 이선좌 응답 가볍게 | 409가 사용자당 0.20회(200 u/s) → 0.44회(350 u/s)로 늘고, 한 번마다 실패한 선택 요청과 점유 재조회가 붙는다 | 1~3%p | 판정 경로라 Redis Lua 첫 확인에서 바로 거절하는 쪽만 본다 |
-| 5 | 모듈 계측 끄기 | 2차 후보 4, `build.gradle` 74행에 아직 있다 | 2차 추정 0.2~0.5ms | 2차 후보 4와 같다 |
+| 5 | 모듈 계측 끄기 | 2차 후보 4. starter는 D4(`fe846ffe`, PR #331)에서 뺐고 `spring-modulith-runtime`만 남는다 | 2차 추정 0.2~0.5ms | 2차 후보 4와 같다 |
 
 합치면 사용자당 CPU 약 7~12%p로 본다(겹치는 몫을 빼고 낮게 잡았다). 구현 전에 이번 차례(알림 송신) 뒤 새 프로파일로 순서를 다시 정한다.
 
