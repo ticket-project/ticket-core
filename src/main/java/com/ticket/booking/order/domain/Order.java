@@ -81,8 +81,7 @@ public class Order extends AuditedEntity {
      * 이 주문이 포함한 좌석이다({@code 1:1..N}, 빈 주문은 없다). Order aggregate 안의 자식이라 {@code cascade = ALL}로 root 저장에 함께 실리고, 별도
      * Repository를 두지 않는다.
      *
-     * <p>{@code @OrderBy}는 옛 {@code findAllByOrderIdOrderByIdAsc}의 정렬을 그대로 유지한다 — 주문 종료 후처리({@code OrderHoldSnapshot})가
-     * 이 순서의 좌석 목록을 그대로 쓴다.
+     * <p>{@code @OrderBy}로 좌석을 id 순으로 둔다. 주문 종료 후처리({@code OrderHoldSnapshot})가 이 순서의 좌석 목록을 그대로 쓴다.
      *
      * <p>{@code @BatchSize}는 주문 만료 청소가 잠근 주문 최대 100건의 좌석을 IN 조회 한 번으로 채우게 한다. 주문 한 건만 읽는 경로에는 영향이 없다.
      */
@@ -154,10 +153,7 @@ public class Order extends AuditedEntity {
         this.confirmedAt = now;
     }
 
-    /**
-     * 만료로 종료한다. <b>만료 시각이 지나기 전에는 만료시킬 수 없다.</b> 옛 구현은 시각을 보지 않아, 아직 유효한 주문도 만료 경로로 들어오면 그대로 EXPIRED가 됐다 — 사용자가 보고 있는
-     * 잔여 시간과 실제 상태가 어긋나는 지점이었다.
-     */
+    /** 만료로 종료한다. <b>만료 시각이 지나기 전에는 만료시킬 수 없다</b> — 사용자가 보는 잔여 시간과 실제 상태가 어긋나지 않게 한다. */
     public void expire(final LocalDateTime now) {
         validatePending("expire");
         if (!isExpiredAt(now)) {

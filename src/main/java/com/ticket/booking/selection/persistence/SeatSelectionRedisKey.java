@@ -3,8 +3,7 @@ package com.ticket.booking.selection.persistence;
 /**
  * selection 관련 Redis key 규칙을 한 곳에서 관리한다.
  *
- * <p>hold 관련 key(hold, holdMeta, holdSeatIndex)는 {@code com.ticket.booking.hold.persistence.HoldRedisKey}로 옮겼다 —
- * selection과 hold는 독립 개념이라(ADR 0001) hold key 파싱이 selection 소유 클래스에 있을 이유가 없었다.
+ * <p>hold key는 {@code com.ticket.booking.hold.persistence.HoldRedisKey}에 있다(selection과 hold는 독립 개념, ADR 0001).
  */
 public final class SeatSelectionRedisKey {
 

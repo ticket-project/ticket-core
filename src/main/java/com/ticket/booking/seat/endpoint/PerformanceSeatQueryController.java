@@ -2,6 +2,7 @@ package com.ticket.booking.seat.endpoint;
 
 import jakarta.validation.constraints.Positive;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,7 +32,7 @@ import lombok.RequiredArgsConstructor;
  *
  * <p>{@code PerformanceSeat}와 Redis selection/hold 상태는 booking이 소유하는 데이터라, 이 엔드포인트들은 순수 show/공연 요약 데이터만 다루는
  * {@code com.ticket.show.endpoint.PerformanceController}가 아니라 booking 소유인 이
- * {@code com.ticket.booking.seat.endpoint.PerformanceSeatQueryController}에 둔다. URL·JSON 계약은 기존과 동일하다.
+ * {@code com.ticket.booking.seat.endpoint.PerformanceSeatQueryController}에 둔다.
  */
 @RestController
 @RequestMapping("/api/v1/performances")
@@ -67,7 +68,7 @@ public class PerformanceSeatQueryController {
             // 헤더 이름은 ticket-queue와 맞춘 계약이다.
             @Parameter(description = "Queue Server가 발급한 admission token")
                     @RequestHeader(value = "X-Admission-Token", required = false)
-                    final String admissionToken,
+                    final @Nullable String admissionToken,
             @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member) {
         final GetSeatStatusUseCase.Input input =
                 new GetSeatStatusUseCase.Input(performanceId, member.memberId(), admissionToken);
@@ -84,7 +85,7 @@ public class PerformanceSeatQueryController {
             // 헤더 이름은 ticket-queue와 맞춘 계약이다.
             @Parameter(description = "Queue Server가 발급한 admission token")
                     @RequestHeader(value = "X-Admission-Token", required = false)
-                    final String admissionToken,
+                    final @Nullable String admissionToken,
             @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member) {
         final GetOccupiedSeatsUseCase.Input input =
                 new GetOccupiedSeatsUseCase.Input(performanceId, member.memberId(), admissionToken);
@@ -101,7 +102,7 @@ public class PerformanceSeatQueryController {
             // 헤더 이름은 ticket-queue와 맞춘 계약이다.
             @Parameter(description = "Queue Server가 발급한 admission token")
                     @RequestHeader(value = "X-Admission-Token", required = false)
-                    final String admissionToken,
+                    final @Nullable String admissionToken,
             @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member) {
         final GetSeatOccupancyUseCase.Input input =
                 new GetSeatOccupancyUseCase.Input(performanceId, member.memberId(), admissionToken);

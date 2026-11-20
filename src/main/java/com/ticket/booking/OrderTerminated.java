@@ -9,7 +9,7 @@ import java.util.UUID;
  * 전이)과 같은 트랜잭션에서 발행되고, Spring Modulith의 JPA event publication registry가 커밋 뒤 최소 한 번 전달을 보장한다.
  *
  * <p>entity, lazy proxy, repository, exception은 담지 않는다. 후속 처리(Redis hold 해제, WebSocket 발행)를 맡는 listener는
- * {@code orderId}로 현재 상태를 다시 조회해 처리한다.
+ * {@code orderId}만 쓰고 현재 상태를 다시 조회해 처리한다. 나머지 필드는 publication 기록용이다.
  *
  * @param eventId 이 발행의 고유 식별자. listener는 보지 않는다 — 재전달은 해제 스크립트의 compare-and-delete가 흡수한다
  * @param schemaVersion 이벤트 payload 스키마 버전. 초기값은 1이다

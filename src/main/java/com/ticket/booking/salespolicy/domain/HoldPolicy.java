@@ -5,6 +5,8 @@ import java.time.Duration;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 
+import org.jspecify.annotations.Nullable;
+
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
@@ -16,18 +18,18 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class HoldPolicy {
     @Column(name = "max_hold_seat_count")
-    private Integer maxSeatCount;
+    private @Nullable Integer maxSeatCount;
 
     @Column(name = "hold_duration_seconds", nullable = false)
     private long holdDurationSeconds;
 
     /** 운영 코드는 이 생성자를 쓰지 않는다(정책 행은 seed가 SQL로 넣는다). 한도 2 이상 또는 null, 유효 시간 0초 초과는 DB CHECK가 지킨다. 1초 미만은 버린다. */
-    public HoldPolicy(final Integer maxSeatCount, final Duration holdDuration) {
+    public HoldPolicy(final @Nullable Integer maxSeatCount, final Duration holdDuration) {
         this.maxSeatCount = maxSeatCount;
         this.holdDurationSeconds = holdDuration.getSeconds();
     }
 
-    public Integer maxSeatCount() {
+    public @Nullable Integer maxSeatCount() {
         return maxSeatCount;
     }
 
