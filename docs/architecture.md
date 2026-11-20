@@ -28,9 +28,8 @@ DAG의 원본은 `com.ticket.ModularityTests`, 공개 named interface의 원본�
 - **모듈을 넘는 조회·명령은 상대 모듈이 공개한 API로만 한다.** 다른 모듈의 하위 패키지, Repository,
   JPA entity를 직접 import하지 않는다. JPA entity, Redis/JWT/Spring Web 타입은 공개 계약에 두지
   않는다.
-- 자동으로 강제되는 규칙은 `architecture` 태그가 붙은 구조 테스트가 원본이다 — `src/test/java/com/ticket`
-  바로 아래의 `ModularityTests`, `ArchitectureRulesTest`, `AggregateAssociationTest`와
-  `SharedModulePurityTest`, `ExceptionHandlerScopeTest`, `ErrorCodeUniquenessTest`다.
+- 자동으로 강제되는 규칙은 `architecture` 태그가 붙은 여섯 클래스가 원본이다 — `ModularityTests`, `ArchitectureRulesTest`,
+  `AggregateAssociationTest`(`com.ticket`)와 `SharedModulePurityTest`, `ExceptionHandlerScopeTest`, `ErrorCodeUniquenessTest`(`com.ticket.shared` 아래).
   테스트에 없는 규칙도 자동으로 폐기하지 않는다.
 
 ## Bounded Context
@@ -90,7 +89,7 @@ DAG의 원본은 `com.ticket.ModularityTests`, 공개 named interface의 원본�
 | Member | MemberSocialAccount | Member |
 
 **Hold와 Selection은 DB aggregate가 아니다.** 둘 다 Redis에만 있는 짧은 수명 상태다. 선점 기록은
-DB에 따로 남기지 않는다. 주문의 `holdKey`가 선점 한 건을 가리키고, 2026-11-09부터 `hold_history` 표에는 쓰지 않는다(표와 옛 행은 남김).
+DB에 따로 남기지 않는다. 주문의 `holdKey`가 선점 한 건을 가리킨다(`hold_history`는 쓰지 않음, [용어집](glossary.md)).
 
 ## Aggregate Rules
 
@@ -145,8 +144,8 @@ root를 찾는 조회는 root Repository가 가진다(`MemberRepository.findActi
 아니다. `security`는 `auth`/`jwt`/
 `oauth`/`token`/`http` 등 기능별로, `shared`는 공개 계약 `api`/`web`/`exception`/`jpa`와 실행 설정 `config`로
 나눈다. `booking`에는 capability 외에 기술 패키지 `admission`(admission token 검증·예매 진입 확인),
-`websocket`(STOMP 설정·인증·좌석 상태 relay 구독)이 있다. 좌석 분산 락은 없다 — 좌석 상태를 바꾸는 일은
-`persistence`의 Lua 스크립트 하나가 확인·변경·relay 발행까지 한다. 쓰지 않는 역할 폴더를 미리 만들지 않는다.
+`websocket`(STOMP 설정·인증·좌석 상태 relay 구독)이 있다. 좌석 상태 변경은 락 없이 `persistence`의 Lua 스크립트가
+한다([예매 수명주기](core-booking-lifecycle.md#지켜야-할-원칙)). 쓰지 않는 역할 폴더를 미리 만들지 않는다.
 
 | 역할 | 책임 |
 | --- | --- |
@@ -175,9 +174,8 @@ Redis key 조립과 물리 TTL은 소유 모듈의 `persistence` 구현이 맡�
 않는다.
 
 로컬 캐시(Caffeine)는 캐시 이름을 `shared.api.CacheNames`에, 캐시별 유지 시간·상한을 `shared.config.CacheConfig`에
-한 벌씩 두고, `@Cacheable`은 값을 소유한 모듈의 bean에 붙인다(booking 판매 정책·좌석 표시값, show 회차 표시값 등.
-전체 목록은 `CacheNames`). 판정 경로의
-좌석 상태·회원·진행 중 주문은 캐시하지 않는다.
+한 벌씩 두고, `@Cacheable`은 값을 소유한 모듈의 bean에 붙인다. 캐시별 유지 시간과 반영 지연은 [운영](operations.md#core-용량-관측)의
+캐시 표가 원본이다. 판정 경로의 좌석 상태·회원·진행 중 주문은 캐시하지 않는다.
 
 ### HTTP와 공개 계약
 
@@ -192,8 +190,8 @@ ticket-fe는 지금 고칠 수 없다(사용자 결정 2026-11-09). FE가 쓰는
 
 - FE가 부르는 HTTP API와 STOMP 주소의 경로, 요청·응답 형식, 오류 코드는 그대로 둔다.
 - 동작이나 형식을 바꿔야 하면 새 경로(새 API, 새 STOMP 주소)를 추가하고, 측정 시나리오(`gatling-test`)는 새 경로를 쓴다.
-- 옛 경로는 FE가 새 경로로 옮긴 뒤 지운다. FE가 부르지 않는 경로(예: gatling만 쓰는 `GET /api/v1/performances/{performanceId}/seats/occupied`)는 이 규칙 밖이다.
-- 예외: 좌석 알림 `/topic/performance/{performanceId}/seats`는 2026-11-09 배포(PR #304)에서 250ms 묶음 형식으로 바뀌어 FE가 읽지 못했다. 이 주소는 옛 형식(좌석 변경 하나에 `SeatStatusEvent` 하나, 바로 전송)으로 되살렸고, 250ms 묶음은 새 주소 `/topic/performance/{performanceId}/seats/batch`로 옮겼다(`SeatStatusRelay`). 새 주소는 SUBSCRIBE 때 `X-Admission-Token` 헤더로 예매 진입 검사(`BookingEntryGuard`)를 통과해야 구독되고(`WebSocketAuthInterceptor`), 측정 시나리오가 쓴다. 옛 주소는 검사하지 않는다.
+- 옛 경로는 FE가 새 경로로 옮긴 뒤 지운다. FE가 부르지 않는 경로(예: gatling만 쓰는 `GET /api/v1/performances/{performanceId}/seats/occupancy`)는 이 규칙 밖이다.
+- 예외: 좌석 알림 `/topic/performance/{performanceId}/seats`는 2026-11-09 배포(PR #304)에서 묶음 형식으로 바뀌어 FE가 읽지 못해 옛 형식으로 되살렸고, 묶음은 새 주소 `.../seats/batch`로 옮겼다. 두 주소의 형식과 구독 검사는 [예매 수명주기](core-booking-lifecycle.md#좌석-선택과-해제-알림-순서)가 원본이다.
 
 FE가 부르는 경로는 아래와 같다(ticket-fe `origin/dev`·`main` 2026-05-29 기준 `src/features/*/api`와 `seatSocketClient.ts`, 바뀌었으면 ticket-fe 코드가 원본).
 
@@ -201,10 +199,10 @@ FE가 부르는 경로는 아래와 같다(ticket-fe `origin/dev`·`main` 2026-0
 | --- | --- |
 | 인증 | `/api/v1/auth/logout`, `/api/v1/auth/oauth2/token`, `/api/v1/auth/refresh`, `/api/v1/auth/social/urls` |
 | 회원·좋아요 | `/api/v1/members`, `/api/v1/members/me/likes`, `/api/v1/likes/shows/{showId}` |
-| 공연 | `/api/v1/genres`, `/api/v1/shows`, `/api/v1/shows/latest`, `/api/v1/shows/sale-opening-soon`, `/api/v1/shows/sale-opening-soon/page`, `/api/v1/shows/{showId}`, `/api/v1/shows/{showId}/holds`, `/api/v1/shows/{showId}/seats`, `/api/v1/shows/{showId}/venue-layout` |
+| 공연 | `/api/v1/genres`, `/api/v1/shows`, `/api/v1/shows/latest`, `/api/v1/shows/sale-opening-soon`, `/api/v1/shows/sale-opening-soon/page`, `/api/v1/shows/{showId}`, `/api/v1/shows/{showId}/seats`, `/api/v1/shows/{showId}/venue-layout` |
 | 회차·좌석 | `/api/v1/performances/{performanceId}/summary`, `.../seats/availability`, `.../seats/status`, `.../seats/{seatId}/select`(POST·DELETE), `.../seats/select`(DELETE) |
 | 주문 | `/api/v1/orders`, `/api/v1/orders/{orderKey}` |
-| WebSocket | SockJS `/ws`, 구독 `/topic/performance/{performanceId}/seats`(구독 때 입장권 헤더를 보내지 않는다) |
+| WebSocket | SockJS `/ws`, 구독 `/topic/performance/{performanceId}/seats`(구독 때 admission token 헤더를 보내지 않는다) |
 
 ### 오류 처리
 

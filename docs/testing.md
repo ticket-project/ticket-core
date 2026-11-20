@@ -36,7 +36,7 @@
 | --- | --- |
 | 특정 업무 코드(booking 예시) | `./gradlew spotlessJavaCheck test --tests 'com.ticket.booking.order.usecase.CreateOrderUseCaseTest'`부터; 관련 모듈 전체는 `--tests 'com.ticket.booking.*'` |
 | 모듈·계층·Aggregate 경계 | `./gradlew architectureTest`와 관련 module test |
-| Redis key·TTL·락·만료 | 해당 Redis integration test와 Testcontainers(Docker 필요) |
+| Redis key·TTL·Lua 스크립트·만료 장부 | 해당 Redis integration test와 Testcontainers(Docker 필요) |
 | 주문·hold·이벤트 흐름 | 관련 단위·Scenario·예매 E2E 테스트(Docker 필요) |
 | 빈을 모듈 사이로 옮기는 변경 | 위에 더해 `ApplicationContextLoadTest`. 단위 테스트는 각 클래스를 직접 만들어 빈 연결이 깨져도 통과한다 |
 | DB migration | 해당 slicing schema test와 `PostgreSqlMigrationChainSchemaTest`(Docker 필요) |
@@ -50,7 +50,7 @@ NullAway를 함께 실행한다.
 **결과 보고**: 실제로 실행한 명령과 통과·실패, 실행하지 않은 범위와 이유를 구분해 보고한다. Docker 부재 등
 환경 실패를 코드 결함으로 단정하거나 단위 테스트 통과로 대체하지 않는다. Docker가 없어 Testcontainers 기반
 테스트를 돌리지 못했다면 미검증으로 보고한다. 실패한 검증을 통과로 보고하거나 테스트를 건너뛰어 완료로
-처리하지 않는다. Redis key, TTL, expiration listener, Redisson 관련 변경은 단위 테스트만으로 확인했다고 보지
+처리하지 않는다. Redis key, TTL, 만료 장부·relay, Redisson 관련 변경은 단위 테스트만으로 확인했다고 보지
 않는다.
 
 ## 테스트를 두는 곳
@@ -89,15 +89,17 @@ Testcontainers를 쓰고, 그렇지 않으면 순수 단위 테스트로 둔다.
 
 ### Modulith 이벤트 테스트
 
-주문 종료(`OrderTerminated`, 만료 묶음 `OrdersExpired`) 후속 처리는 Spring Modulith의 `PublishedEvents`와 `Scenario`로 검증한다. 주문 생성은
-2026-11-06부터 이벤트를 발행하지 않는다(`PendingOrderCreationTransactionTest`).
+Event Publication Registry 자체(첫 시도 실패 → FAILED, 재처리 성공 → COMPLETED·ARCHIVE, 재시도 상한 초과 → 자동 제외)는
+`EventPublicationMaintenanceScenarioTest`(`shared.config`)가 Modulith `Scenario`와 테스트 전용 `ProbeEvent`로 검증한다.
+booking 이벤트는 따로 고정한다. 주문 생성은 2026-11-06부터 이벤트를 발행하지 않는다(`PendingOrderCreationTransactionTest`가
+성공·롤백 때 publication이 남지 않는지 본다).
 
-- `PublishedEvents`와 실제 publication 상태로 booking DB 트랜잭션 성공 시 이벤트/publication이 함께
-  저장되고, rollback 시 둘 다 없는지 고정한다.
-- `Scenario`로 listener 완료를 기다리고, 첫 시도 실패 후 publication FAILED, 재처리 성공 후
-  COMPLETED/ARCHIVED, 재시도 상한 초과 시 자동 제외를 검증한다. 고정 clock과 deterministic fake를 쓰고
+- 취소·만료가 내는 `OrderTerminated`·`OrdersExpired`의 내용(발행기는 mock): `CancelOrderUseCaseTest`, `ExpireOrderUseCaseTest`.
+- 커밋 후 리스너의 해제·묶음 부분 실패: `BookingEventListenersTest`. 저장된 listener id와 미완료 publication 재처리:
+  `BookingEventListenerIdContractTest`.
+- 새 publication 실패·재처리 테스트는 `Scenario`로 listener 완료를 기다린다. 고정 clock과 deterministic fake를 쓰고
   `Thread.sleep`을 쓰지 않는다.
-- 동일 `eventId`가 여러 번 전달돼도 최종 상태와 WebSocket 의미가 한 번 처리한 것과 같은지 고정한다(멱등성).
+- 같은 이벤트가 여러 번 전달돼도 최종 상태와 WebSocket 의미가 한 번 처리한 것과 같은지 고정한다(멱등성).
 
 ### 예매 E2E
 
@@ -158,19 +160,17 @@ PostgreSQL schema·Redis를 쓰게 한 뒤, 요청마다 서버를 바꿔 보낸
 
 부하 시나리오·feeder CSV·옵션·분산 실행 명령·리포트의 원본은 형제 저장소
 [gatling-test README](https://github.com/ticket-project/gatling-test/blob/master/README.md)다. 로컬 workspace에서는
-ticket-core와 나란히 둔 `../gatling-test`에서 실행한다. 아래는 Core 쪽에서 지킬 안전 수칙이다.
+ticket-core와 나란히 둔 `../gatling-test`에서 실행한다. 판정 기준(PASS·FAIL·INVALID)은
+[Core 수용량](core-capacity.md#판정-기준)이 원본이다. 아래는 Core 쪽에서 지킬 안전 수칙이다.
 
 - 전용 회차·좌석·회원과 중복 없는 토큰/feeder를 준비하고, Ticket/Queue Redis를 분리하고, 양쪽 access/admission
   secret을 일치시킨다. DIRECT/QUEUE 정책과 token 경로를 확인한다. `coreBaseUrl`·`queueBaseUrl`을 따로
   지정해 잘못된 서버 호출을 막는다.
 - 연속 실행 전에 PENDING 주문 만료, hold TTL, 미완료 event publication, Queue entered marker가 정리됐는지
   확인한다.
-- 성능 목표(Queue 입장률)는 [Core 수용량](core-capacity.md)의 순서로 정하며 아직 확정값이 **없다**. 테스트 시작
-  전에 대상 URL·사용자 수·투입 시간·전용 performanceId와 판단 기준을 승인받는다. **운영 환경 부하는 그 문서의
-  수용량 측정에만**, 실사용자가 없는 시간에 전용 부하 회차로 준다. core-capacity skill의 운영 측정은 측정을 시작할 때
-  대상과 부하를 한 번 보여 주고 실행마다 승인받지 않는다. 실사용자가 생기면 실행마다 승인으로 되돌린다
-  ([운영 측정](../.agents/skills/core-capacity/production.md#승인), 사용자 결정 2026-10-17).
-- 판정은 실패율·p95/p99·500 응답뿐 아니라 성공한 hold/order 수가 좌석 수를 넘지 않는지, admission 경로가
-  맞는지까지 본다. DB pool·Redis 지연·executor backlog 같은 서버 지표는 운영 관측 지표와 함께 본다.
-- 측정 가정, 예시 값, 실제 결과, 승인된 운영 설정을 구분한다. 개별 결과는 원본 리포트와 Issue/PR에 남기고
-  중요한 설계 결정에만 ADR 근거로 쓴다. 부하 잔재와 비추적 결과 파일은 사용자 확인 없이 삭제·이동하지 않는다.
+- 테스트 시작 전에 대상 URL·사용자 수·투입 시간·전용 performanceId를 승인받는다. **운영 환경 부하는 Core 수용량
+  측정에만**, 실사용자가 없는 시간에 전용 부하 회차로 준다. 운영 측정의 승인·멈춤 규칙은
+  [운영 측정](../.agents/skills/core-capacity/production.md#승인)을 따른다.
+- 측정 가정, 예시 값, 실제 결과, 승인된 운영 설정을 구분한다. 측정 기록은 gatling-test
+  [capacity-log](https://github.com/ticket-project/gatling-test/blob/master/docs/capacity-log/README.md)에 남기고 중요한 설계
+  결정에만 ADR 근거로 쓴다. 부하 잔재와 비추적 결과 파일은 사용자 확인 없이 삭제·이동하지 않는다.
