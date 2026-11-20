@@ -2,6 +2,7 @@ package com.ticket.booking.selection.endpoint;
 
 import jakarta.validation.constraints.Positive;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -51,7 +52,7 @@ public class SeatSelectionController {
             // 헤더 이름은 ticket-queue와 맞춘 계약이다.
             @Parameter(description = "Queue Server가 발급한 admission token")
                     @RequestHeader(value = "X-Admission-Token", required = false)
-                    final String admissionToken,
+                    final @Nullable String admissionToken,
             @Parameter(hidden = true) @AuthenticationPrincipal final AuthenticatedMember member) {
         selectSeatUseCase.execute(
                 new SelectSeatUseCase.Input(performanceId, seatId, member.memberId(), admissionToken));

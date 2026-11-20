@@ -34,7 +34,7 @@ public interface OrderRepository extends Repository<Order, Long> {
 
     /**
      * 좌석까지 한 번에 채워 주문을 조회한다. 주문 상세처럼 좌석을 모두 읽는 경로가 쓴다. entity graph라 쿼리는 한 개(left join fetch)이고, 좌석 순서는
-     * {@code Order.orderSeats}의 {@code @OrderBy("id ASC")}가 SQL에 그대로 붙어 보존된다. 빈 주문은 없으므로 inner join이던 때와 결과가 같다.
+     * {@code Order.orderSeats}의 {@code @OrderBy("id ASC")}가 SQL에 그대로 붙어 보존된다.
      */
     @EntityGraph(attributePaths = "orderSeats")
     Optional<Order> findDetailByOrderKeyAndMemberId(String orderKey, Long memberId);

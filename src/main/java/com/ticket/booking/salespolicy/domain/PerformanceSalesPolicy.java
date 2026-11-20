@@ -10,6 +10,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
+import org.jspecify.annotations.Nullable;
+
 import com.ticket.booking.exception.BookingErrorCode;
 import com.ticket.booking.exception.BookingException;
 import com.ticket.shared.jpa.AuditedEntity;
@@ -88,7 +90,7 @@ public class PerformanceSalesPolicy extends AuditedEntity {
         return holdPolicy.holdDuration();
     }
 
-    public Integer maxSeatCount() {
+    public @Nullable Integer maxSeatCount() {
         return holdPolicy.maxSeatCount();
     }
 }

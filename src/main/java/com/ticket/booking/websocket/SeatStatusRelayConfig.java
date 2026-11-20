@@ -13,7 +13,7 @@ public class SeatStatusRelayConfig {
     @Bean
     public ThreadPoolTaskExecutor seatStatusRelayExecutor() {
         final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        // 순서를 지키려고 스레드는 하나다. 큐는 상한 없이 둔다 — 밀리면 메모리에 쌓이므로 executor_queued_tasks로 본다(D2-1).
+        // 순서를 지키려고 스레드는 하나다. ponytail: 큐는 상한 없이 둔다 — 밀리면 메모리에 쌓이므로 executor_queued_tasks로 본다(D2-1).
         executor.setCorePoolSize(1);
         executor.setMaxPoolSize(1);
         executor.setThreadNamePrefix("seat-status-relay-");

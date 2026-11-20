@@ -5,6 +5,7 @@ import static com.ticket.shared.api.InputChecks.requirePositiveId;
 import java.time.Clock;
 import java.time.LocalDateTime;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,7 +43,7 @@ public class GetPerformanceEntryModeUseCase {
             EntryMode bookingMode,
             LocalDateTime opensAt,
             LocalDateTime closesAt,
-            Integer maxSeatCount,
+            @Nullable Integer maxSeatCount,
             long holdDurationSeconds) {}
 
     public Output execute(final Input input) {

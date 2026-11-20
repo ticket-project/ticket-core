@@ -11,9 +11,6 @@ import org.redisson.client.codec.StringCodec;
 /**
  * hold 관련 Redis key 규칙을 한 곳에서 관리한다.
  *
- * <p>원래는 {@code SeatSelectionRedisKey}(selection 소유)에 selection·hold 키가 함께 있었다. hold를 자기 패키지로 모으며 key 형식은 그대로 두고 파싱 책임만
- * 여기로 옮겼다 — 운영 중인 Redis key 문자열 형식은 바뀌지 않는다.
- *
  * <p>선점·선택 저장소가 같이 쓰는 좌석 인덱스 읽기({@link #readActiveSeatIds})도 여기 둔다. 두 인덱스는 점수가 만료 시각인 같은 형식이다.
  */
 public final class HoldRedisKey {
