@@ -349,16 +349,15 @@
     - 감수하는 것: 청소와 `EventPublicationMaintenance`가 서버마다 스케줄러 스레드 하나를 같이 써서 한쪽이 길면 그
       서버에서 다른 쪽이 기다린다. 청소는 다른 서버가 계속하고, 재처리는 원래 재시도 작업이다. 서로 밀리는 것이 지표로
       보이면 `spring.task.scheduling.pool.size`를 2로, 그래도 부족하면 시간 상한을 둔다. 계획 3.7("N은 설정값")과 다르다.
-      (2026-11-20 덧붙임: WebSocket이 `TaskScheduler` 빈을 등록해 이 설정은 효과가 없다. [남은 작업](../todo.md)
-      "스케줄 작업이 WebSocket 브로커 스케줄러에서 돈다(10-28 B2)".)
+      (2026-11-20 덧붙임: WebSocket이 `TaskScheduler` 빈을 등록해 이 설정은 효과가 없다. [#342](https://github.com/ticket-project/ticket-core/issues/342).)
   - 결제 마감(2026-10-28 정함, 결제가 붙는다고 가정): 결제는 승인까지 주문 만료 시각 안에 끝나야 하고, 넘으면 취소한다.
     결제 페이지에 들어갈 때 시간을 늘려 주지 않는다.
     - 승인 요청 직전에 만료 시각을 확인하고, 지났으면 승인을 요청하지 않는다(돈이 나가지 않는다).
     - 승인 응답이 만료 시각 뒤에 오면 주문을 확정하지 않고 PG에 결제 취소를 요청한다.
     - 승인 결과를 모르는 결제(응답 시간 초과, 그 사이 인스턴스 장애)는 나중에 PG 결제 조회로 확인해, 승인됐고 만료
       시각이 지났으면 취소한다.
-    - 확정할 때는 시각과 함께 좌석이 아직 이 주문의 것인지 확인한다(서버 시계 차이, [남은 작업](../todo.md)의 좌석 단위
-      DB 방어선).
+    - 확정할 때는 시각과 함께 좌석이 아직 이 주문의 것인지 확인한다(서버 시계 차이, 좌석 임대
+      [ADR 0023](../adr/0023-seat-lease-is-guarded-by-db.md)).
     - 고른 이유: 이미 정한 "주문 유효성은 만료 시각"과 규칙이 하나로 맞고, FE를 고치지 않아도 화면 타이머와 실제 마감이
       같다. 늦은 승인 취소와 결과 모르는 결제의 조회·취소는 결제를 붙이면 어차피 필요하다. Ticketmaster도 결제 단계에
       제한 시간을 두고 넘으면 티켓을 다시 판매로 돌린다.
@@ -445,7 +444,7 @@
   - `state`를 Redis 키로 저장: 주소의 `state`가 Redis에 있는지만 보면 로그인을 시작한 브라우저에 묶이지 않아 로그인 CSRF가
     열린다. 묶으려면 쿠키가 더 필요하고 좌석 Redis 문제는 같다.
   - OAuth 경로 sticky(`ip_hash`): 세션 누적이 남고, ECS로 가면 ALB에서 다시 설정해야 한다.
-- **범위 밖**: 일회용 로그인 코드를 브라우저에 묶는 것([남은 작업](../todo.md)의 "로그인 CSRF")은 구현 때 함께 할지 정한다.
+- **범위 밖**: 일회용 로그인 코드를 브라우저에 묶는 것([#336](https://github.com/ticket-project/ticket-core/issues/336))은 구현 때 함께 할지 정한다.
   리프레시 토큰·일회용 코드와 좌석 Redis의 분리는 D1-5에서 정한다(둘 다 실제 로그인을 끝내야 생겨 인증 전 연타로 쌓이지
   않는다).
 
@@ -519,7 +518,7 @@
 - **함께 볼 것**: 인스턴스가 이벤트 후처리 도중 죽으면 그 publication은 staleness(처리 중 10분) 뒤 FAILED가 되고 최대
   1분 뒤 재처리되어, 주문 종료(`OrderTerminated`) 후처리가 최대 약 11분 늦는다. 인스턴스 수와 무관하지만 롤링 배포마다
   생길 수 있어 graceful shutdown을 D4-1에서 함께 정한다. 주문 생성 후처리는 2026-11-06부터 보관함 없이 커밋 직후 바로
-  하므로(`d2074b34`) 해당하지 않는다. 재처리 정체(P0-2)는 [남은 작업](../todo.md)에 있다.
+  하므로(`d2074b34`) 해당하지 않는다. 재처리 정체(P0-2)는 [#333](https://github.com/ticket-project/ticket-core/issues/333).
 
 ### D3-2. DB 연결 풀 크기
 
@@ -886,7 +885,7 @@
      않는 시간으로 둔다.
   3. **영속성(D1-4 대체)**: ElastiCache는 Valkey·Redis OSS 2.8.22 이후 AOF를 지원하지 않는다. 노드가 측정 시간에만 존재하고(E-3)
      하드웨어·패치를 AWS가 맡아 켜진 동안 재시작될 확률은 낮다고 보고 감수한다. 재시작되면 선점·선택·로그인 유지 토큰을
-     잃는다. 판매 정확성의 방어선은 [남은 작업](../todo.md)의 "좌석 단위 DB 방어선"이다. 메모리가 차면 쓰기를 거절하는
+     잃는다. 판매 정확성의 방어선은 DB 좌석 임대([ADR 0023](../adr/0023-seat-lease-is-guarded-by-db.md))다. 메모리가 차면 쓰기를 거절하는
      `noeviction`은 파라미터 그룹으로 유지한다.
   4. **queue 클러스터 모드**: 지금은 끄고, queue-api 측정에서 Redis 1대가 먼저 막히면 켠다. Lua 스크립트 4개(`join_queue`·
      `enter_queue`·`advance_queue_state`·`admit_queue_session`)가 한 스크립트 안에서 같은 hash tag 키만 써서 클러스터 모드에서도
@@ -1171,7 +1170,7 @@
 
 - 만료 처리(D2-2)와 relay·좌석 락 삭제(D2-1): 2026-10-28 구현했다(브랜치 `feat/expiration-and-seat-lock`). keyspace
   만료 알림 구독과 좌석 락 패키지(concurrency)를 지웠고, 경쟁 순서는 실제 Redis 통합 테스트로 고정했다. ADR 0022를 채택으로
-  다시 썼다. 남은 것은 [남은 작업](../todo.md)의 "좌석 선택 만료·주문 만료" 절에 있다.
+  다시 썼다. 남은 것은 [#361](https://github.com/ticket-project/ticket-core/issues/361)·[#354](https://github.com/ticket-project/ticket-core/issues/354)·[#365](https://github.com/ticket-project/ticket-core/issues/365)와 #219로 옮겼다.
 - 프런트엔드 재연결 시 좌석 상태 재조회(D2-5). 지금은 FE를 고칠 수 없어 미룬다.
 - 배포 workflow의 순차 교체와 readiness·liveness 분리(D1-3)
 - 롤링 호환(D4-1): CI에 squawk 검사와 규칙 설정, `database-change`·`booking-change`·`api-contract-change` 스킬과 migration
