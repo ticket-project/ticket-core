@@ -10,7 +10,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** 공연 목록 조회 요청이다. cursor는 HTTP wire 문자열로 받고 app에는 타입 값으로 넘긴다. */
+/** 공연 목록 조회 요청이다. cursor는 HTTP wire 문자열로 받고 usecase에는 타입 값으로 넘긴다. */
 @Getter
 @Setter
 @NoArgsConstructor

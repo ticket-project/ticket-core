@@ -18,9 +18,6 @@ import lombok.RequiredArgsConstructor;
 /**
  * {@code /api/v1/shows/{showId}/venue-layout}은 물리적 좌석 배치(Venue layout)만 다룬다.
  *
- * <p>원래 booking 소유였다 — booking 데이터를 전혀 참조하지 않는 passthrough였고(venue 표시값만 조합), Venue BC 재편으로 show가 venue module의 공개 계약을
- * 직접 호출하도록 옮겨왔다. URL·응답 계약은 그대로다.
- *
  * <p>{@code /api/v1/shows/{showId}/seats}는 기존 프론트 호환을 위해 booking이 대표 회차의 좌석·가격으로 제공한다. 회차 기준 seat-map API는 booking의
  * {@code PerformanceSeatQueryController}가 제공한다.
  */
@@ -32,7 +29,7 @@ public class ShowVenueLayoutController {
     private final GetShowVenueLayoutUseCase getShowVenueLayoutUseCase;
 
     @Operation(summary = "공연장 레이아웃 조회", description = """
-            공연 ID로 해당 공연장의 레이아웃(SVG viewBox, 무대 위치)을 조회합니다.
+            공연 ID로 해당 공연장의 레이아웃(공연장 이름, SVG viewBox 크기, 좌석 지름)을 조회합니다.
             공연별로 최대 10분 전 값일 수 있습니다.
             """)
     @GetMapping("/{showId}/venue-layout")

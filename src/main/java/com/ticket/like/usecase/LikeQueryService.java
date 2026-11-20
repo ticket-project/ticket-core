@@ -40,10 +40,10 @@ public class LikeQueryService implements LikeQueryApi {
         final @Nullable Long nextPosition =
                 page.hasNext() ? page.getContent().getLast().getId() : null;
         return new CursorPage<>(
-                page.getContent().stream().map(LikeQueryService::toEntry).toList(), page.hasNext(), nextPosition);
+                page.getContent().stream().map(LikeQueryService::toSnapshot).toList(), page.hasNext(), nextPosition);
     }
 
-    private static LikeSnapshot toEntry(final Like like) {
+    private static LikeSnapshot toSnapshot(final Like like) {
         return new LikeSnapshot(like.getId(), like.getTargetId(), like.getCreatedAt());
     }
 }

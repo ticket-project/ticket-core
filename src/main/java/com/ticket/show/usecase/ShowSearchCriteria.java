@@ -26,7 +26,7 @@ public record ShowSearchCriteria(
         region = ShowListParam.normalizeRegion(region);
     }
 
-    /** API 경계에서 넘어온 문자열을 도메인 enum으로 바꾼다. 값이 올바르지 않으면 조회로 넘어가기 전에 INVALID_REQUEST로 끊는다. */
+    /** API 경계에서 넘어온 문자열을 도메인 enum으로 바꾼다. 값이 올바르지 않으면 조회로 넘어가기 전에 {@code E400}(400)으로 끊는다. */
     public static ShowSearchCriteria of(
             final @Nullable String keyword,
             final @Nullable String category,

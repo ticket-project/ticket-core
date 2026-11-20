@@ -61,19 +61,13 @@ public class Show extends AuditedEntity {
 
     private String image;
 
-    /**
-     * venue module이 소유한 Venue의 scalar 참조다. 모듈을 넘나드는 JPA 연관관계는 금지되므로 {@code @ManyToOne}이 아니라 id 컬럼만 갖는다(ADR 0003 §4).
-     * 컬럼명은 옛 {@code @ManyToOne Venue venue} 암묵 매핑과 같은 {@code venue_id}를 그대로 써서 스키마가 바뀌지 않는다.
-     */
+    /** venue module의 Venue id. 모듈을 넘는 JPA 연관관계는 금지라 id만 갖는다(ADR 0003 §4). */
     @Column(name = "venue_id", nullable = false)
     private Long venueId;
 
     private @Nullable Integer runningMinutes;
 
-    /**
-     * Performer는 Show와 다른 aggregate라 식별자로만 참조한다(같은 BC 안이어도 aggregate 경계를 넘는 참조는 ID로 한다 — {@code docs/architecture.md}의
-     * 참조 규칙). 컬럼명은 옛 {@code @ManyToOne Performer performer} 암묵 매핑과 같은 {@code performer_id}를 그대로 쓴다.
-     */
+    /** Performer id. 다른 aggregate라 id로만 참조한다. */
     @Column(name = "performer_id")
     private @Nullable Long performerId;
 

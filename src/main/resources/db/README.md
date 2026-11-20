@@ -64,7 +64,7 @@ D4-1). 추가(표·컬럼·nullable 컬럼·인덱스)는 그대로 하고, 지�
 
 - 다른 module 소유 schema를 만들거나 바꾸지 않는다. 소유권 자체가 이관되는 일회성 경우에만 create ->
   backfill -> drop을 한 파일 안에서 원자적으로 수행해 두 module의 migration 실행 순서에 기대지 않게 한다.
-- PostgreSQL DDL은 migration 트랜잭션 안에서 실행돼 실패하면 함께 되돌려진다.
+- PostgreSQL DDL은 migration 트랜잭션 안에서 실행돼 실패하면 함께 되돌려진다(`CONCURRENTLY`만 담은 파일 제외).
 - module 식별자 자체가 바뀌어(개명·분리) 이력이 새 `flyway_schema_history_{module}`로 처음부터 다시 실행될
   때만, 새 이력으로 옮겨가는 파일에 존재 확인 가드(멱등화)를 추가할 수 있다. 이미 적용이 끝나 그대로 남는
   이력의 파일은 이 예외 대상이 아니다.

@@ -18,7 +18,7 @@ public record PerformanceShowRow(
         LocalDateTime startTime,
         @Nullable String title,
         @Nullable Long venueId) {
-    /** 공연이 없으면 회차·공연을 따로 읽던 때와 같은 {@link ShowNotFoundException}을 던진다. */
+    /** 공연이 없으면 {@link ShowNotFoundException}을 던진다. */
     public Long requireVenueId() {
         if (venueId == null) {
             throw new ShowNotFoundException(showId);

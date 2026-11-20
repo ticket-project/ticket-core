@@ -41,7 +41,10 @@ public class LikeController {
             """)
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "찜 추가 성공"),
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "인증 실패")
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "인증 실패"),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                responseCode = "409",
+                description = "같은 찜을 동시에 추가해 먼저 끝난 요청과 충돌 (E7001)")
     })
     @PostMapping("/shows/{showId}")
     public ApiResponse<LikeStatus> likeShow(

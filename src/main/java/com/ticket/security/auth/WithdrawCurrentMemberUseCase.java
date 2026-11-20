@@ -21,7 +21,7 @@ public class WithdrawCurrentMemberUseCase {
         }
     }
 
-    /** 연결 해제 실패는 {@link SocialAccountUnlinker} 구현이 로그로 남기고 삼킨다. 탈퇴는 이미 끝났다. */
+    /** 연결 해제 실패 처리는 {@link SocialAccountUnlinker}를 따른다. */
     public void execute(final Input input) {
         memberAccountApi.withdraw(input.memberId()).forEach(socialAccountUnlinker::unlink);
     }

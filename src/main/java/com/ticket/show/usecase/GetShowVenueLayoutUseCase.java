@@ -18,8 +18,8 @@ import lombok.RequiredArgsConstructor;
 /**
  * show에 연결된 공연장의 좌석 맵 배치를 조회한다. venue 표시값은 venue module의 {@link VenueLookupApi}에서 조회한다 — show는 물리 공연장 entity를 참조하지 않는다.
  *
- * <p><b>공연별로 10분 재사용한다</b>({@link CacheNames#SHOW_VENUE_LAYOUT}). 예매 화면에 들어오는 사용자마다 부르는데 요청마다 DB 조회 두 번과 읽기 트랜잭션이
- * 돌았다(docs/plans/core-cpu-per-user.md 4절). 표시값이라 판정과 무관하고, 바뀌면 화면에 최대 10분 옛 값이 보인다.
+ * <p><b>공연별로 재사용한다</b>({@link CacheNames#SHOW_VENUE_LAYOUT}). 예매 화면에 들어오는 사용자마다 부르는데 캐시가 없으면 요청마다 DB 조회 두 번과 읽기 트랜잭션이
+ * 돈다(docs/plans/core-cpu-per-user.md 4절). 유지 시간과 그 영향은 {@code shared.config.CacheConfig}에 있다.
  *
  * <p><b>이 클래스에는 {@code @Transactional}을 두지 않는다.</b> {@code sync = true}로 캐시를 기다리는 요청이 트랜잭션·DB connection을 쥐면 연결 풀과 캐시가
  * 서로 기다려 멈출 수 있다(gatling-test capacity-log P-022). 두 조회는 각자 짧은 읽기 트랜잭션을 연다 — {@code ShowRepository.findById}는 Spring

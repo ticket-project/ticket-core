@@ -29,11 +29,7 @@ public class Performance extends AuditedEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /**
-     * Show는 Performance와 다른 aggregate라 식별자로만 참조한다(같은 BC 안이어도 aggregate 경계를 넘는 참조는 ID로 한다 —
-     * {@code docs/architecture.md}의 참조 규칙). 컬럼명은 옛 {@code @ManyToOne Show show} 암묵 매핑과 같은 {@code show_id}를 그대로 써서 스키마가
-     * 바뀌지 않는다.
-     */
+    /** Show id. 다른 aggregate라 id로만 참조한다. */
     @Column(name = "show_id")
     private Long showId;
 

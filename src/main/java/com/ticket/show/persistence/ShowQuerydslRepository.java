@@ -50,7 +50,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * show 자기 DB의 읽기 전용 조회다 — 공연 목록·검색·오픈 예정·상세 가격 요약과 예매용 회차 표시값 조각이 한 곳에 있다. show 자기 DB만 본다: 조회 결과는 {@code Show} 엔티티나 그
- * 조각이고, venue 표시값 조합·이미지 경로 변환·최종 응답 조립은 이 조회를 부르는 use case(application)가 한다.
+ * 조각이고, venue 표시값 조합·이미지 경로 변환·최종 응답 조립은 이 조회를 부르는 usecase가 한다.
  *
  * <p>밖으로 내보내는 것은 show 자기 엔티티와 타입 커서 위치뿐이다. Spring Data 타입과 HTTP 커서 문자열은 이 경계를 넘지 않는다.
  *
@@ -167,7 +167,7 @@ public class ShowQuerydslRepository {
     }
 
     /**
-     * 지역 조건은 application이 이미 venueId로 해석해 넘긴다.
+     * 지역 조건은 usecase가 이미 venueId로 해석해 넘긴다.
      *
      * <p><b>{@code null}과 빈 집합을 같게 다루면 안 된다.</b> null은 지역 조건이 없다는 뜻이라 조건을 걸지 않고, 공연장이 없는 공연까지 전부 나온다. 빈 집합은 조건은 있는데 그
      * 지역에 공연장이 없다는 뜻이고, Querydsl이 {@code in(빈 컬렉션)}을 거짓 조건으로 직렬화해 결과가 0건이 된다 — 이것을 "조건 없음"으로 되돌리면 "그 지역에 공연장이 없다"가 "전체
@@ -219,8 +219,7 @@ public class ShowQuerydslRepository {
     // 판매 표시 상태 조건 --------------------------------------------------------
     //
     // SaleDisplayStatus 판정의 유일한 원본은 DisplaySaleWindow.statusAt(now)다. 여기서는 그 판정과 같은
-    // 결론을 내는 Querydsl 조건만 만든다 -- null 창(시작·종료 중 하나라도 없음)은 CLOSED로 본다
-    // (예전에는 이 null 처리가 도메인 판정과 달라서 필터 결과가 어긋났다).
+    // 결론을 내는 Querydsl 조건만 만든다 -- null 창(시작·종료 중 하나라도 없음)은 CLOSED다.
 
     /**
      * 마감(={@code CLOSED})이면 1, 아니면 0. 최신순 정렬에서 마감된 공연을 뒤로 보내는 데 쓴다 (ORDER BY 이 값 ASC -> 마감되지 않은 공연이 먼저).
@@ -257,7 +256,7 @@ public class ShowQuerydslRepository {
 
     // 정렬 -------------------------------------------------------------------
     //
-    // app이 이미 파싱한 ShowSort를 Querydsl 정렬 방향과 OrderSpecifier로 바꾼다.
+    // usecase가 이미 파싱한 ShowSort를 Querydsl 정렬 방향과 OrderSpecifier로 바꾼다.
     //
     // ShowSort.LATEST만 정렬 키가 셋이다 -- 마감되지 않은 공연 먼저, 그 안에서 등록일 내림차순,
     // 등록일이 같으면 id 내림차순. 마감 판정에는 시각이 필요하고, 그 시각은 페이지 사이에 흔들리면

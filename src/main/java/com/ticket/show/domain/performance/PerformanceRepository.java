@@ -11,8 +11,6 @@ import org.springframework.data.repository.query.Param;
  * 회차 aggregate의 복원을 담당하는 도메인 Repository다. 구현은 Spring Data JPA가 만든다.
  *
  * <p>Show는 Performance와 다른 aggregate라 {@code showId} scalar로만 연결된다 — 여기서 join하지 않는다.
- *
- * <p>조회 결과가 없다는 사실만 알려 주고, 그것을 어떤 오류로 볼지는 호출하는 유스케이스가 정한다. 맥락에 따라 인증 실패일 수도, not-found일 수도, 멱등 성공일 수도 있다.
  */
 public interface PerformanceRepository extends Repository<Performance, Long> {
     List<Performance> findAllByShowIdOrderByStartTimeAscPerformanceNoAsc(Long showId);

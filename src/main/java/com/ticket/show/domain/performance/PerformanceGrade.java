@@ -40,10 +40,7 @@ public class PerformanceGrade extends AuditedEntity {
     @JoinColumn(name = "performance_id", nullable = false)
     private Performance performance;
 
-    /**
-     * Grade는 PerformanceGrade와 다른 aggregate라 식별자로만 참조한다(같은 BC 안이어도 aggregate 경계를 넘는 참조는 ID로 한다 —
-     * {@code docs/architecture.md}의 참조 규칙). 반면 위 {@code performance}는 같은 aggregate 안(부모)이라 객체 참조를 유지한다.
-     */
+    /** Grade id. 다른 aggregate라 id로만 참조한다. 위 {@code performance}는 같은 aggregate의 부모라 객체로 참조한다. */
     @Column(name = "grade_id", nullable = false)
     private Long gradeId;
 

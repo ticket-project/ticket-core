@@ -30,7 +30,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
             throws IOException, ServletException {
         // CustomOAuth2UserService가 nameAttributeKey를 memberId로 지정하므로 getName()이 회원 식별자다.
         final Long memberId = Long.parseLong(authentication.getName());
-        // 1회용 auth code 생성 (Redis, TTL 30초)
+        // 1회용 auth code를 Redis에 만든다. 유효 시간은 RedisOAuth2AuthCodeStore.CODE_TTL이다.
         final String authCode = oauth2AuthCodeStore.createCode(memberId);
 
         final String targetUrl = UriComponentsBuilder.fromUriString(

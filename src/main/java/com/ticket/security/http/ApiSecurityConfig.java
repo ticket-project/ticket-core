@@ -29,11 +29,12 @@ import com.ticket.shared.config.CorsProperties;
 @Configuration
 @EnableConfigurationProperties(CorsProperties.class)
 public class ApiSecurityConfig {
+    /** 경로 제한이 없는 chain이라 OAuth2 로그인 chain({@code OAuth2SecurityConfig}, {@code @Order(1)})보다 뒤에 둔다. */
     @Bean
     @Order(2)
     public SecurityFilterChain apiFilterChain(
             final HttpSecurity http,
-            final JwtAccessTokenCodec accessTokenReader,
+            final JwtAccessTokenCodec accessTokenCodec,
             final RestAuthenticationEntryPoint restAuthenticationEntryPoint)
             throws Exception {
         // formLogin·httpBasic은 직접 만든 chain에 기본으로 붙지 않는다(HttpSecurityConfiguration 기본 구성에 없다).
@@ -49,6 +50,8 @@ public class ApiSecurityConfig {
                                 "/ws/**",
                                 "/api/images/**")
                         .permitAll()
+                        // ALB는 /api/*·/ws*만 Core로 보낸다(ops/terraform/alb.tf). /actuator는 밖에서 닿지 않고
+                        // Datadog 에이전트가 태스크에 직접 붙어 읽는다.
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus")
                         .permitAll()
                         .requestMatchers(
@@ -72,7 +75,7 @@ public class ApiSecurityConfig {
                         .authenticated());
 
         http.addFilterBefore(
-                new AccessTokenAuthenticationFilter(accessTokenReader), UsernamePasswordAuthenticationFilter.class);
+                new AccessTokenAuthenticationFilter(accessTokenCodec), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

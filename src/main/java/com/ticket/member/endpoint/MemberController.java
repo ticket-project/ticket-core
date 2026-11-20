@@ -29,7 +29,8 @@ public class MemberController {
     @Operation(summary = "현재 회원 조회", description = "로그인한 회원의 정보를 조회합니다")
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "조회 성공"),
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "인증되지 않은 사용자")
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "인증되지 않은 사용자"),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "이미 탈퇴한 회원 (E404)")
     })
     @GetMapping
     public ApiResponse<GetCurrentMemberUseCase.Output> getCurrentMember(
