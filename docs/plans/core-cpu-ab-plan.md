@@ -76,6 +76,7 @@ D4의 각 항목과 비용은 아래 "근거"에, D5의 원인은 gatling-test �
   지표 필터·좌석 지도 확인. `fe846ffe`는 insight를 빼지 않는다. insight starter는 `3d364d7e`(PR #329, master)가 이미 뺐고, 그때
   module마다 Flyway 이력을 두는 `spring-modulith-runtime`을 직접 선언했다.
   3번 GC는 묶음 뒤 숫자를 다시 보고 정한다.
+- 진행(11-20 오후): D6을 구현했다. 사용자 결정으로 두 버전 비교 대신 지금까지 하던 수용량 측정(Core 2대, 03-3, A2 켬)으로 운영에 올려 잰다.
 - 로컬에서 확인하는 것:
   - 단위·관련 테스트
   - 프로파일에서 비용이 사라졌는지(Modulith ArchUnit 조회, `websocket.*` span)
@@ -142,8 +143,9 @@ ECS 측정 환경은 켜 두면 하루 약 20달러로 추정한다. 운영 이�
 
 - 3번 GC: A안(힙 `-Xms1536m -Xmx1536m`, 태스크 메모리 3,072MB)만 할지, B안(WebSocket 받기 버퍼 8KB → 4KB)까지 할지. 운영 비교로
   둘 다 재는 쪽을 추천한다.
-- 주문 생성 좌석 임대를 무엇으로 실행할지(11-20 보류). A: Spring Data 그대로(`@Modifying`를 빼고 조회처럼 선언), B: JdbcClient로
-  임대만(주문당 약 0.05~0.1ms 감소 추정), E: 임대·주문·주문 좌석을 PostgreSQL 한 문장으로(약 0.25~0.35ms 감소 추정, 주문 INSERT가
-  JPA 밖 SQL로 감). Spring Data 수정 쿼리는 숫자만 돌려주므로 D6의 `RETURNING`을 구현하려면 A·B·E 중 하나를 정해야 한다.
+- 주문 생성 좌석 임대를 무엇으로 실행할지(11번)와 주문 저장(12번)은 보류. 11-20 D6은 사용자 결정대로 A(Spring Data, `@Modifying`를
+  빼고 조회처럼 선언)로 구현했다(안 되면 JdbcClient였으나 실제 PostgreSQL 통합 테스트에서 롤백까지 함께 묶여 A로 됐다). 남은 후보는
+  B: JdbcClient로 임대만(주문당 약 0.05~0.1ms 감소 추정), E: 임대·주문·주문 좌석을 PostgreSQL 한 문장으로(약 0.25~0.35ms 감소 추정,
+  주문 INSERT가 JPA 밖 SQL로 감). 12번 후보(ID 시퀀스, StatelessSession, INSERT 둘을 한 문장)는 E와 같은 결정으로 묶인다.
 - 추적기를 끈 상태로 한 번 잴지.
 - 중복 지표를 Micrometer 쪽으로 모을지.
