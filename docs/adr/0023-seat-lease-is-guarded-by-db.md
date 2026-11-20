@@ -10,6 +10,10 @@
 > `RETURNING`으로 판매 좌석 id·단가·등급을 돌려준다. 주문 생성이 좌석을 미리 읽던 SELECT를 이 문장이 대신한다.
 > 조건(`state = 'AVAILABLE'`, 임대 없음 또는 기한 지남)과 행 잠금·재평가, 취소·확정은 아래 결정 그대로다.
 
+> 2026-11-20 용어·구조([ADR 0024](0024-order-holds-seats-in-db-redis-marks-after-commit.md)): 이 ADR의 "좌석 임대"는 지금 "선점"이라
+> 부른다(코드 `holdAvailableSeats`·`releaseHold`·`HeldSeat`). 주문 생성은 Redis를 쓰기 전에 DB에서 선점하고, Redis 선점 키는 커밋 뒤
+> 화면 표시로만 쓴다. DB가 최종 판정한다는 이 결정은 그대로다.
+
 ## 배경
 
 - 지금 "같은 좌석을 두 주문이 동시에 갖지 않는다"는 Redis hold(선점 키)만 지킨다. DB는 booking V4의

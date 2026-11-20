@@ -87,9 +87,11 @@ _Avoid_: 결제 전 좌석을 Ticket이라 부르는 서술(주문 상세 응답
 _Avoid_: 선점, 임시 예약, Reservation, 찜(Like와 혼동)
 
 **Hold**:
-진행 중인 Order가 좌석을 붙잡아 둔 상태다. 판매 정합성을 지키는 쪽은 Selection이 아니라 이것이다.
+진행 중인 Order가 결제를 기다리는 동안 좌석을 붙잡아 둔 상태다. 판매 정합성을 지키는 쪽은 Selection이 아니라 이것이다.
 Order와 1:1이며 같은 holdKey로 이어지고, Order가 살아 있는 동안만 유지된다. 한글로는 선점이라 부른다.
-_Avoid_: Lock, Reservation
+원본과 판정은 DB(`performance_seats.held_by_hold_key`·`held_until`)이고, Redis 선점 키는 커밋 뒤 쓰는 **선점 표시**다 — 남이 그 좌석을
+선택하지 못하게 하고 화면에 보여 줄 뿐 판정하지 않는다([ADR 0024](adr/0024-order-holds-seats-in-db-redis-marks-after-commit.md)).
+_Avoid_: Lock, Reservation, 임대(lease, 2026-11-20 전 이름)
 
 **점유(Occupancy)**:
 선택 중이거나 선점된 좌석을 합쳐 부르는 말이다. 화면에서 막히는 좌석이다. DB의
@@ -97,7 +99,7 @@ _Avoid_: Lock, Reservation
 좌석 상태 응답의 `OCCUPIED`와 점유 좌석 API(`.../seats/occupied`)는 화면에서 막을 좌석을 보내므로 점유에 판매 확정(`RESERVED`) 좌석을 더해 보낸다.
 
 **holdKey / orderKey**:
-holdKey는 선점 한 건의 식별자로 주문과 선점을 잇는다. 주문이 끝난 뒤 Redis 선점 해제와 DB 좌석 임대(`held_by_hold_key`)는
+holdKey는 선점 한 건의 식별자로 주문과 선점을 잇는다. 주문이 끝난 뒤 Redis 선점 표시 해제와 DB 좌석 선점(`held_by_hold_key`)은
 이 값이 같은 좌석만 푼다. 주문 만료는 holdKey가 아니라 주문의 만료 시각으로 청소가 정한다.
 orderKey는 외부에 보이는 주문 번호로 URL에 쓰이고, 내부 숫자 id를 드러내지 않는다.
 
@@ -165,9 +167,6 @@ _Avoid_: 예매 시작, 주문 시작
 **주문 종료**:
 취소와 만료를 합쳐 부르는 말이다. 둘 다 PENDING 주문을 끝내고 선점을 푸는 같은 뒤처리를 하며
 `OrderTerminated`(취소) 또는 `OrdersExpired`(만료 묶음) 이벤트로 이어진다. 결제 확정은 포함하지 않는다.
-
-**보상 해제**:
-주문 생성 중 Redis 선점은 만들었는데 DB 저장이 실패하면, 만든 선점을 되돌려 푸는 것이다.
 
 **커밋 후 처리**:
 DB 커밋 뒤에 따로 하는 Redis·WebSocket 작업(선택 정리, 선점 해제, 좌석 상태 알림)이다. DB 연결을 쥔 채 외부
