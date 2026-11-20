@@ -19,11 +19,10 @@ import com.ticket.booking.websocket.SeatStatusRelay;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 선점의 Redis 저장. 좌석 상태를 바꾸는 일은 모두 스크립트 하나에서 확인·변경·발행한다 — Redis가 스크립트를 하나씩 실행하므로 좌석 락 없이도 선택과 선점이 엇갈리지 않고, 알림 순서가 상태가 바뀐
- * 순서와 같다(좌석 락 재설계 C안). 선점 키와 선택 키, 두 인덱스는 같은 {@code {perf:N}} hash tag다.
+ * 선점의 Redis 저장. 좌석 상태를 바꾸는 일은 모두 스크립트 하나에서 확인·변경·발행한다 — Redis가 스크립트를 하나씩 실행하므로 선택과 선점이 엇갈리지 않고, 알림 순서가 상태가 바뀐 순서와
+ * 같다(ADR 0022). 선점 키와 선택 키, 두 인덱스는 같은 {@code {perf:N}} hash tag다.
  *
- * <p>회차별 점유 인덱스는 일반 Sorted Set이다(값 seatId, 점수 Redis {@code TIME} 기준 만료 시각 ms). 만료 항목은 저장할 때 지우고 읽을 때 점수로 거른다. 예전
- * {@code RSetCache}도 같은 모양이라 배포 때 남아 있는 인덱스를 그대로 읽는다.
+ * <p>회차별 점유 인덱스는 일반 Sorted Set이다(값 seatId, 점수 Redis {@code TIME} 기준 만료 시각 ms). 만료 항목은 저장할 때 지우고 읽을 때 점수로 거른다.
  *
  * <p>ponytail: 메타 키({@code hold:key:...})에는 회차 hash tag가 없어 Redis Cluster에서는 좌석 키와 다른 slot이라 한 스크립트에 넣을 수 없다. 저장 스크립트는
  * KEYS에 선언하지 않은 다른 hold의 메타 키({@code ARGV[3] .. holder})도 읽는다. 지금은 Redis 한 대다. Cluster로 가면 메타 키에 회차 hash tag를 붙이고 미선언 키
