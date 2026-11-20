@@ -213,6 +213,7 @@ health UP, Hikari pending 0, 바쁜 요청 스레드 5개 이하. 돌아오지 �
   span 시간은 DB·연결·CPU 차례 기다림이 섞여 CPU 순위로 쓰지 않는다(2026-11-18 운영에서 같은 구간 Core CPU의 약 다섯 배).
 - **Datadog 프로파일러(ECS).** Core 태스크 정의가 CPU 표본과 메모리 할당만 켠다([operations.md](../../../docs/operations.md#core-용량-관측)).
   어느 코드가 CPU를 쓰는지는 Profiler 화면의 CPU 플레임 그래프, API별로는 엔드포인트 보기, 사용자당 할당은 할당 플레임 그래프로 본다.
+  요청 안의 단계별 CPU(숫자로 남길 값)는 [profile-breakdown.md](profile-breakdown.md)의 절차로 API에서 읽는다.
   실행 조건(`server-conditions.txt`)에 `DD_PROFILING_*` 값이 남는다. 켠 실행과 끈 실행의 숫자는 섞어 비교하지 않는다.
   수용량 측정은 프로파일러를 켠 채로 한다. 켜면 같은 부하에서 사용자당 CPU가 약 10% 늘지만(gatling P-041), "측정은 끈 채로"
   규칙은 지웠다(사용자 결정 2026-11-19).
