@@ -20,8 +20,9 @@ import com.ticket.booking.hold.domain.HoldStore;
 import com.ticket.booking.hold.domain.TimeOrderedKeys;
 import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.order.domain.OrderState;
-import com.ticket.booking.order.usecase.BookingPreflightReader.Preflight;
-import com.ticket.booking.seat.domain.PerformanceSeat;
+import com.ticket.booking.order.usecase.PendingOrderCreator.CreatedOrder;
+import com.ticket.booking.salespolicy.domain.PerformanceSalesPolicy;
+import com.ticket.booking.seat.domain.LeasedSeat;
 import com.ticket.booking.seat.port.SeatStatusEvent;
 import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 import com.ticket.booking.selection.domain.SeatSelectionStore;
@@ -39,11 +40,16 @@ import lombok.extern.slf4j.Slf4j;
  * 들어가 connection을 오래 쥔다. 대신 경계를 넷으로 나눈다.
  *
  * <ul>
- *   <li>예매 전 확인(판매 정책·입장권·회원·좌석 판매 상태·표시값) — {@link BookingPreflightReader}의 짧은 읽기 트랜잭션
+ *   <li>예매 전 확인(판매 정책·입장권·선점 좌석 수) — {@link BookingPreflightReader#check}. 캐시라 트랜잭션을 열지 않는다
  *   <li>좌석 선점 — Redis. 본인 선택 확인과 선점이 스크립트 하나라 좌석 락이 없다
- *   <li>주문 생성 — {@link PendingOrderCreator}의 짧은 쓰기 트랜잭션
+ *   <li>주문 생성(회원 확인·좌석 임대·주문 저장) — {@link PendingOrderCreator}의 짧은 쓰기 트랜잭션
  *   <li>후처리 — 커밋 뒤 Redis 스크립트 하나로 선택을 거두고 HELD를 발행한다({@link #clearSelectionsAndPublishHeld})
  * </ul>
+ *
+ * <p><b>회원과 좌석은 미리 읽지 않는다</b>(2026-11-20 D6). 예전에는 선점 전에 읽기 트랜잭션에서 회원 확인과 좌석 판매 상태 확인을 했다. 지금은 쓰기 트랜잭션의 회원 확인과 좌석
+ * 임대({@code UPDATE ... RETURNING})가 같은 판정을 한다. 대신 선점이나 주문 생성이 실패한 요청에서만 {@link BookingPreflightReader#requireBookable}로
+ * 회원·좌석을 다시 읽어, 예전처럼 탈퇴 회원(E404)·이 회차 좌석이 아님(E4000)·판매 불가 좌석(E3003)을 다른 오류보다 먼저 답한다. 달라진 것은 그런 요청이 Redis 선점을 한 번 했다가
+ * 되돌린다는 점뿐이다.
  *
  * <p><b>후처리는 이벤트 보관함(event publication)을 거치지 않는다</b>(2026-11-06). 보관함은 주문마다 DB 문장 다섯 개(저장·처리 중 표시·다시 읽기·기록 복사·삭제)를 썼는데,
  * 서버가 커밋과 후처리 사이에 죽었을 때 되살리는 시점이 약 5~6분 뒤(staleness 5분 + 재처리 1분)라 그때는 선택 키가 이미 만료됐고(5분) 화면은 SELECTED와 HELD를 같은 "점유"로
@@ -94,24 +100,17 @@ public class CreateOrderUseCase {
         final RequestedSeatIds requestedSeatIds = new RequestedSeatIds(input.seatIds());
         final LocalDateTime now = LocalDateTime.now(clock);
 
-        // 1. 예매를 시작해도 되는가. 판매 정책·입장권·회원·좌석 판매 상태를 확인하고 주문에 남길 표시값을 읽는다.
-        //    connection을 한 번만 빌리는 읽기 트랜잭션이다.
-        final Preflight preflight = bookingPreflightReader.read(
+        // 1. 예매를 시작해도 되는가. 판매 정책·입장권·선점 좌석 수만 본다(캐시, 트랜잭션 없음).
+        final PerformanceSalesPolicy policy = bookingPreflightReader.check(
                 input.memberId(), input.performanceId(), requestedSeatIds, input.admissionToken(), now);
 
         // 2. 본인이 선택 중인 좌석만 선점한다(Redis). 본인 선택 확인과 선점은 저장소 스크립트 하나라 좌석 락이 없다.
-        final Duration holdDuration = preflight.policy().holdDuration();
-        final Hold hold = holdSeats(input, requestedSeatIds, holdDuration, now);
+        final Hold hold = holdSeats(input, requestedSeatIds, policy.holdDuration(), now);
 
-        // 3. PENDING 주문을 만든다(DB 한 트랜잭션). 실패하면 2의 선점을 되돌린다.
-        final String orderKey;
+        // 3. 회원 확인·좌석 임대·PENDING 주문 저장(DB 한 트랜잭션). 실패하면 2의 선점을 되돌린다.
+        final CreatedOrder createdOrder;
         try {
-            orderKey = pendingOrderCreator.create(
-                    input.memberId(),
-                    input.performanceId(),
-                    hold,
-                    preflight.performanceSeats(),
-                    preflight.saleSnapshot());
+            createdOrder = pendingOrderCreator.create(hold);
         } catch (final DataIntegrityViolationException exception) {
             // 같은 회원·회차의 PENDING 주문이 그사이 생겼다(uk_orders_pending_member_performance). ORDERS의 다른 유니크(order_key, hold_key)는
             // 요청마다 새 시간순 UUID라 여기 걸리지 않는다.
@@ -121,16 +120,23 @@ public class CreateOrderUseCase {
             // 좌석 집합이 엇갈린 두 주문의 좌석 임대가 교착돼 PostgreSQL이 이쪽을 끊었다(ADR 0023). Redis hold가 막지 못한 경합이라 좌석 충돌로 답한다.
             releaseHold(hold, exception);
             throw new BookingException(BookingErrorCode.E6000);
+        } catch (final BookingException exception) {
+            // 좌석 임대가 모자랐다(E6000). 이 회차 좌석이 아니거나 판매 불가 좌석이면 예전처럼 그 오류(E4000·E3003)로 답한다.
+            releaseHold(hold, exception);
+            if (exception.getErrorCode() == BookingErrorCode.E6000) {
+                bookingPreflightReader.requireBookable(input.memberId(), input.performanceId(), requestedSeatIds);
+            }
+            throw exception;
         } catch (final RuntimeException exception) {
             releaseHold(hold, exception);
             throw exception;
         }
 
         // 4. 커밋 뒤 후처리. 선점자의 선택을 거두고 HELD를 발행한다.
-        clearSelectionsAndPublishHeld(input.memberId(), hold, preflight.performanceSeats());
+        clearSelectionsAndPublishHeld(input.memberId(), hold, createdOrder.seats());
 
         return new Output(
-                orderKey,
+                createdOrder.orderKey(),
                 OrderState.PENDING,
                 hold.expiresAt(),
                 Duration.between(LocalDateTime.now(clock), hold.expiresAt()).getSeconds());
@@ -155,7 +161,12 @@ public class CreateOrderUseCase {
                 input.performanceId(),
                 requestedSeatIds.toList(),
                 now.plus(holdDuration));
-        return switch (holdStore.saveIfAbsent(hold, holdDuration)) {
+        final HoldStore.SaveResult result = holdStore.saveIfAbsent(hold, holdDuration);
+        if (result != HoldStore.SaveResult.SAVED) {
+            // 선점하지 못했다. 탈퇴 회원·이 회차 좌석이 아님·판매 불가 좌석이면 예전처럼 그 오류가 먼저다. 정상 주문은 이 조회를 하지 않는다.
+            bookingPreflightReader.requireBookable(input.memberId(), input.performanceId(), requestedSeatIds);
+        }
+        return switch (result) {
             case SAVED -> hold;
             case HELD_BY_OTHER -> throw new BookingException(BookingErrorCode.E6000);
             // 같은 회원의 다른 주문 생성이 이 좌석을 먼저 잡았다(더블클릭 등). 그 주문이 진행 중이거나 이미 끝났어도 진행 중 주문 오류로 답한다.
@@ -196,11 +207,10 @@ public class CreateOrderUseCase {
      *
      * <p>"아직 이 hold인가" 확인과 선택 정리·발행은 저장소 스크립트 하나가 한다 — 좌석 락 없이도 이미 풀린 좌석에 HELD가 늦게 나가지 않는다. hold가 이미 끝났으면 아무것도 하지 않는다.
      */
-    private void clearSelectionsAndPublishHeld(
-            final Long memberId, final Hold hold, final List<PerformanceSeat> performanceSeats) {
+    private void clearSelectionsAndPublishHeld(final Long memberId, final Hold hold, final List<LeasedSeat> seats) {
         try {
             final LocalDateTime now = LocalDateTime.now(clock);
-            final List<SeatStatusEvent> held = performanceSeats.stream()
+            final List<SeatStatusEvent> held = seats.stream()
                     .map(seat -> new SeatStatusEvent(
                             hold.performanceId(), seat.getId(), seat.getSeatId(), SeatStatusAction.HELD, now))
                     .toList();

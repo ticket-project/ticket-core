@@ -1,7 +1,9 @@
 package com.ticket.booking.order.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -11,9 +13,7 @@ import static org.mockito.Mockito.when;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,7 +27,6 @@ import com.ticket.booking.admission.BookingEntryGuard;
 import com.ticket.booking.admission.JwtAdmissionVerifier;
 import com.ticket.booking.exception.BookingErrorCode;
 import com.ticket.booking.exception.BookingException;
-import com.ticket.booking.order.usecase.BookingPreflightReader.Preflight;
 import com.ticket.booking.salespolicy.domain.BookingWindow;
 import com.ticket.booking.salespolicy.domain.HoldPolicy;
 import com.ticket.booking.salespolicy.domain.PerformanceSalesPolicy;
@@ -38,12 +37,12 @@ import com.ticket.booking.seat.domain.PerformanceSeat;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.booking.seat.domain.PerformanceSeatState;
 import com.ticket.member.api.MemberLookupApi;
-import com.ticket.show.api.PerformanceSaleInfoApi;
-import com.ticket.show.api.PerformanceSaleSnapshot;
+import com.ticket.shared.exception.NotFoundException;
 
 /**
- * 예매 전 확인을 고정한다. 판매 정책·입장권·회원 확인의 분기는 {@link CreateOrderUseCaseTest}가 이 reader를 실제로 조립해 관찰한다. 여기서는 좌석 판매 상태 확인, 확인 순서,
- * 그리고 이 bean이 남은 이유인 읽기 전용 트랜잭션 계약을 본다.
+ * 예매 전 확인을 고정한다. 정상 주문이 부르는 {@code check}는 회원·좌석을 읽지 않고 트랜잭션도 열지 않는다(2026-11-20 D6). 실패한 요청에서만 부르는
+ * {@code requireBookable}은 예전 예매 전 확인과 같은 오류 코드를 같은 순서로 낸다. 판매 정책·입장권 분기는 {@link CreateOrderUseCaseTest}가 이 reader를 실제로
+ * 조립해 본다.
  */
 @SuppressWarnings("NonAsciiCharacters")
 @ExtendWith(MockitoExtension.class)
@@ -65,9 +64,6 @@ class BookingPreflightReaderTest {
     @Mock
     private PerformanceSeatRepository performanceSeatRepository;
 
-    @Mock
-    private PerformanceSaleInfoApi performanceSaleInfoApi;
-
     private BookingPreflightReader reader;
 
     @BeforeEach
@@ -75,19 +71,40 @@ class BookingPreflightReaderTest {
         reader = new BookingPreflightReader(
                 new BookingEntryGuard(new PerformanceSaleFinder(performanceSalesPolicyRepository), admissionVerifier),
                 memberLookupApi,
-                performanceSeatRepository,
-                performanceSaleInfoApi);
+                performanceSeatRepository);
         lenient()
                 .when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID))
                 .thenReturn(Optional.of(openPolicy()));
     }
 
-    /** 확인과 조회를 connection 한 번으로 끝내는 것이 별도 bean으로 남은 이유다. */
+    /** 정상 주문의 확인은 캐시에서 끝나므로 connection을 빌리는 트랜잭션을 열지 않는다. */
     @Test
-    void read는_읽기_전용_트랜잭션에서_수행한다() throws NoSuchMethodException {
+    void check는_트랜잭션을_열지_않는다() throws NoSuchMethodException {
+        assertThat(BookingPreflightReader.class
+                        .getDeclaredMethod(
+                                "check",
+                                Long.class,
+                                Long.class,
+                                RequestedSeatIds.class,
+                                String.class,
+                                LocalDateTime.class)
+                        .isAnnotationPresent(Transactional.class))
+                .isFalse();
+    }
+
+    @Test
+    void check는_판매_정책을_돌려주고_회원과_좌석을_읽지_않는다() {
+        final PerformanceSalesPolicy policy = reader.check(MEMBER_ID, PERFORMANCE_ID, SEAT_IDS, "admission-token", NOW);
+
+        assertThat(policy.holdDuration()).isEqualTo(Duration.ofSeconds(600));
+        verifyNoInteractions(memberLookupApi, performanceSeatRepository);
+    }
+
+    /** 실패한 요청에서만 부르고, 두 조회를 connection 한 번으로 끝낸다. */
+    @Test
+    void requireBookable은_읽기_전용_트랜잭션에서_수행한다() throws NoSuchMethodException {
         final Transactional transactional = BookingPreflightReader.class
-                .getDeclaredMethod(
-                        "read", Long.class, Long.class, RequestedSeatIds.class, String.class, LocalDateTime.class)
+                .getDeclaredMethod("requireBookable", Long.class, Long.class, RequestedSeatIds.class)
                 .getAnnotation(Transactional.class);
 
         assertThat(transactional).isNotNull();
@@ -95,26 +112,28 @@ class BookingPreflightReaderTest {
     }
 
     @Test
-    void 통과하면_정책_좌석_표시값을_돌려주고_정책_회원_좌석_표시값_순서로_확인한다() {
+    void requireBookable은_회원_좌석_순서로_보고_모두_통과하면_아무것도_던지지_않는다() {
         final List<PerformanceSeat> seats =
                 List.of(seat(PerformanceSeatState.AVAILABLE), seat(PerformanceSeatState.AVAILABLE));
-        final PerformanceSaleSnapshot snapshot = saleSnapshot();
         when(performanceSeatRepository.findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, SEAT_IDS.toList()))
                 .thenReturn(seats);
-        when(performanceSaleInfoApi.getSaleSnapshot(PERFORMANCE_ID, Set.copyOf(SEAT_IDS.toList())))
-                .thenReturn(snapshot);
 
-        final Preflight preflight = reader.read(MEMBER_ID, PERFORMANCE_ID, SEAT_IDS, "admission-token", NOW);
+        assertThatCode(() -> reader.requireBookable(MEMBER_ID, PERFORMANCE_ID, SEAT_IDS))
+                .doesNotThrowAnyException();
 
-        assertThat(preflight.performanceSeats()).containsExactlyElementsOf(seats);
-        assertThat(preflight.saleSnapshot()).isSameAs(snapshot);
-        assertThat(preflight.policy().holdDuration()).isEqualTo(Duration.ofSeconds(600));
-        final InOrder inOrder = inOrder(
-                performanceSalesPolicyRepository, memberLookupApi, performanceSeatRepository, performanceSaleInfoApi);
-        inOrder.verify(performanceSalesPolicyRepository).findById(PERFORMANCE_ID);
+        final InOrder inOrder = inOrder(memberLookupApi, performanceSeatRepository);
         inOrder.verify(memberLookupApi).requireActive(MEMBER_ID);
         inOrder.verify(performanceSeatRepository).findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, SEAT_IDS.toList());
-        inOrder.verify(performanceSaleInfoApi).getSaleSnapshot(PERFORMANCE_ID, Set.copyOf(SEAT_IDS.toList()));
+    }
+
+    @Test
+    void 탈퇴했거나_없는_회원이면_좌석보다_먼저_거절한다() {
+        doThrow(new NotFoundException()).when(memberLookupApi).requireActive(MEMBER_ID);
+
+        assertThatThrownBy(() -> reader.requireBookable(MEMBER_ID, PERFORMANCE_ID, SEAT_IDS))
+                .isInstanceOf(NotFoundException.class);
+
+        verifyNoInteractions(performanceSeatRepository);
     }
 
     @Test
@@ -122,11 +141,9 @@ class BookingPreflightReaderTest {
         when(performanceSeatRepository.findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, SEAT_IDS.toList()))
                 .thenReturn(List.of(mock(PerformanceSeat.class)));
 
-        assertThatThrownBy(() -> reader.read(MEMBER_ID, PERFORMANCE_ID, SEAT_IDS, "admission-token", NOW))
+        assertThatThrownBy(() -> reader.requireBookable(MEMBER_ID, PERFORMANCE_ID, SEAT_IDS))
                 .isInstanceOf(BookingException.class)
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E4000);
-
-        verifyNoInteractions(performanceSaleInfoApi);
     }
 
     @Test
@@ -136,11 +153,9 @@ class BookingPreflightReaderTest {
         when(performanceSeatRepository.findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, SEAT_IDS.toList()))
                 .thenReturn(seats);
 
-        assertThatThrownBy(() -> reader.read(MEMBER_ID, PERFORMANCE_ID, SEAT_IDS, "admission-token", NOW))
+        assertThatThrownBy(() -> reader.requireBookable(MEMBER_ID, PERFORMANCE_ID, SEAT_IDS))
                 .isInstanceOf(BookingException.class)
                 .hasFieldOrPropertyWithValue("errorCode", BookingErrorCode.E3003);
-
-        verifyNoInteractions(performanceSaleInfoApi);
     }
 
     private PerformanceSeat seat(final PerformanceSeatState state) {
@@ -155,10 +170,5 @@ class BookingPreflightReaderTest {
                 new BookingWindow(NOW.minusHours(1), NOW.plusHours(3)),
                 new HoldPolicy(4, Duration.ofSeconds(600)),
                 new QueuePolicy(null, null));
-    }
-
-    private PerformanceSaleSnapshot saleSnapshot() {
-        return new PerformanceSaleSnapshot(
-                PERFORMANCE_ID, 1L, "show-title", 1L, "venue-name", NOW.plusDays(1), Map.of(), Map.of());
     }
 }
