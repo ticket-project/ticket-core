@@ -78,21 +78,8 @@ jobs:
       # test는 architectureTest(구조 테스트, DB·Docker 불필요)를 먼저 돌리고(build.gradle), 구조 위반이면 멈춘다.
       # seedTest(seed/ 소스 집합)는 test와 별개 task라 명시해서 돌린다.
       # verifySeedNotInBootJar는 실제 bootJar를 열어 시드 산출물이 섞이지 않았는지 확인한다.
+      # 산출물(artifact)은 올리지 않는다. 비공개 저장소의 산출물 저장은 무료 조직 포함량 500MB(GitHub Packages와 공유)에서
+      # 빠지고 조직 Actions 예산이 0달러라, 넘으면 모든 업로드가 막혀 CI·배포가 함께 멈춘다(2026-11-20, jar 194MB × 실행마다 7일).
+      # 배포 jar는 deploy.yml이 같은 커밋으로 직접 빌드한다. 모듈 구조 도표는 로컬 `./gradlew test`가 build/spring-modulith-docs에 만든다.
       - name: Test and build
         run: ./gradlew spotlessCheck test seedTest bootJar verifySeedNotInBootJar --no-daemon
-
-      - name: Upload Spring Modulith structure docs
-        uses: actions/upload-artifact@v7
-        with:
-          name: spring-modulith-docs
-          path: build/spring-modulith-docs/
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Upload verified application jar
-        uses: actions/upload-artifact@v7
-        with:
-          name: ticket-core-jar
-          path: build/libs/*.jar
-          if-no-files-found: error
-          retention-days: 7

@@ -59,11 +59,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Download verified application jar
-        uses: actions/download-artifact@v8
+      # jar는 CI 산출물로 넘겨받지 않고 같은 커밋으로 다시 빌드한다(ci.yml 주석: 산출물 저장 한도). 테스트는 verify가 같은
+      # 커밋에서 이미 통과했다. 시드가 섞이지 않았는지는 여기서도 확인한다.
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
         with:
-          name: ticket-core-jar
-          path: build/libs
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+
+      - name: Build application jar
+        run: ./gradlew bootJar verifySeedNotInBootJar --no-daemon
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -79,8 +85,11 @@ jobs:
         id: ecr
         uses: aws-actions/amazon-ecr-login@v2
 
+      # 빌드 기록(.dockerbuild)을 산출물로 올리지 않는다(위와 같은 산출물 저장 한도). 요약은 job summary라 그대로 둔다.
       - name: Build and push Docker image
         uses: docker/build-push-action@v7
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: .
           file: ./Dockerfile

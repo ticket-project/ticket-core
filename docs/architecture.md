@@ -46,8 +46,8 @@ DAG의 원본은 `com.ticket.ModularityTests`, 공개 named interface의 원본�
 ## Context Dependencies
 
 **의존 관계 목록은 여기 복제하지 않는다.** 승인된 edge는 `ModularityTests.APPROVED_DEPENDENCY_DAG`,
-지금 실제 구조는 `DocumentationTests`가 `build/spring-modulith-docs`에 만드는 도표(CI artifact
-`spring-modulith-docs`)가 원본이다. 아래는 **왜 그 edge가 허용되는가**만 적는다.
+지금 실제 구조는 `DocumentationTests`가 `build/spring-modulith-docs`에 만드는 도표(로컬 `./gradlew test`로 만든다. CI는
+산출물로 올리지 않는다)가 원본이다. 아래는 **왜 그 edge가 허용되는가**만 적는다.
 
 - `shared`는 `@Modulith(sharedModules = "shared")`로 선언하고 어떤 모듈도 참조하지 않는 leaf다.
 - `security -> member`는 OAuth2 로그인·코드 교환·토큰 재발급에서 member의 공개 계약으로 소셜 신원을
