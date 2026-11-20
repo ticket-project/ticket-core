@@ -13,8 +13,6 @@ import org.junit.jupiter.api.Test;
 import org.redisson.client.codec.StringCodec;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
-import com.ticket.booking.hold.domain.Hold;
-import com.ticket.booking.hold.domain.HoldStore;
 import com.ticket.booking.seat.port.SeatStatusEvent;
 import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 import com.ticket.booking.selection.persistence.SeatSelectionRedisKey;
@@ -23,8 +21,8 @@ import com.ticket.booking.websocket.SeatStatusRelay;
 import com.ticket.testsupport.RedisRelayTestSupport;
 
 /**
- * hold 저장·확정·해제가 <b>실제 Redis</b>에 남기는 상태와 relay 발행을 확인한다. 좌석 락이 없으므로, 확인과 쓰기·발행이 스크립트 하나라 선택과 선점이 엇갈리지 않는 것과 남이 잡은 좌석을
- * 건드리거나 비었다고 알리지 않는 것을 여기서 고정한다.
+ * 선점 표시·해제가 <b>실제 Redis</b>에 남기는 상태와 relay 발행을 확인한다. 선점은 좌석을 판정하지 않으므로(ADR 0024) 표시는 그대로 쓰고, 다른 회원의 선택은 건드리지 않는다. 해제는
+ * 남이 잡은 좌석을 건드리거나 비었다고 알리지 않는다.
  */
 @SuppressWarnings("NonAsciiCharacters")
 class RedissonHoldStoreIntegrationTest extends RedisRelayTestSupport {
@@ -39,112 +37,60 @@ class RedissonHoldStoreIntegrationTest extends RedisRelayTestSupport {
             new SeatStatusRelay(mock(SimpMessagingTemplate.class), mock(SeatBatchBroadcaster.class), JSON_MAPPER));
 
     @Test
-    void 본인이_선택한_좌석이면_좌석키와_인덱스와_회원ID_메타가_함께_남는다() {
+    void 선점_표시는_좌석키와_인덱스를_쓰고_본인_선택을_지우고_좌석마다_HELD를_보낸다() {
         select(MEMBER_ID, 10L, 20L);
 
-        assertThat(store.saveIfAbsent(hold("hold-ok", List.of(10L, 20L)), TTL)).isEqualTo(HoldStore.SaveResult.SAVED);
+        markHeld("hold-ok", MEMBER_ID, 10L, 20L);
 
         assertThat(holder(10L)).isEqualTo("hold-ok");
         assertThat(holder(20L)).isEqualTo("hold-ok");
-        assertThat(store.getHoldingSeatIds(PERFORMANCE_ID)).containsExactlyInAnyOrder(10L, 20L);
         assertThat(redissonClient
-                        .getBucket(HoldRedisKey.holdMeta("hold-ok"), StringCodec.INSTANCE)
-                        .get())
-                .isEqualTo("7");
-        assertNothingRelayedAfterMarker();
-    }
-
-    /** 확인과 선점이 한 스크립트라, 그 사이 선택이 풀리고 남이 다시 고른 좌석을 선점하지 못한다(ADR 0021). */
-    @Test
-    void 본인이_선택_중이_아닌_좌석이_있으면_아무것도_쓰지_않는다() {
-        select(MEMBER_ID, 10L);
-        select(OTHER_MEMBER_ID, 20L);
-
-        assertThat(store.saveIfAbsent(hold("hold-mixed", List.of(10L, 20L)), TTL))
-                .isEqualTo(HoldStore.SaveResult.NOT_SELECTED);
-
-        assertThat(holder(10L)).isNull();
-        assertThat(holder(20L)).isNull();
-        assertThat(metaExists("hold-mixed")).isFalse();
-    }
-
-    @Test
-    void 인덱스가_다른_자료형이면_아무것도_쓰지_않고_실패한다() {
-        // 실제 Redis에 다른 자료형을 두어 인덱스 등록이 실패하게 한다. 스크립트는 쓰기 전에 확인하므로 좌석 키도 메타도 남지 않는다.
-        redissonClient
-                .getBucket(HoldRedisKey.holdSeatIndex(PERFORMANCE_ID), StringCodec.INSTANCE)
-                .set("wrong-type", TTL);
-        select(MEMBER_ID, 10L);
-
-        assertThatThrownBy(() -> store.saveIfAbsent(hold("hold-single", List.of(10L)), TTL))
-                .isInstanceOf(IllegalStateException.class);
-
-        assertThat(holder(10L)).isNull();
-        assertThat(metaExists("hold-single")).isFalse();
-    }
-
-    @Test
-    void 이미_잡힌_좌석과_충돌하면_아무것도_쓰지_않고_남의_선점은_보존한다() {
-        select(MEMBER_ID, 10L, 20L);
-        setHolder(20L, "other-hold");
-        redissonClient
-                .getBucket(HoldRedisKey.holdMeta("other-hold"), StringCodec.INSTANCE)
-                .set(OTHER_MEMBER_ID.toString(), TTL);
-
-        assertThat(store.saveIfAbsent(hold("new-hold", List.of(10L, 20L)), TTL))
-                .isEqualTo(HoldStore.SaveResult.HELD_BY_OTHER);
-
-        assertThat(holder(10L)).isNull();
-        assertThat(holder(20L)).isEqualTo("other-hold");
-        assertThat(metaExists("new-hold")).isFalse();
-    }
-
-    @Test
-    void 같은_회원이_먼저_잡은_좌석과_충돌하면_같은_회원이라고_알리고_아무것도_쓰지_않는다() {
-        select(MEMBER_ID, 10L, 20L);
-        assertThat(store.saveIfAbsent(hold("first-click", List.of(20L)), TTL)).isEqualTo(HoldStore.SaveResult.SAVED);
-
-        assertThat(store.saveIfAbsent(hold("second-click", List.of(10L, 20L)), TTL))
-                .isEqualTo(HoldStore.SaveResult.HELD_BY_SAME_MEMBER);
-
-        assertThat(holder(10L)).isNull();
-        assertThat(holder(20L)).isEqualTo("first-click");
-        assertThat(metaExists("second-click")).isFalse();
-    }
-
-    @Test
-    void 선점_확정은_본인_선택을_지우고_좌석마다_HELD를_보낸다() {
-        select(MEMBER_ID, 10L, 20L);
-        store.saveIfAbsent(hold("hold-ok", List.of(10L, 20L)), TTL);
-
-        assertThat(store.confirmHeld(PERFORMANCE_ID, "hold-ok", MEMBER_ID, events(SeatStatusAction.HELD, 10L, 20L)))
-                .isTrue();
-
+                        .getBucket(HoldRedisKey.hold(PERFORMANCE_ID, 10L), StringCodec.INSTANCE)
+                        .remainTimeToLive())
+                .isPositive()
+                .isLessThanOrEqualTo(TTL.toMillis());
+        assertThat(store.getHoldingSeatIds(PERFORMANCE_ID)).containsExactlyInAnyOrder(10L, 20L);
         assertThat(selector(10L)).isNull();
         assertThat(selector(20L)).isNull();
         assertThat(redissonClient
                         .getScoredSortedSet(SeatSelectionRedisKey.selectSeatIndex(PERFORMANCE_ID), StringCodec.INSTANCE)
                         .readAll())
                 .isEmpty();
+        // 같은 회원 선점을 가르던 메타 키는 더 쓰지 않는다(ADR 0024).
+        assertThat(metaExists("hold-ok")).isFalse();
         awaitRelayed(SeatStatusAction.HELD, SeatStatusAction.HELD);
     }
 
-    /** 이미 풀린 hold에 HELD가 늦게 나가면 남이 고른 좌석이 선점된 것처럼 보인다. 확인과 발행이 한 스크립트라 그 사이에 끼지 못한다. */
+    /** 선택 확인과 DB 선점 사이에 남이 다시 고른 좌석이다. DB 선점은 이 주문이 가졌으므로 표시는 하고, 그 회원의 선택은 그대로 둔다(그 회원은 주문 때 거절된다). */
     @Test
-    void 이미_풀린_hold는_확정하지_않고_새_선택을_건드리지_않는다() {
+    void 다른_회원의_선택은_건드리지_않는다() {
         select(OTHER_MEMBER_ID, 10L);
 
-        assertThat(store.confirmHeld(PERFORMANCE_ID, "stale-hold", MEMBER_ID, events(SeatStatusAction.HELD, 10L)))
-                .isFalse();
+        markHeld("hold-ok", MEMBER_ID, 10L);
 
+        assertThat(holder(10L)).isEqualTo("hold-ok");
         assertThat(selector(10L)).isEqualTo(OTHER_MEMBER_ID.toString());
-        assertNothingRelayedAfterMarker();
+        awaitRelayed(SeatStatusAction.HELD);
+    }
+
+    @Test
+    void 인덱스가_다른_자료형이면_아무것도_쓰지_않고_실패한다() {
+        // 실제 Redis에 다른 자료형을 두어 인덱스 정리가 실패하게 한다. 첫 명령이라 좌석 키를 쓰기 전에 멈춘다.
+        redissonClient
+                .getBucket(HoldRedisKey.holdSeatIndex(PERFORMANCE_ID), StringCodec.INSTANCE)
+                .set("wrong-type", TTL);
+        select(MEMBER_ID, 10L);
+
+        assertThatThrownBy(() -> markHeld("hold-single", MEMBER_ID, 10L)).isInstanceOf(RuntimeException.class);
+
+        assertThat(holder(10L)).isNull();
+        assertThat(selector(10L)).isEqualTo(MEMBER_ID.toString());
     }
 
     @Test
     void 해제는_이_hold만_지우고_비어_있는_좌석만_RELEASED를_보내고_반복해도_같다() {
         select(MEMBER_ID, 10L, 20L);
-        store.saveIfAbsent(hold("hold-mine", List.of(10L, 20L)), TTL);
+        setHolder(10L, "hold-mine");
         setHolder(20L, "other-hold");
 
         store.release(PERFORMANCE_ID, "hold-mine", events(SeatStatusAction.RELEASED, 10L, 20L));
@@ -152,9 +98,22 @@ class RedissonHoldStoreIntegrationTest extends RedisRelayTestSupport {
 
         assertThat(holder(10L)).isNull();
         assertThat(holder(20L)).isEqualTo("other-hold");
-        assertThat(metaExists("hold-mine")).isFalse();
-        // 10번에는 아직 본인 선택 키가 남아 있어(확정 전 해제) 비어 있지 않다. 20번은 남의 선점이다.
+        // 10번에는 아직 본인 선택 키가 남아 있어 비어 있지 않다. 20번은 남의 선점이다.
         assertNothingRelayedAfterMarker();
+    }
+
+    /** 2026-11-20 전 버전이 주문 앞에서 쓰던 메타 키가 남아 있을 수 있다. 해제가 함께 지운다. */
+    @Test
+    void 해제는_옛_버전의_메타_키도_지운다() {
+        setHolder(10L, "old-hold");
+        redissonClient
+                .getBucket(HoldRedisKey.holdMeta("old-hold"), StringCodec.INSTANCE)
+                .set(MEMBER_ID.toString(), TTL);
+
+        store.release(PERFORMANCE_ID, "old-hold", events(SeatStatusAction.RELEASED, 10L));
+
+        assertThat(holder(10L)).isNull();
+        assertThat(metaExists("old-hold")).isFalse();
     }
 
     /** 주문 만료: hold 키는 만료 시각에 TTL로 먼저 사라지고, 청소가 몇 초 뒤 해제를 부른다. 그때도 비어 있으면 알려야 다른 사용자 화면에서 풀린다. */
@@ -175,29 +134,19 @@ class RedissonHoldStoreIntegrationTest extends RedisRelayTestSupport {
     }
 
     @Test
-    void 알림_없는_해제는_지우기만_한다() {
-        select(MEMBER_ID, 10L);
-        store.saveIfAbsent(hold("hold-mine", List.of(10L)), TTL);
-        redissonClient
-                .getBucket(SeatSelectionRedisKey.select(PERFORMANCE_ID, 10L))
-                .delete();
-
-        store.releaseWithoutNotice(PERFORMANCE_ID, "hold-mine", List.of(10L));
-
-        assertThat(holder(10L)).isNull();
-        assertThat(store.getHoldingSeatIds(PERFORMANCE_ID)).isEmpty();
-        assertNothingRelayedAfterMarker();
-    }
-
-    @Test
     void 점유_인덱스는_만료된_좌석을_돌려주지_않는다() {
         redissonClient
                 .getScoredSortedSet(HoldRedisKey.holdSeatIndex(PERFORMANCE_ID), StringCodec.INSTANCE)
                 .add(1, "10");
         select(MEMBER_ID, 20L);
-        store.saveIfAbsent(hold("hold-new", List.of(20L)), TTL);
+
+        markHeld("hold-new", MEMBER_ID, 20L);
 
         assertThat(store.getHoldingSeatIds(PERFORMANCE_ID)).containsExactly(20L);
+    }
+
+    private void markHeld(final String holdKey, final Long memberId, final Long... seatIds) {
+        store.markHeld(PERFORMANCE_ID, holdKey, memberId, TTL, events(SeatStatusAction.HELD, seatIds));
     }
 
     private void select(final Long memberId, final Long... seatIds) {
@@ -240,10 +189,5 @@ class RedissonHoldStoreIntegrationTest extends RedisRelayTestSupport {
         return java.util.Arrays.stream(seatIds)
                 .map(seatId -> new SeatStatusEvent(PERFORMANCE_ID, null, seatId, action, NOW))
                 .toList();
-    }
-
-    private Hold hold(final String holdKey, final List<Long> seatIds) {
-        return new Hold(
-                holdKey, MEMBER_ID, PERFORMANCE_ID, seatIds, LocalDateTime.now().plusMinutes(5));
     }
 }

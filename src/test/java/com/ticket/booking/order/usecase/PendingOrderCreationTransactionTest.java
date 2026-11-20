@@ -26,11 +26,11 @@ import com.ticket.member.api.SocialProvider;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 주문 생성 트랜잭션이 publication 없이 주문과 좌석 임대만 남기는지, 롤백되면 임대까지 함께 사라지는지, 이미 저장된 {@code OrderTerminated} publication JSON은 계속
+ * 주문 생성 트랜잭션이 publication 없이 주문과 좌석 선점만 남기는지, 롤백되면 선점까지 함께 사라지는지, 이미 저장된 {@code OrderTerminated} publication JSON은 계속
  * 읽히는지 확인한다. 주문 생성은 2026-11-06부터 이벤트를 발행하지 않는다.
  *
- * <p>좌석 임대는 Spring Data의 조회처럼 선언한 {@code UPDATE ... RETURNING}이다(2026-11-20 D6). 그 문장이 바깥 쓰기 트랜잭션에 함께 묶여 롤백되는지를 실제
- * PostgreSQL로 본다 — 묶이지 않으면 주문 없이 임대만 남아 그 좌석이 기한까지 팔리지 않는다.
+ * <p>좌석 선점은 Spring Data의 조회처럼 선언한 {@code UPDATE ... RETURNING}이다(2026-11-20 D6). 그 문장이 바깥 쓰기 트랜잭션에 함께 묶여 롤백되는지를 실제
+ * PostgreSQL로 본다 — 묶이지 않으면 주문 없이 선점만 남아 그 좌석이 기한까지 팔리지 않는다.
  *
  * <p>Modulith의 JPA event publication registry는 {@code ApplicationEventPublisher.publishEvent}를 호출한 트랜잭션의
  * {@code EntityManager}를 그대로 타므로, 커밋되면 event_publication row가 남고 롤백되면 함께 사라진다. 이 계약은 실제 event 저장 방식(entity scan,
@@ -72,9 +72,9 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
         assertThat(readTerminated.schemaVersion()).isEqualTo(OrderTerminated.SCHEMA_VERSION);
     }
 
-    /** 주문 생성 후처리는 커밋 뒤 바로 한다(2026-11-06). 주문과 임대는 저장되고 publication은 남지 않는다 — 보관함 문장 다섯 개를 쓰지 않는다. */
+    /** 주문 생성 후처리는 커밋 뒤 바로 한다(2026-11-06). 주문과 선점은 저장되고 publication은 남지 않는다 — 보관함 문장 다섯 개를 쓰지 않는다. */
     @Test
-    void 성공하면_주문과_임대만_저장되고_publication은_남지_않는다() {
+    void 성공하면_주문과_선점만_저장되고_publication은_남지_않는다() {
         final long memberId = memberId();
         final String holdKey = "atomicity-success-" + System.nanoTime();
 
@@ -84,12 +84,12 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
         assertThat(orderKey).isNotBlank();
         assertThat(orderRepository.findByOrderKeyAndMemberId(orderKey, memberId))
                 .hasValueSatisfying(order -> assertThat(order.getHoldKey()).isEqualTo(holdKey));
-        assertThat(leaseHolder()).isEqualTo(holdKey);
+        assertThat(holdKeyOnSeat()).isEqualTo(holdKey);
         assertThat(countPublicationsFor(holdKey)).isEqualTo(0L);
     }
 
     @Test
-    void 롤백되면_주문과_임대와_publication이_모두_없다() {
+    void 롤백되면_주문과_선점과_publication이_모두_없다() {
         final long memberId = memberId();
         final String holdKey = "atomicity-rollback-" + System.nanoTime();
 
@@ -100,7 +100,7 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
                 .isInstanceOf(IllegalStateException.class);
 
         assertThat(countOrdersFor(holdKey)).isZero();
-        assertThat(leaseHolder()).isNull();
+        assertThat(holdKeyOnSeat()).isNull();
         assertThat(countPublicationsFor(holdKey)).isEqualTo(0L);
     }
 
@@ -127,7 +127,7 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
         return count.longValue();
     }
 
-    private @Nullable String leaseHolder() {
+    private @Nullable String holdKeyOnSeat() {
         return new TransactionTemplate(transactionManager).execute(status -> (String) entityManager
                 .createNativeQuery("select held_by_hold_key from performance_seats where performance_id = ?1 "
                         + "and seat_id = ?2")

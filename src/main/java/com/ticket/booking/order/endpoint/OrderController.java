@@ -60,7 +60,7 @@ public class OrderController {
                 }),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(
                 responseCode = "400",
-                description = "예매 기간 밖(E3001·E3002), 판매된 좌석(E3003), 회차에 없는 좌석(E4000)"),
+                description = "예매 기간 밖(E3001·E3002). 좌석 자체의 확인(E3003·E4000)은 좌석 선택 API가 한다"),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(
                 responseCode = "403",
                 description = "입장 토큰 없음·만료·무효(E8000~E8002)"),

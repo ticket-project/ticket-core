@@ -30,7 +30,7 @@ public class CancelOrderUseCase {
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
-    /** 취소는 좌석 임대도 같은 트랜잭션에서 바로 푼다(ADR 0023). 만료는 임대 기한이 이미 지났으므로 풀 것이 없다. */
+    /** 취소는 좌석 선점도 같은 트랜잭션에서 바로 푼다(ADR 0023). 만료는 선점 기한이 이미 지났으므로 풀 것이 없다. */
     @Transactional
     public void execute(final OrderKeyInput input) {
         final Order order = orderRepository
@@ -45,7 +45,7 @@ public class CancelOrderUseCase {
         final Set<Long> performanceSeatIds = order.getOrderSeats().stream()
                 .map(OrderSeat::getPerformanceSeatId)
                 .collect(Collectors.toUnmodifiableSet());
-        performanceSeatRepository.endLease(performanceSeatIds, order.getHoldKey(), now);
+        performanceSeatRepository.releaseHold(performanceSeatIds, order.getHoldKey(), now);
         eventPublisher.publishEvent(new OrderTerminated(
                 UUID.randomUUID(),
                 OrderTerminated.SCHEMA_VERSION,

@@ -72,7 +72,7 @@ public class ExpireOrderUseCase {
 
     /**
      * 주문들을 만료하고 {@link OrdersExpired} 하나를 발행한다. 취소와 달리 주문마다 {@code OrderTerminated}를 내지 않는다 — 후처리가 묶음당 한 번 돌게 하려는
-     * 것이다(docs/plans/order-expiration-batch.md D4). 만료된 주문의 좌석 임대는 기한이 이미 지났으므로 풀 것이 없다.
+     * 것이다(docs/plans/order-expiration-batch.md D4). 만료된 주문의 좌석 선점은 기한이 이미 지났으므로 풀 것이 없다.
      */
     private void expireAll(final List<Order> orders, final LocalDateTime now) {
         orders.forEach(order -> order.expire(now));

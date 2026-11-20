@@ -41,7 +41,7 @@ import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.order.domain.OrderSeat;
 import com.ticket.booking.order.domain.OrderState;
 import com.ticket.booking.order.usecase.PendingOrderCreator.CreatedOrder;
-import com.ticket.booking.seat.domain.LeasedSeat;
+import com.ticket.booking.seat.domain.HeldSeat;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.member.api.MemberLookupApi;
 import com.ticket.shared.exception.NotFoundException;
@@ -49,8 +49,8 @@ import com.ticket.show.api.PerformanceSaleInfoApi;
 import com.ticket.show.api.PerformanceSaleSnapshot;
 
 /**
- * 주문 생성의 DB 구간을 고정한다 — 한 트랜잭션 안의 순서(회원 확인 → 좌석 임대 → 표시값 → 저장)와 조립 결과(orderKey, PENDING, 표시 snapshot, 좌석 단가 합계). 실제
- * PostgreSQL에서의 임대·롤백은 {@link SeatLeaseIntegrationTest}와 {@link PendingOrderCreationTransactionTest}가 본다.
+ * 주문 생성의 DB 구간을 고정한다 — 한 트랜잭션 안의 순서(회원 확인 → 좌석 선점 → 표시값 → 저장)와 조립 결과(orderKey, PENDING, 표시 snapshot, 좌석 단가 합계). 실제
+ * PostgreSQL에서의 선점·롤백은 {@link SeatHoldIntegrationTest}와 {@link PendingOrderCreationTransactionTest}가 본다.
  */
 @SuppressWarnings("NonAsciiCharacters")
 @ExtendWith(MockitoExtension.class)
@@ -88,10 +88,10 @@ class PendingOrderCreatorTest {
                 .thenReturn(saleSnapshot());
     }
 
-    /** 회원 확인과 좌석 임대가 예전 읽기 트랜잭션을 대신한다(2026-11-20 D6). 탈퇴 회원은 좌석을 DB에 적기 전에 끊긴다. */
+    /** 회원 확인과 좌석 선점이 예전 읽기 트랜잭션을 대신한다(2026-11-20 D6). 탈퇴 회원은 좌석을 DB에 적기 전에 끊긴다. */
     @Test
-    void 회원_확인_좌석_임대_표시값_저장_순서로_한다() {
-        stubLease(leased(101L, 201L, 1L, BigDecimal.TEN), leased(102L, 202L, 2L, BigDecimal.valueOf(20)));
+    void 회원_확인_좌석_선점_표시값_저장_순서로_한다() {
+        stubHold(heldSeat(101L, 201L, 1L, BigDecimal.TEN), heldSeat(102L, 202L, 2L, BigDecimal.valueOf(20)));
         saveAssigningId(55L);
 
         pendingOrderCreator.create(hold(SEAT_IDS));
@@ -100,14 +100,14 @@ class PendingOrderCreatorTest {
                 inOrder(memberLookupApi, performanceSeatRepository, performanceSaleInfoApi, orderRepository);
         inOrder.verify(memberLookupApi).requireActive(MEMBER_ID);
         inOrder.verify(performanceSeatRepository)
-                .leaseAvailableSeats(
+                .holdAvailableSeats(
                         eq(PERFORMANCE_ID), eq(SEAT_IDS), eq("hold-key"), eq(EXPIRES_AT), any(LocalDateTime.class));
         inOrder.verify(performanceSaleInfoApi).getSaleSnapshot(PERFORMANCE_ID, Set.copyOf(SEAT_IDS));
         inOrder.verify(orderRepository).save(any(Order.class));
     }
 
     @Test
-    void 탈퇴했거나_없는_회원이면_좌석을_임대하지_않는다() {
+    void 탈퇴했거나_없는_회원이면_좌석을_선점하지_않는다() {
         doThrow(new NotFoundException()).when(memberLookupApi).requireActive(MEMBER_ID);
 
         assertThatThrownBy(() -> pendingOrderCreator.create(hold(SEAT_IDS))).isInstanceOf(NotFoundException.class);
@@ -115,10 +115,24 @@ class PendingOrderCreatorTest {
         verifyNoInteractions(performanceSeatRepository, orderRepository);
     }
 
-    /** 이 회차 좌석이 아니거나 판매 불가이거나 다른 활성 주문이 잡은 좌석이 하나라도 있으면 저장하지 않는다(ADR 0023). 원인은 호출자가 가른다. */
+    /** 이 회원의 PENDING 주문이 이미 좌석을 잡았으면(더블클릭) 좌석 충돌이 아니라 진행 중 주문 오류다. */
     @Test
-    void 좌석_임대에_하나라도_실패하면_E6000으로_거절하고_저장하지_않는다() {
-        stubLease(leased(101L, 201L, 1L, BigDecimal.TEN));
+    void 좌석_선점에_실패했는데_이_회원의_진행중_주문이_있으면_E5004로_거절한다() {
+        stubHold(heldSeat(101L, 201L, 1L, BigDecimal.TEN));
+        when(orderRepository.existsByMemberIdAndPerformanceIdAndStatus(MEMBER_ID, PERFORMANCE_ID, OrderState.PENDING))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> pendingOrderCreator.create(hold(SEAT_IDS)))
+                .isInstanceOfSatisfying(
+                        BookingException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(BookingErrorCode.E5004));
+        verify(orderRepository, never()).save(any(Order.class));
+    }
+
+    /** 다른 활성 주문이 잡은 좌석이 하나라도 있으면 저장하지 않는다(ADR 0023). */
+    @Test
+    void 좌석_선점에_하나라도_실패하면_E6000으로_거절하고_저장하지_않는다() {
+        stubHold(heldSeat(101L, 201L, 1L, BigDecimal.TEN));
 
         assertThatThrownBy(() -> pendingOrderCreator.create(hold(SEAT_IDS)))
                 .isInstanceOfSatisfying(
@@ -128,10 +142,10 @@ class PendingOrderCreatorTest {
         verify(performanceSaleInfoApi, never()).getSaleSnapshot(anyLong(), any());
     }
 
-    /** 금액은 show의 표시값이 아니라 임대가 돌려준 좌석 단가만으로 누적한다(ADR 0005). 돌려받은 순서와 상관없이 좌석 번호순으로 담는다. */
+    /** 금액은 show의 표시값이 아니라 선점이 돌려준 좌석 단가만으로 누적한다(ADR 0005). 돌려받은 순서와 상관없이 좌석 번호순으로 담는다. */
     @Test
-    void 임대가_돌려준_좌석_단가_합계로_pending_주문과_orderSeat를_조립한다() {
-        stubLease(leased(102L, 202L, 2L, BigDecimal.valueOf(20)), leased(101L, 201L, 1L, BigDecimal.TEN));
+    void 선점이_돌려준_좌석_단가_합계로_pending_주문과_orderSeat를_조립한다() {
+        stubHold(heldSeat(102L, 202L, 2L, BigDecimal.valueOf(20)), heldSeat(101L, 201L, 1L, BigDecimal.TEN));
         saveAssigningId(55L);
 
         final CreatedOrder created = pendingOrderCreator.create(hold(SEAT_IDS));
@@ -140,7 +154,7 @@ class PendingOrderCreatorTest {
         // 키 형식은 TimeOrderedKeysTest가 본다. 여기서는 주문 키 접두어와 저장된 키가 같은지만 본다.
         assertThat(created.orderKey()).startsWith("ORDER-");
         assertThat(order.getOrderKey()).isEqualTo(created.orderKey());
-        assertThat(created.seats()).extracting(LeasedSeat::getId).containsExactly(101L, 102L);
+        assertThat(created.seats()).extracting(HeldSeat::getId).containsExactly(101L, 102L);
         assertThat(order.getStatus()).isEqualTo(OrderState.PENDING);
         assertThat(order.getMemberId()).isEqualTo(MEMBER_ID);
         assertThat(order.getPerformanceId()).isEqualTo(PERFORMANCE_ID);
@@ -174,7 +188,7 @@ class PendingOrderCreatorTest {
 
     @Test
     void 주문키는_주문마다_새로_생성한다() {
-        stubLease(leased(101L, 201L, 1L, BigDecimal.TEN));
+        stubHold(heldSeat(101L, 201L, 1L, BigDecimal.TEN));
         when(performanceSaleInfoApi.getSaleSnapshot(PERFORMANCE_ID, Set.of(201L)))
                 .thenReturn(saleSnapshot());
         saveAssigningId(55L);
@@ -187,7 +201,7 @@ class PendingOrderCreatorTest {
 
     @Test
     void 좌석_표시값이_없으면_주문_생성에_실패한다() {
-        stubLease(leased(101L, 299L, 1L, BigDecimal.TEN));
+        stubHold(heldSeat(101L, 299L, 1L, BigDecimal.TEN));
         when(performanceSaleInfoApi.getSaleSnapshot(PERFORMANCE_ID, Set.of(299L)))
                 .thenReturn(saleSnapshot());
 
@@ -200,7 +214,7 @@ class PendingOrderCreatorTest {
 
     @Test
     void 등급_표시값이_없으면_주문_생성에_실패한다() {
-        stubLease(leased(101L, 201L, 99L, BigDecimal.TEN));
+        stubHold(heldSeat(101L, 201L, 99L, BigDecimal.TEN));
         when(performanceSaleInfoApi.getSaleSnapshot(PERFORMANCE_ID, Set.of(201L)))
                 .thenReturn(saleSnapshot());
 
@@ -214,7 +228,7 @@ class PendingOrderCreatorTest {
     /** 저장 책임이 이 클래스로 모였으므로, 저장 실패의 전파도 여기서 고정한다. */
     @Test
     void 주문_저장_실패는_그대로_전파한다() {
-        stubLease(leased(101L, 201L, 1L, BigDecimal.TEN));
+        stubHold(heldSeat(101L, 201L, 1L, BigDecimal.TEN));
         when(performanceSaleInfoApi.getSaleSnapshot(PERFORMANCE_ID, Set.of(201L)))
                 .thenReturn(saleSnapshot());
         when(orderRepository.save(any(Order.class))).thenThrow(new DataIntegrityViolationException("duplicate"));
@@ -231,8 +245,8 @@ class PendingOrderCreatorTest {
                 .isTrue();
     }
 
-    private void stubLease(final LeasedSeat... seats) {
-        when(performanceSeatRepository.leaseAvailableSeats(any(), any(), any(), any(), any()))
+    private void stubHold(final HeldSeat... seats) {
+        when(performanceSeatRepository.holdAvailableSeats(any(), any(), any(), any(), any()))
                 .thenReturn(List.of(seats));
     }
 
@@ -254,17 +268,17 @@ class PendingOrderCreatorTest {
         return new Hold("hold-key", MEMBER_ID, PERFORMANCE_ID, seatIds, EXPIRES_AT);
     }
 
-    private static LeasedSeat leased(
+    private static HeldSeat heldSeat(
             final Long performanceSeatId,
             final Long seatId,
             final Long performanceGradeId,
             final BigDecimal unitPrice) {
-        return new TestLeasedSeat(performanceSeatId, seatId, performanceGradeId, unitPrice);
+        return new TestHeldSeat(performanceSeatId, seatId, performanceGradeId, unitPrice);
     }
 
-    /** 임대 UPDATE의 RETURNING 행 대신 쓰는 값이다. */
-    private record TestLeasedSeat(Long getId, Long getSeatId, Long getPerformanceGradeId, BigDecimal getUnitPrice)
-            implements LeasedSeat {}
+    /** 선점 UPDATE의 RETURNING 행 대신 쓰는 값이다. */
+    private record TestHeldSeat(Long getId, Long getSeatId, Long getPerformanceGradeId, BigDecimal getUnitPrice)
+            implements HeldSeat {}
 
     private static PerformanceSaleSnapshot saleSnapshot() {
         return new PerformanceSaleSnapshot(

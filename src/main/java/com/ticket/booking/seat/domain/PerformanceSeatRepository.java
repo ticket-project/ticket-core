@@ -53,13 +53,13 @@ public interface PerformanceSeatRepository extends Repository<PerformanceSeat, L
     List<Long> findReservedSeatIds(@Param("performanceId") Long performanceId);
 
     /**
-     * 좌석 임대를 적고, 적은 좌석의 단가·등급을 돌려준다(ADR 0023, 2026-11-20 D6). 판매 중이고 임대가 없거나 기한이 지난 좌석에만 적으므로, 돌려준 행이 요청 좌석 수보다 적으면 이
+     * 좌석 선점을 적고, 적은 좌석의 단가·등급을 돌려준다(ADR 0023, 2026-11-20 D6). 판매 중이고 선점이 없거나 기한이 지난 좌석에만 적으므로, 돌려준 행이 요청 좌석 수보다 적으면 이
      * 회차 좌석이 아니거나 판매 불가이거나 다른 활성 주문이 잡은 좌석이 있다. 같은 좌석을 동시에 적으면 뒤 트랜잭션이 행 잠금을 기다렸다가, 앞이 커밋하면 조건을 다시 평가해 그 좌석을 적지 못한다. 열이
      * entity에 없어 native로 쓴다.
      *
      * <p><b>{@code @Modifying}을 붙이지 않는다.</b> Spring Data의 수정 쿼리는 바꾼 행 수만 돌려줄 수 있어 {@code RETURNING} 행을 받지 못한다. 그래서 조회처럼
      * 선언해 결과 행을 받는다. 이 저장소의 기본 트랜잭션은 읽기 전용이라, 바깥 쓰기 트랜잭션 없이 부르면 PostgreSQL이 UPDATE를 거절한다 — 주문 생성 쓰기 트랜잭션 안에서만 부른다. 별칭에
-     * 따옴표를 붙여 {@link LeasedSeat}의 getter 이름과 대소문자까지 맞춘다.
+     * 따옴표를 붙여 {@link HeldSeat}의 getter 이름과 대소문자까지 맞춘다.
      */
     @Query(value = """
             update performance_seats
@@ -71,14 +71,14 @@ public interface PerformanceSeatRepository extends Repository<PerformanceSeat, L
             returning id as "id", seat_id as "seatId", performance_grade_id as "performanceGradeId",
                       unit_price as "unitPrice"
             """, nativeQuery = true)
-    List<LeasedSeat> leaseAvailableSeats(
+    List<HeldSeat> holdAvailableSeats(
             @Param("performanceId") Long performanceId,
             @Param("seatIds") Collection<Long> seatIds,
             @Param("holdKey") String holdKey,
             @Param("heldUntil") LocalDateTime heldUntil,
             @Param("now") LocalDateTime now);
 
-    /** 이 hold가 잡은 좌석 임대의 기한을 {@code now}로 당겨 바로 풀어 준다. 그사이 다른 hold로 넘어간 좌석은 건드리지 않는다. */
+    /** 이 hold가 잡은 좌석 선점의 기한을 {@code now}로 당겨 바로 풀어 준다. 그사이 다른 hold로 넘어간 좌석은 건드리지 않는다. */
     @Modifying
     @Query(value = """
             update performance_seats
@@ -86,7 +86,7 @@ public interface PerformanceSeatRepository extends Repository<PerformanceSeat, L
              where id in (:ids)
                and held_by_hold_key = :holdKey
             """, nativeQuery = true)
-    int endLease(
+    int releaseHold(
             @Param("ids") Collection<Long> performanceSeatIds,
             @Param("holdKey") String holdKey,
             @Param("now") LocalDateTime now);

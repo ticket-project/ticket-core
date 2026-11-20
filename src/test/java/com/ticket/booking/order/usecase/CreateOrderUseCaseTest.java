@@ -7,7 +7,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -23,7 +22,6 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +30,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ticket.booking.admission.BookingEntryGuard;
@@ -42,7 +41,6 @@ import com.ticket.booking.exception.BookingErrorCode;
 import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.hold.domain.Hold;
 import com.ticket.booking.hold.domain.HoldStore;
-import com.ticket.booking.hold.domain.HoldStore.SaveResult;
 import com.ticket.booking.hold.domain.TimeOrderedKeys;
 import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.order.domain.OrderState;
@@ -54,23 +52,17 @@ import com.ticket.booking.salespolicy.domain.PerformanceSalesPolicyRepository;
 import com.ticket.booking.salespolicy.domain.QueueMode;
 import com.ticket.booking.salespolicy.domain.QueuePolicy;
 import com.ticket.booking.salespolicy.usecase.PerformanceSaleFinder;
-import com.ticket.booking.seat.domain.LeasedSeat;
-import com.ticket.booking.seat.domain.PerformanceSeat;
-import com.ticket.booking.seat.domain.PerformanceSeatRepository;
-import com.ticket.booking.seat.domain.PerformanceSeatState;
+import com.ticket.booking.seat.domain.HeldSeat;
 import com.ticket.booking.seat.port.SeatStatusEvent;
 import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 import com.ticket.booking.selection.domain.SeatSelectionStore;
-import com.ticket.member.api.MemberLookupApi;
 import com.ticket.shared.exception.InvalidRequestException;
 import com.ticket.shared.exception.NotFoundException;
 
 /**
- * 주문 생성 workflow 전체를 고정한다.
- *
- * <p>준비 단계(판매 정책 확인 → 입장 검사 → 선점 좌석 수)와 실패한 요청의 원인 확인(회원 → 좌석)은 {@link BookingPreflightReader}가 맡는다. 이 테스트는 그 reader를
- * 실제로 조립해 "어떤 조건에서 어떤 {@code BookingException}이 나오고, 그때 뒤 단계로 넘어가지 않는가"를 관찰 가능한 호출로 고정한다. 정상 주문은 회원·좌석을 미리 읽지 않는다 — 쓰기
- * 트랜잭션의 회원 확인과 좌석 임대가 판정한다(2026-11-20 D6, {@link PendingOrderCreatorTest}).
+ * 주문 생성 workflow를 고정한다(ADR 0024): 입장 확인 → 본인 선택 확인 → DB 트랜잭션({@link PendingOrderCreator}) → 커밋 뒤 선점 표시. 실제
+ * {@link BookingEntryGuard}를 mock 저장소 위에 씌워 "어떤 조건에서 어떤 오류가 나고, 그때 뒤 단계로 넘어가지 않는가"를 본다. Redis는 DB보다 먼저 바뀌지 않으므로 주문 저장이
+ * 실패한 경우 선점 표시가 한 번도 불리지 않아야 한다.
  */
 @ExtendWith(MockitoExtension.class)
 @SuppressWarnings("NonAsciiCharacters")
@@ -88,13 +80,13 @@ class CreateOrderUseCaseTest {
     private JwtAdmissionVerifier admissionVerifier;
 
     @Mock
-    private MemberLookupApi memberLookupApi;
+    private SeatSelectionStore seatSelectionStore;
 
     @Mock
     private OrderRepository orderRepository;
 
     @Mock
-    private PerformanceSeatRepository performanceSeatRepository;
+    private PendingOrderCreator pendingOrderCreator;
 
     @Mock
     private HoldStore holdStore;
@@ -102,366 +94,202 @@ class CreateOrderUseCaseTest {
     @Mock
     private TimeOrderedKeys timeOrderedKeys;
 
-    @Mock
-    private SeatSelectionStore seatSelectionStore;
-
-    @Mock
-    private PendingOrderCreator pendingOrderCreator;
-
     private final Clock fixedClock = Clock.fixed(Instant.parse("2026-03-15T10:00:00Z"), ZoneId.of("Asia/Seoul"));
     private CreateOrderUseCase createOrderUseCase;
 
     @BeforeEach
     void setUp() {
         lenient().when(timeOrderedKeys.next("HOLD-")).thenReturn("hold-key");
-        createOrderUseCase =
-                // 실제 BookingEntryGuard를 mock repository/verifier 위에 씌운다 -- 그래야 "대기열이 필요할 때만
-                // 검증"이라는 분기가 mock에 가려지지 않고 그대로 검증된다.
-                new CreateOrderUseCase(
-                        new BookingPreflightReader(
-                                new BookingEntryGuard(
-                                        new PerformanceSaleFinder(performanceSalesPolicyRepository), admissionVerifier),
-                                memberLookupApi,
-                                performanceSeatRepository),
-                        holdStore,
-                        timeOrderedKeys,
-                        seatSelectionStore,
-                        pendingOrderCreator,
-                        orderRepository,
-                        fixedClock);
+        createOrderUseCase = new CreateOrderUseCase(
+                new BookingEntryGuard(new PerformanceSaleFinder(performanceSalesPolicyRepository), admissionVerifier),
+                seatSelectionStore,
+                orderRepository,
+                pendingOrderCreator,
+                holdStore,
+                timeOrderedKeys,
+                fixedClock);
     }
 
     @Test
     void 중복된_좌석_ID가_있으면_예외를_던진다() {
-        final CreateOrderUseCase.Input input =
-                new CreateOrderUseCase.Input(PERFORMANCE_ID, List.of(3L, 1L, 3L), MEMBER_ID, ADMISSION_TOKEN);
-
-        assertThatThrownBy(() -> createOrderUseCase.execute(input)).isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> createOrderUseCase.execute(input(List.of(3L, 1L, 3L))))
+                .isInstanceOf(InvalidRequestException.class);
 
         verifyNoInteractions(
                 performanceSalesPolicyRepository,
                 admissionVerifier,
-                memberLookupApi,
-                performanceSeatRepository,
-                holdStore,
-                pendingOrderCreator);
+                seatSelectionStore,
+                pendingOrderCreator,
+                holdStore);
     }
 
     @Test
-    void 유효한_요청이면_hold와_주문을_생성한다() {
-        final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        final Hold hold = hold(new RequestedSeatIds(input.seatIds()).toList());
-        stubSuccessfulOrder(hold, List.of(leased(101L, 3L), leased(102L, 7L)));
+    void 본인_선택_좌석이면_주문을_저장한_뒤_선점을_표시한다() {
+        final Hold hold = hold(List.of(3L, 7L));
+        stubOpenPolicy(5);
+        stubSelected(3L, 7L);
+        when(pendingOrderCreator.create(hold)).thenReturn(created(heldSeat(101L, 3L), heldSeat(102L, 7L)));
 
-        final CreateOrderUseCase.Output output = createOrderUseCase.execute(input);
+        final CreateOrderUseCase.Output output = createOrderUseCase.execute(input(List.of(7L, 3L)));
 
         assertThat(output.orderKey()).isEqualTo("order-key");
         assertThat(output.status()).isEqualTo(OrderState.PENDING);
         assertThat(output.expiresAt()).isEqualTo(hold.expiresAt());
         assertThat(output.remainingSeconds()).isEqualTo(600L);
-
-        final InOrder inOrder = inOrder(holdStore, pendingOrderCreator);
-        inOrder.verify(holdStore).saveIfAbsent(hold, HOLD_DURATION);
-        inOrder.verify(pendingOrderCreator).create(hold);
-        // 정상 주문은 회원·좌석을 미리 읽지 않는다. 쓰기 트랜잭션의 회원 확인과 좌석 임대가 판정한다(D6).
-        verifyNoInteractions(memberLookupApi, performanceSeatRepository);
-    }
-
-    /** 주문이 커밋된 뒤 이벤트 보관함 없이 바로 선택을 거두고 HELD를 발행한다(2026-11-06). */
-    @Test
-    void 주문을_저장한_뒤_선택_정리와_HELD_발행을_바로_한다() {
-        final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        final Hold hold = hold(new RequestedSeatIds(input.seatIds()).toList());
-        stubSuccessfulOrder(hold, List.of(leased(101L, 3L), leased(102L, 7L)));
-
-        createOrderUseCase.execute(input);
-
-        // 좌석마다 임대가 돌려준 performanceSeatId를 실은 HELD를 확정 스크립트에 넘긴다.
-        final InOrder inOrder = inOrder(pendingOrderCreator, holdStore);
+        // DB가 먼저, Redis 표시는 커밋 뒤다. 좌석마다 선점이 돌려준 performanceSeatId를 실은 HELD를 보낸다.
+        final InOrder inOrder = inOrder(seatSelectionStore, pendingOrderCreator, holdStore);
+        inOrder.verify(seatSelectionStore).getSelectedSeatIdsByMember(PERFORMANCE_ID, "20");
         inOrder.verify(pendingOrderCreator).create(hold);
         inOrder.verify(holdStore)
-                .confirmHeld(
+                .markHeld(
                         PERFORMANCE_ID,
                         "hold-key",
                         MEMBER_ID,
+                        HOLD_DURATION,
                         List.of(
                                 new SeatStatusEvent(PERFORMANCE_ID, 101L, 3L, SeatStatusAction.HELD, FIXED_NOW),
                                 new SeatStatusEvent(PERFORMANCE_ID, 102L, 7L, SeatStatusAction.HELD, FIXED_NOW)));
     }
 
-    /** 후처리 실패는 이미 커밋된 주문을 실패시키지 않는다. 남은 선택은 5분 뒤 만료된다. */
+    /** 표시 실패는 이미 커밋된 주문을 실패시키지 않는다. 판매 정확성은 DB 선점이 지킨다. */
     @Test
-    void 후처리가_실패해도_주문은_성공으로_응답한다() {
-        final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        final Hold hold = hold(new RequestedSeatIds(input.seatIds()).toList());
-        stubSuccessfulOrder(hold, List.of(leased(101L, 3L), leased(102L, 7L)));
+    void 선점_표시가_실패해도_주문은_성공으로_응답한다() {
+        final Hold hold = hold(List.of(3L));
+        stubOpenPolicy(5);
+        stubSelected(3L);
+        when(pendingOrderCreator.create(hold)).thenReturn(created(heldSeat(101L, 3L)));
         doThrow(new IllegalStateException("redis down"))
                 .when(holdStore)
-                .confirmHeld(eq(PERFORMANCE_ID), eq("hold-key"), eq(MEMBER_ID), any());
+                .markHeld(eq(PERFORMANCE_ID), eq("hold-key"), eq(MEMBER_ID), eq(HOLD_DURATION), any());
 
-        final CreateOrderUseCase.Output output = createOrderUseCase.execute(input);
-
-        assertThat(output.orderKey()).isEqualTo("order-key");
-        verify(holdStore, never()).releaseWithoutNotice(any(), any(), any());
+        assertThat(createOrderUseCase.execute(input(List.of(3L))).orderKey()).isEqualTo("order-key");
     }
-
-    private void stubSuccessfulOrder(final Hold hold, final List<LeasedSeat> seats) {
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(5)));
-        when(holdStore.saveIfAbsent(hold, HOLD_DURATION)).thenReturn(SaveResult.SAVED);
-        when(pendingOrderCreator.create(hold)).thenReturn(new CreatedOrder("order-key", seats));
-    }
-
-    private static LeasedSeat leased(final long performanceSeatId, final long seatId) {
-        return new TestLeasedSeat(performanceSeatId, seatId, 1L, BigDecimal.TEN);
-    }
-
-    /** 임대 UPDATE의 RETURNING 행 대신 쓰는 값이다. */
-    private record TestLeasedSeat(Long getId, Long getSeatId, Long getPerformanceGradeId, BigDecimal getUnitPrice)
-            implements LeasedSeat {}
 
     @Test
-    void 예매가_마감된_회차는_DB_검증으로_넘어가지_않는다() {
-        final List<Long> seatIds = List.of(1L, 2L);
+    void 예매가_마감된_회차는_선택도_DB도_보지_않는다() {
         when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID))
                 .thenReturn(Optional.of(policy(3, FIXED_NOW.minusHours(2), FIXED_NOW.minusHours(1), false)));
 
-        assertError(seatIds, BookingErrorCode.E3001);
+        assertError(List.of(1L, 2L), BookingErrorCode.E3001);
 
-        verifyNoInteractions(memberLookupApi, admissionVerifier, orderRepository, performanceSeatRepository);
+        verifyNoInteractions(admissionVerifier, seatSelectionStore, orderRepository, pendingOrderCreator, holdStore);
     }
 
     @Test
-    void 최대_선점_가능_수량을_초과하면_DB_검증으로_넘어가지_않는다() {
-        final List<Long> seatIds = List.of(1L, 2L, 3L);
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(2)));
+    void 최대_선점_가능_수량을_초과하면_선택도_DB도_보지_않는다() {
+        stubOpenPolicy(2);
 
-        assertError(seatIds, BookingErrorCode.E6001);
+        assertError(List.of(1L, 2L, 3L), BookingErrorCode.E6001);
 
-        verifyNoInteractions(memberLookupApi, admissionVerifier, orderRepository, performanceSeatRepository);
+        verifyNoInteractions(seatSelectionStore, orderRepository, pendingOrderCreator, holdStore);
     }
 
     @Test
     void 대기열이_필요없는_회차는_입장_검사를_하지_않는다() {
-        final CreateOrderUseCase.Input input = input(List.of(1L, 2L));
-        final RequestedSeatIds seatIds = new RequestedSeatIds(input.seatIds());
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
-        stubHold(seatIds);
-        when(pendingOrderCreator.create(any())).thenReturn(new CreatedOrder("order-key", List.of()));
+        stubOpenPolicy(3);
+        stubSelected(1L);
+        when(pendingOrderCreator.create(any())).thenReturn(created(heldSeat(101L, 1L)));
 
-        createOrderUseCase.execute(input);
+        createOrderUseCase.execute(input(List.of(1L)));
 
         verify(admissionVerifier, never()).verify(PERFORMANCE_ID, MEMBER_ID, ADMISSION_TOKEN);
     }
 
     @Test
-    void 대기열이_필요한_회차는_입장_검사를_DB_검증보다_먼저_한다() {
-        final List<Long> seatIds = List.of(1L, 2L);
+    void 대기열이_필요한_회차는_입장_검사를_선택_확인보다_먼저_한다() {
         when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID))
                 .thenReturn(Optional.of(policy(3, FIXED_NOW.minusHours(1), FIXED_NOW.plusHours(3), true)));
         doThrow(new AdmissionTokenException(AdmissionErrorCode.E8000, "admission token missing"))
                 .when(admissionVerifier)
                 .verify(PERFORMANCE_ID, MEMBER_ID, ADMISSION_TOKEN);
 
-        assertThatThrownBy(() -> createOrderUseCase.execute(input(seatIds)))
+        assertThatThrownBy(() -> createOrderUseCase.execute(input(List.of(1L, 2L))))
                 .isInstanceOf(AdmissionTokenException.class)
                 .hasFieldOrPropertyWithValue("errorCode", AdmissionErrorCode.E8000);
 
-        verifyNoInteractions(memberLookupApi, orderRepository, performanceSeatRepository);
+        verifyNoInteractions(seatSelectionStore, pendingOrderCreator, holdStore);
     }
 
-    /** 인증은 토큰만 보므로 탈퇴 회원도 여기까지 온다. 쓰기 트랜잭션의 회원 확인에서 끊기고(좌석을 DB에 적기 전), Redis 선점은 되돌린다(D6). 예전에는 선점 전에 끊겼다. */
-    @Test
-    void 탈퇴했거나_없는_회원이면_선점을_되돌리고_주문하지_않는다() {
-        final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        stubOrderSaveFails(input, new NotFoundException());
-
-        assertThatThrownBy(() -> createOrderUseCase.execute(input)).isInstanceOf(NotFoundException.class);
-
-        verify(holdStore).releaseWithoutNotice(PERFORMANCE_ID, "hold-key", List.of(3L, 7L));
-        verify(holdStore, never()).confirmHeld(any(), any(), any(), any());
-    }
-
-    /** 선점에 실패한 요청은 예전처럼 회원 오류가 선택 오류보다 먼저다. */
-    @Test
-    void 선점에_실패한_탈퇴_회원은_선택_오류보다_회원_오류를_먼저_받는다() {
-        final List<Long> seatIds = List.of(1L, 2L);
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
-        when(holdStore.saveIfAbsent(hold(seatIds), HOLD_DURATION)).thenReturn(SaveResult.NOT_SELECTED);
-        doThrow(new NotFoundException()).when(memberLookupApi).requireActive(MEMBER_ID);
-
-        assertThatThrownBy(() -> createOrderUseCase.execute(input(seatIds))).isInstanceOf(NotFoundException.class);
-
-        verifyNoInteractions(orderRepository, seatSelectionStore, pendingOrderCreator);
-    }
-
-    /** 선점에 실패한 요청에 이 회차 좌석이 아닌 것이 섞여 있으면 예전처럼 좌석 정보 불일치다. */
-    @Test
-    void 선점에_실패한_요청에_이_회차_좌석이_아닌_것이_있으면_좌석_정보_불일치다() {
-        final List<Long> seatIds = List.of(1L, 2L);
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
-        when(holdStore.saveIfAbsent(hold(seatIds), HOLD_DURATION)).thenReturn(SaveResult.NOT_SELECTED);
-        final List<PerformanceSeat> onlyOne = List.of(mock(PerformanceSeat.class));
-        when(performanceSeatRepository.findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, seatIds))
-                .thenReturn(onlyOne);
-
-        assertError(seatIds, BookingErrorCode.E4000);
-
-        verifyNoInteractions(orderRepository, seatSelectionStore, pendingOrderCreator);
-    }
-
-    /**
-     * 본인 선택 확인은 선점 스크립트 안에서 선점과 같은 순간에 한다(ADR 0021). 스크립트는 "선택 중이 아님"만 알리므로, 선택 시간이 지나 풀린 것인지는 실패했을 때만 선택 기록을 읽어 가른다.
-     */
+    /** 선택 시간이 지나 풀린 것인지는 빠진 좌석이 있을 때만 만료 기록을 읽어 가른다(ADR 0021). */
     @Test
     void 빠진_좌석이_모두_최근에_만료됐으면_선택_시간_만료로_거절한다() {
-        final List<Long> seatIds = List.of(1L, 2L);
-        stubNotSelected(seatIds);
-        when(seatSelectionStore.getSelectedSeatIdsByMember(PERFORMANCE_ID, "20"))
-                .thenReturn(Set.of(1L));
+        stubOpenPolicy(3);
+        stubSelected(1L);
         when(seatSelectionStore.getRecentlyExpiredSeatIdsByMember(PERFORMANCE_ID, "20"))
                 .thenReturn(Set.of(2L));
 
-        assertError(seatIds, BookingErrorCode.E4007);
+        assertError(List.of(1L, 2L), BookingErrorCode.E4007);
 
-        verifyNoInteractions(pendingOrderCreator);
+        verifyNoInteractions(pendingOrderCreator, holdStore);
     }
 
     @Test
     void 선택한_적_없는_좌석이_섞여_있으면_선택하지_않은_좌석으로_거절한다() {
-        final List<Long> seatIds = List.of(1L, 2L);
-        stubNotSelected(seatIds);
-        when(seatSelectionStore.getSelectedSeatIdsByMember(PERFORMANCE_ID, "20"))
-                .thenReturn(Set.of());
+        stubOpenPolicy(3);
+        stubSelected();
         when(seatSelectionStore.getRecentlyExpiredSeatIdsByMember(PERFORMANCE_ID, "20"))
                 .thenReturn(Set.of(1L));
 
-        assertError(seatIds, BookingErrorCode.E4006);
+        assertError(List.of(1L, 2L), BookingErrorCode.E4006);
+
+        verifyNoInteractions(pendingOrderCreator, holdStore);
     }
 
-    /** 스크립트가 거절한 뒤 그사이 다시 모두 선택됐으면 만료 기록은 읽지 않고 선택하지 않은 좌석 오류 그대로다. */
+    /** 같은 회원의 앞 주문이 커밋 뒤 선택을 정리했으면(더블클릭) 선택 오류가 아니라 진행 중 주문 오류다. */
     @Test
-    void 그사이_다시_모두_선택돼_있으면_만료_기록을_읽지_않고_선택하지_않은_좌석으로_거절한다() {
-        final List<Long> seatIds = List.of(1L, 2L);
-        stubNotSelected(seatIds);
-        when(seatSelectionStore.getSelectedSeatIdsByMember(PERFORMANCE_ID, "20"))
-                .thenReturn(Set.of(1L, 2L));
-
-        assertError(seatIds, BookingErrorCode.E4006);
-
-        verify(seatSelectionStore, never()).getRecentlyExpiredSeatIdsByMember(PERFORMANCE_ID, "20");
-    }
-
-    /** 같은 회원의 앞선 주문이 커밋된 뒤 그 후처리가 선택을 지웠으면, 선택 오류가 아니라 진행 중 주문 오류다(회원·회차 락 대신). */
-    @Test
-    void 선택이_없는데_그사이_같은_회원의_pending_주문이_생겼으면_진행중_주문_오류다() {
-        final List<Long> seatIds = List.of(1L, 2L);
-        stubNotSelected(seatIds);
+    void 선택이_없는데_같은_회원의_pending_주문이_있으면_진행중_주문_오류다() {
+        stubOpenPolicy(3);
+        stubSelected();
         when(orderRepository.existsByMemberIdAndPerformanceIdAndStatus(MEMBER_ID, PERFORMANCE_ID, OrderState.PENDING))
                 .thenReturn(true);
 
-        assertError(seatIds, BookingErrorCode.E5004);
+        assertError(List.of(1L, 2L), BookingErrorCode.E5004);
 
-        verifyNoInteractions(pendingOrderCreator, seatSelectionStore);
+        verify(seatSelectionStore, never()).getRecentlyExpiredSeatIdsByMember(PERFORMANCE_ID, "20");
+        verifyNoInteractions(pendingOrderCreator, holdStore);
+    }
+
+    /** 같은 회원이 다른 좌석으로 동시에 주문하면 DB 유일 인덱스가 하나만 남긴다. Redis는 아직 바꾸지 않았으므로 되돌릴 것이 없다. */
+    @Test
+    void 주문_저장이_유일_제약에_걸리면_진행중_주문_오류이고_Redis를_건드리지_않는다() {
+        stubCreateFails(new DataIntegrityViolationException("uk_orders_pending_member_performance"));
+
+        assertError(List.of(3L, 7L), BookingErrorCode.E5004);
+
+        verifyNoInteractions(holdStore);
+    }
+
+    /** 좌석 집합이 엇갈린 두 주문의 선점이 교착되면 PostgreSQL이 한쪽을 끊는다. 좌석 충돌로 답한다. */
+    @Test
+    void 좌석_선점이_교착되면_좌석_충돌이다() {
+        stubCreateFails(new PessimisticLockingFailureException("deadlock detected"));
+
+        assertError(List.of(3L, 7L), BookingErrorCode.E6000);
+
+        verifyNoInteractions(holdStore);
+    }
+
+    /** 선점 부족(E6000·E5004)과 탈퇴 회원(E404)은 DB 트랜잭션이 정해 그대로 나간다. */
+    @Test
+    void 주문_저장의_업무_오류는_그대로_나가고_Redis를_건드리지_않는다() {
+        stubCreateFails(new BookingException(BookingErrorCode.E6000));
+
+        assertError(List.of(3L, 7L), BookingErrorCode.E6000);
+
+        verifyNoInteractions(holdStore);
     }
 
     @Test
-    void 다른_회원이_먼저_선점한_좌석이면_좌석_충돌이다() {
-        final List<Long> seatIds = List.of(1L, 2L);
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
-        stubAvailableSeats(new RequestedSeatIds(seatIds));
-        when(holdStore.saveIfAbsent(hold(seatIds), HOLD_DURATION)).thenReturn(SaveResult.HELD_BY_OTHER);
+    void 탈퇴했거나_없는_회원이면_주문하지_않고_Redis를_건드리지_않는다() {
+        stubCreateFails(new NotFoundException());
 
-        assertError(seatIds, BookingErrorCode.E6000);
+        assertThatThrownBy(() -> createOrderUseCase.execute(input(List.of(3L, 7L))))
+                .isInstanceOf(NotFoundException.class);
 
-        verifyNoInteractions(pendingOrderCreator);
+        verifyNoInteractions(holdStore);
     }
 
-    /** 같은 회원의 다른 주문 생성이 좌석을 먼저 잡았으면(더블클릭) 진행 중 주문 오류다. */
-    @Test
-    void 같은_회원이_먼저_선점한_좌석이면_진행중_주문_오류다() {
-        final List<Long> seatIds = List.of(1L, 2L);
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
-        stubAvailableSeats(new RequestedSeatIds(seatIds));
-        when(holdStore.saveIfAbsent(hold(seatIds), HOLD_DURATION)).thenReturn(SaveResult.HELD_BY_SAME_MEMBER);
-
-        assertError(seatIds, BookingErrorCode.E5004);
-
-        verifyNoInteractions(pendingOrderCreator);
-    }
-
-    /** 같은 회원이 다른 좌석으로 동시에 주문하면 DB 유일 인덱스가 하나만 남기고, 진 쪽은 선점을 되돌린다. */
-    @Test
-    void 주문_저장이_유일_제약에_걸리면_hold를_해제하고_진행중_주문_오류다() {
-        final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        stubOrderSaveFails(input, new DataIntegrityViolationException("uk_orders_pending_member_performance"));
-
-        assertError(input.seatIds(), BookingErrorCode.E5004);
-
-        verify(holdStore).releaseWithoutNotice(PERFORMANCE_ID, "hold-key", List.of(3L, 7L));
-    }
-
-    /** 좌석 임대가 모자랐고 요청 좌석이 모두 이 회차의 판매 좌석이면 다른 활성 주문이 잡은 좌석이다(ADR 0023). */
-    @Test
-    void 좌석_임대가_모자라면_hold를_해제하고_좌석_충돌이다() {
-        final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        stubOrderSaveFails(input, new BookingException(BookingErrorCode.E6000));
-        stubAvailableSeats(new RequestedSeatIds(input.seatIds()));
-
-        assertError(input.seatIds(), BookingErrorCode.E6000);
-
-        verify(holdStore).releaseWithoutNotice(PERFORMANCE_ID, "hold-key", List.of(3L, 7L));
-    }
-
-    /** 좌석 임대가 모자란 원인이 판매 불가 좌석이면 예전처럼 그 오류로 답한다. 실패한 요청에서만 좌석을 읽는다(D6). */
-    @Test
-    void 좌석_임대가_모자란_원인이_판매_불가_좌석이면_예전처럼_E3003이다() {
-        final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        stubOrderSaveFails(input, new BookingException(BookingErrorCode.E6000));
-        final PerformanceSeat available = mock(PerformanceSeat.class);
-        when(available.getState()).thenReturn(PerformanceSeatState.AVAILABLE);
-        final PerformanceSeat reserved = mock(PerformanceSeat.class);
-        when(reserved.getState()).thenReturn(PerformanceSeatState.RESERVED);
-        when(performanceSeatRepository.findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, List.of(3L, 7L)))
-                .thenReturn(List.of(available, reserved));
-
-        assertError(input.seatIds(), BookingErrorCode.E3003);
-
-        verify(holdStore).releaseWithoutNotice(PERFORMANCE_ID, "hold-key", List.of(3L, 7L));
-    }
-
-    @Test
-    void 주문_저장_트랜잭션이_실패하면_hold를_해제한다() {
-        final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        stubOrderSaveFails(input, new RuntimeException("order failed"));
-
-        assertThatThrownBy(() -> createOrderUseCase.execute(input))
-                .isInstanceOf(RuntimeException.class)
-                .hasMessageContaining("order failed");
-
-        verify(holdStore).releaseWithoutNotice(PERFORMANCE_ID, "hold-key", List.of(3L, 7L));
-    }
-
-    @Test
-    void hold_해제에_실패해도_원래_예외를_유지한다() {
-        final CreateOrderUseCase.Input input = input(List.of(7L, 3L));
-        stubOrderSaveFails(input, new RuntimeException("order failed"));
-        doThrow(new RuntimeException("release failed"))
-                .when(holdStore)
-                .releaseWithoutNotice(PERFORMANCE_ID, "hold-key", List.of(3L, 7L));
-
-        assertThatThrownBy(() -> createOrderUseCase.execute(input))
-                .isInstanceOf(RuntimeException.class)
-                .hasMessageContaining("order failed")
-                .satisfies(exception -> {
-                    assertThat(exception.getSuppressed()).hasSize(1);
-                    assertThat(exception.getSuppressed()[0].getMessage()).isEqualTo("release failed");
-                });
-    }
-
-    /**
-     * DB 트랜잭션은 {@link PendingOrderCreator}(쓰기)와 실패한 요청의 {@link BookingPreflightReader#requireBookable}(읽기)만 연다. 이 use
-     * case는 어느 method에서도 DB 트랜잭션을 열지 않는다 — 열면 Redis 왕복이 그 안에 들어가 connection을 오래 쥔다.
-     */
+    /** DB 트랜잭션은 {@link PendingOrderCreator}만 연다. 이 use case가 열면 Redis 왕복이 그 안에 들어가 connection을 오래 쥔다. */
     @Test
     void use_case의_어느_method도_트랜잭션을_직접_열지_않는다() {
         assertThat(CreateOrderUseCase.class.isAnnotationPresent(Transactional.class))
@@ -473,41 +301,21 @@ class CreateOrderUseCaseTest {
         }
     }
 
-    private void stubAvailableSeats(final RequestedSeatIds seatIds) {
-        // 좌석 mock의 stub을 끝낸 뒤 저장소를 stub한다. thenReturn 인자 안에서 다른 mock을 stub하면 Mockito가 거부한다.
-        final List<PerformanceSeat> seats = availableSeats(seatIds.size());
-        when(performanceSeatRepository.findAllByPerformanceIdAndSeatIdIn(PERFORMANCE_ID, seatIds.toList()))
-                .thenReturn(seats);
+    /** 입장·선택 확인은 통과하고 DB 트랜잭션이 {@code failure}로 실패한다. */
+    private void stubCreateFails(final RuntimeException failure) {
+        stubOpenPolicy(5);
+        stubSelected(3L, 7L);
+        when(pendingOrderCreator.create(hold(List.of(3L, 7L)))).thenThrow(failure);
     }
 
-    private List<PerformanceSeat> availableSeats(final int count) {
-        return IntStream.range(0, count)
-                .mapToObj(i -> {
-                    final PerformanceSeat seat = mock(PerformanceSeat.class);
-                    when(seat.getState()).thenReturn(PerformanceSeatState.AVAILABLE);
-                    return seat;
-                })
-                .toList();
+    private void stubOpenPolicy(final int maxSeatCount) {
+        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID))
+                .thenReturn(Optional.of(policy(maxSeatCount, FIXED_NOW.minusHours(1), FIXED_NOW.plusHours(3), false)));
     }
 
-    /** 준비·선점은 통과하고 주문 저장 트랜잭션이 {@code failure}로 실패한다. */
-    private void stubOrderSaveFails(final CreateOrderUseCase.Input input, final RuntimeException failure) {
-        final Hold hold = hold(new RequestedSeatIds(input.seatIds()).toList());
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(5)));
-        when(holdStore.saveIfAbsent(hold, HOLD_DURATION)).thenReturn(SaveResult.SAVED);
-        when(pendingOrderCreator.create(hold)).thenThrow(failure);
-    }
-
-    private void stubNotSelected(final List<Long> seatIds) {
-        when(performanceSalesPolicyRepository.findById(PERFORMANCE_ID)).thenReturn(Optional.of(openPolicy(3)));
-        stubAvailableSeats(new RequestedSeatIds(seatIds));
-        when(holdStore.saveIfAbsent(hold(seatIds), HOLD_DURATION)).thenReturn(SaveResult.NOT_SELECTED);
-    }
-
-    private void stubHold(final RequestedSeatIds seatIds) {
-        lenient()
-                .when(holdStore.saveIfAbsent(hold(seatIds.toList()), HOLD_DURATION))
-                .thenReturn(SaveResult.SAVED);
+    private void stubSelected(final Long... seatIds) {
+        when(seatSelectionStore.getSelectedSeatIdsByMember(PERFORMANCE_ID, "20"))
+                .thenReturn(Set.of(seatIds));
     }
 
     private void assertError(final List<Long> seatIds, final BookingErrorCode expected) {
@@ -524,19 +332,27 @@ class CreateOrderUseCaseTest {
         return new Hold("hold-key", MEMBER_ID, PERFORMANCE_ID, seatIds, FIXED_NOW.plusMinutes(10));
     }
 
-    private PerformanceSalesPolicy openPolicy(final Integer maxCanHoldCount) {
-        return policy(maxCanHoldCount, FIXED_NOW.minusHours(1), FIXED_NOW.plusHours(3), false);
+    private static CreatedOrder created(final HeldSeat... seats) {
+        return new CreatedOrder("order-key", List.of(seats));
     }
 
+    private static HeldSeat heldSeat(final long performanceSeatId, final long seatId) {
+        return new TestHeldSeat(performanceSeatId, seatId, 1L, BigDecimal.TEN);
+    }
+
+    /** 선점 UPDATE의 RETURNING 행 대신 쓰는 값이다. */
+    private record TestHeldSeat(Long getId, Long getSeatId, Long getPerformanceGradeId, BigDecimal getUnitPrice)
+            implements HeldSeat {}
+
     private PerformanceSalesPolicy policy(
-            final Integer maxCanHoldCount,
+            final Integer maxSeatCount,
             final LocalDateTime orderOpenTime,
             final LocalDateTime orderCloseTime,
             final boolean queueRequired) {
         return new PerformanceSalesPolicy(
                 PERFORMANCE_ID,
                 new BookingWindow(orderOpenTime, orderCloseTime),
-                new HoldPolicy(maxCanHoldCount, HOLD_DURATION),
+                new HoldPolicy(maxSeatCount, HOLD_DURATION),
                 queueRequired ? new QueuePolicy(QueueMode.FORCE_ON, null) : new QueuePolicy(null, null));
     }
 }

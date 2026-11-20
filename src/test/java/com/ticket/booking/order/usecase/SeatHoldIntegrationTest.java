@@ -31,7 +31,7 @@ import com.ticket.member.api.SocialProvider;
  * {@link PendingOrderCreator}를 직접 부른다. 좌석·등급·표시값은 E2E fixture 회차를 쓰고, 회원은 테스트마다 새로 만든다(회원 확인도 같은 트랜잭션에서 하므로).
  */
 @SuppressWarnings("NonAsciiCharacters")
-class SeatLeaseIntegrationTest extends BookingE2ETestSupport {
+class SeatHoldIntegrationTest extends BookingE2ETestSupport {
     private static final long SEAT_ID = SEAT_IDS.getFirst();
 
     @Autowired
@@ -53,9 +53,9 @@ class SeatLeaseIntegrationTest extends BookingE2ETestSupport {
     @Autowired
     private Clock clock;
 
-    /** 임대 UPDATE가 RETURNING으로 돌려준 판매 좌석 id·단가가 그대로 주문 좌석이 된다(2026-11-20 D6). */
+    /** 선점 UPDATE가 RETURNING으로 돌려준 판매 좌석 id·단가가 그대로 주문 좌석이 된다(2026-11-20 D6). */
     @Test
-    void 임대가_돌려준_판매_좌석과_단가로_주문_좌석을_만든다() {
+    void 선점이_돌려준_판매_좌석과_단가로_주문_좌석을_만든다() {
         final CreatedOrder created = create(memberId(), SEAT_ID, inMinutes(10));
 
         assertThat(created.seats()).singleElement().satisfies(seat -> {
@@ -64,11 +64,11 @@ class SeatLeaseIntegrationTest extends BookingE2ETestSupport {
             assertThat(seat.getUnitPrice()).isEqualByComparingTo(BigDecimal.valueOf(SEAT_PRICE));
         });
         assertThat(orderSeatPriceOf(created.orderKey())).isEqualByComparingTo(BigDecimal.valueOf(SEAT_PRICE));
-        assertThat(leaseHolderOf(SEAT_ID)).startsWith("lease-");
+        assertThat(holdKeyOnSeatOf(SEAT_ID)).startsWith("hold-");
     }
 
     @Test
-    void 이_회차의_좌석이_아니면_임대하지_못해_E6000으로_거절된다() {
+    void 이_회차의_좌석이_아니면_선점하지_못해_E6000으로_거절된다() {
         assertThatThrownBy(() -> create(memberId(), ID_BASE + 999, inMinutes(10)))
                 .isInstanceOfSatisfying(
                         BookingException.class,
@@ -118,7 +118,7 @@ class SeatLeaseIntegrationTest extends BookingE2ETestSupport {
 
     /** 만료 시각이 지난 주문은 청소 전이라 PENDING이어도 좌석을 막지 않는다. */
     @Test
-    void 기한이_지난_임대는_다음_주문이_넘겨받는다() {
+    void 기한이_지난_선점은_다음_주문이_넘겨받는다() {
         create(memberId(), SEAT_ID, LocalDateTime.now(clock).minusSeconds(1));
 
         create(memberId(), SEAT_ID, inMinutes(10));
@@ -138,7 +138,7 @@ class SeatLeaseIntegrationTest extends BookingE2ETestSupport {
     }
 
     private CreatedOrder create(final long memberId, final long seatId, final LocalDateTime expiresAt) {
-        final Hold hold = new Hold("lease-" + System.nanoTime(), memberId, PERFORMANCE_ID, List.of(seatId), expiresAt);
+        final Hold hold = new Hold("hold-" + System.nanoTime(), memberId, PERFORMANCE_ID, List.of(seatId), expiresAt);
         return pendingOrderCreator.create(hold);
     }
 
@@ -163,7 +163,7 @@ class SeatLeaseIntegrationTest extends BookingE2ETestSupport {
                 .getSingleResult());
     }
 
-    private String leaseHolderOf(final long seatId) {
+    private String holdKeyOnSeatOf(final long seatId) {
         return new TransactionTemplate(transactionManager).execute(status -> (String) entityManager
                 .createNativeQuery("select held_by_hold_key from performance_seats where performance_id = ?1 "
                         + "and seat_id = ?2")
@@ -181,10 +181,9 @@ class SeatLeaseIntegrationTest extends BookingE2ETestSupport {
     }
 
     private long memberId() {
-        final String key = "lease-" + System.nanoTime();
+        final String key = "hold-" + System.nanoTime();
         return memberAccountApi
-                .resolveSocialAccount(
-                        new SocialIdentity(SocialProvider.GOOGLE, key, key + "@test.local", true, "lease"))
+                .resolveSocialAccount(new SocialIdentity(SocialProvider.GOOGLE, key, key + "@test.local", true, "hold"))
                 .memberId();
     }
 
