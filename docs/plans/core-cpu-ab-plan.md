@@ -77,6 +77,10 @@ D4의 각 항목과 비용은 아래 "근거"에, D5의 원인은 gatling-test �
   module마다 Flyway 이력을 두는 `spring-modulith-runtime`을 직접 선언했다.
   3번 GC는 묶음 뒤 숫자를 다시 보고 정한다.
 - 진행(11-20 오후): D6을 구현했다. 사용자 결정으로 두 버전 비교 대신 지금까지 하던 수용량 측정(Core 2대, 03-3, A2 켬)으로 운영에 올려 잰다.
+- 결과(11-20, `e7019888` = PR #329 + D4·D5·D6, [gatling 일지](https://github.com/ticket-project/gatling-test/blob/master/docs/capacity-log/2026-11-20-prod-ecs-core2-d4-d6.md)):
+  마지막 PASS 350 → 370(30초 C), 380 FAIL, 370 × 3분 FAIL(포화·매진). D5는 좌석 지도 10분 주기 멈춤을 없앴다. D6은 주문 생성 읽기
+  준비 0.41ms를 없앴다(프로파일). 사용자당 CPU는 데워진 350·370 u/s에서 전날보다 6~9% 낮지만, 예열이 짧아 JIT 몫이 6~7%(전날 1~3%)라
+  300 u/s 고정 비교는 판정하지 않는다(gatling P-055·P-056). 배포는 Actions 산출물 저장 한도 초과로 workflow 대신 PC에서 했다(학습 기록 L-62).
 - 로컬에서 확인하는 것:
   - 단위·관련 테스트
   - 프로파일에서 비용이 사라졌는지(Modulith ArchUnit 조회, `websocket.*` span)
