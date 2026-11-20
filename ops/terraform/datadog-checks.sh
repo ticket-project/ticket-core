@@ -1,4 +1,4 @@
-# RDS·Redis 점검 전용 Datadog 에이전트의 시작 명령(E-12-5). ecs-datadog-checks.tf가 컨테이너 command로 넘긴다.
+# RDS·Redis 점검 전용 Datadog 에이전트의 시작 명령(E-12-5). datadog-checks.tf가 컨테이너 command로 넘긴다.
 # 서버 기본 체크(cpu·disk 등)는 그 서버의 데몬 에이전트가 이미 보내므로 지우고, 점검 둘만 남긴다.
 # 주소와 비밀번호는 태스크 정의의 환경 변수·secrets로 받는다. 이 파일에 값을 넣지 않는다.
 set -e

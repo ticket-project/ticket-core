@@ -57,11 +57,12 @@ python ops/datadog/apply.py
 - 서비스 이름: Core `ticket-be`, queue `ticket-queue-api`·`ticket-queue-scheduler`. env는 `prod`, `local`.
 - 호스트 이름(`DD_HOSTNAME`): `ticket-core-prod`, `ticket-queue-prod`, `loadgen-1`, `ticket-local`. ECS 전환(2026-11-17)으로 `loadgen-1`·`ticket-local`만 남았다.
 - 알림은 받는 곳(@핸들) 없이 상태만 본다. 서버를 평소 꺼 두므로 `notify_no_data`는 끈다.
-- 무료 범위만 쓴다: 인프라·APM 호스트 10, 로그 수집 월 500GB, 컨테이너 50, Lambda 10, API 테스트 1만. DBM·프로파일러·Live Processes는 쓰지 않는다.
+- 무료 범위만 쓴다: 인프라·APM 호스트 10, 로그 수집 월 500GB, 컨테이너 50, Lambda 10, API 테스트 1만. DBM·Live Processes는 쓰지 않는다.
+  프로파일러는 2026-11-18부터 Core에 CPU 표본·할당만 켰고(`ops/ecs/ticket-be.json`의 `DD_PROFILING_*`), 측정도 켠 채로 한다.
   DB 부하는 RDS Performance Insights(7일 무료 보관)와 PostgreSQL 로그(`auto_explain`)로 본다.
 - AWS 연동 지표 수집은 EC2, EBS, RDS, Lambda, CloudWatch Logs, ALB, ElastiCache, Billing 8개만 켰다. 새 서비스 자동 켜기는 껐다.
   (2026-11-17 NAT Gateway를 더해 9개)
-- 로그 색인 `main`에 nginx 2xx·3xx 제외 규칙을 넣었다(수집은 하되 색인하지 않음).
+- 로그 색인 `main`에 nginx 2xx·3xx 제외 규칙을 넣었다(수집은 하되 색인하지 않음). ECS 전환으로 nginx가 없어져 지금은 걸리는 로그가 없다.
 - RDS 파라미터 그룹 `ticket-core-pg18`을 만들어 같은 날 연결·재부팅했다(순서서 1단계). 서버 쪽 적용 상태는 순서서 맨 위에 적는다.
 - Core 호스트는 docker 체크를 꺼 두므로(15초 멈춤 원인) `docker.*`·`container.restarts` 지표가 없다. ECS 서버도 같다(E-12-4). 컨테이너 수는 ECS 서비스 지표로 본다.
 - RDS 1초 지표(Enhanced Monitoring)는 지표가 아니라 로그(`@aws.awslogs.logGroup:RDSOSMetrics`)로 들어오고, 대시보드는 로그 측정값으로 그린다(순서서 1단계 확인).

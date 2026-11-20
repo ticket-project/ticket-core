@@ -8,6 +8,7 @@ terraform apply -var on=true    # 켠다: NAT·ALB·Redis 생성, RDS 시작, �
 terraform apply -var on=true -var core_count=2    # Core 2대로 켠다(최대 4)
 terraform apply -var on=true -var queue_api_count=1    # queue-api도 띄운다(Core만 잴 때는 0)
 terraform apply -var on=true -var core_count=2 -var core_canary=true    # Core 한 대를 두 버전 비교용으로(scripts/ab-deploy.sh)
+terraform apply -var on=true -var loadgen_count=1    # 부하 발생기도 켠다(Core 측정 1, queue·함께 측정 3, 빼면 0이라 꺼진다)
 terraform apply -var on=false   # 끈다: NAT·ALB·Redis 삭제, 서비스·서버 0, RDS 정지
 ```
 
@@ -21,7 +22,9 @@ ECS를 켜 둔 동안은 misc 서버로도 되지만, ECS를 끈 채 DB만 볼 �
 2. 터널을 연다. 이 창은 켜 둔다. 서버를 시작한 직후 1~2분은 SSM에 등록되지 않아 실패할 수 있다.
 
    ```bash
-   aws ssm start-session --region ap-northeast-2 --target "$(terraform output -raw db_relay_instance_id)"      --document-name AWS-StartPortForwardingSessionToRemoteHost      --parameters "host=$(terraform output -raw rds_endpoint),portNumber=5432,localPortNumber=15432"
+   aws ssm start-session --region ap-northeast-2 --target "$(terraform output -raw db_relay_instance_id)" \
+     --document-name AWS-StartPortForwardingSessionToRemoteHost \
+     --parameters "host=$(terraform output -raw rds_endpoint),portNumber=5432,localPortNumber=15432"
    ```
 
 3. 다른 창에서 붙는다: `psql "host=127.0.0.1 port=15432 dbname=ticket_core_db user=loadtest_ro sslmode=require"`.
@@ -56,7 +59,7 @@ ECS를 켜 둔 동안은 misc 서버로도 되지만, ECS를 끈 채 DB만 볼 �
 
 켜기(`on=true`, apply 약 5분 + 서비스 안정까지 약 5분):
 
-1. 동시에 시작: NAT(1~2분), ALB·리스너(2~3분), Redis 두 개(4~5분, 가장 길다), RDS 시작(멈춰 있었으면 수 분, `rds.tf`가 AWS CLI로 켜고 기다린다. 이 PC에 AWS CLI가 필요하다), 부하 발생기.
+1. 동시에 시작: NAT(1~2분), ALB·리스너(2~3분), Redis 두 개(4~5분, 가장 길다), RDS 시작(멈춰 있었으면 수 분, `rds.tf`가 AWS CLI로 켜고 기다린다. 이 PC에 AWS CLI가 필요하다). 부하 발생기는 `on`과 따로 `loadgen_count`로 켠다(`loadgen.tf`).
 2. DNS는 ALB가 생기면 바로 바꾼다. 옛 A 레코드는 5분까지 캐시될 수 있어, 서비스보다 먼저 바꿔 두는 편이 낫다.
 3. 위가 모두 끝나면(REDIS_HOST SSM 생성, RDS available 포함) 서비스 개수를 올린다(`ecs.tf`의 `depends_on`).
    태스크는 시작할 때 SSM 비밀값을 읽고 Core는 DB에 붙으므로, 이 순서가 아니면 시작에 실패하고 ECS가 다시 시도한다(2026-11-17 15:01).

@@ -71,7 +71,7 @@
 기동이 대신 하지 않는다.
 
 ```powershell
-$env:SPRING_DATASOURCE_URL = "jdbc:postgresql://<RDS endpoint>:5432/ticket?sslmode=verify-full&sslrootcert=C:/certs/global-bundle.pem"
+$env:SPRING_DATASOURCE_URL = "jdbc:postgresql://127.0.0.1:15432/ticket_core_db?sslmode=require"
 $env:SPRING_DATASOURCE_USERNAME = "<계정>"
 $env:SPRING_DATASOURCE_PASSWORD = "<비밀번호>"
 .\gradlew.bat seedProd
@@ -84,8 +84,9 @@ SPRING_DATASOURCE_URL=... SPRING_DATASOURCE_USERNAME=... SPRING_DATASOURCE_PASSW
 - 변수 이름은 prod 프로파일(`application-prod.yml`)이 쓰는 것과 같다. **세 값 중 하나라도 없으면
   적재를 시작하기 전에 실패한다** — 로컬 프로파일 YAML로 대체하지 않는다. 운영에 넣으려던
   데이터가 조용히 로컬 DB에 들어가는 것이 이 도구에서 가장 나쁜 결과다.
-- `sslrootcert`는 실행 PC에서 읽을 수 있는 AWS RDS CA bundle의 경로다. 서버 컨테이너의 경로와
-  다를 수 있다. PC에서 RDS로 접근 가능한 네트워크도 준비한다. 비밀번호는 저장소에 넣지 않는다.
+- RDS는 공개 접속이 꺼져 있어 먼저 [운영 DB에 접속하기](../ops/terraform/README.md#운영-db에-접속하기)대로 이 PC의
+  15432에 터널을 연다. 터널 끝이 `127.0.0.1`이면 인증서 호스트 이름이 맞지 않으므로 `sslmode=require`를 쓴다.
+  적재에는 쓰기 권한이 있는 앱 계정을 쓴다. 비밀번호는 저장소에 넣지 않는다.
 - 확인 범위는 **실제로 접속한 스키마**다. PostgreSQL의 소문자 식별자를 처리하며 다른 스키마의 동명
   테이블을 준비된 것으로 오인하지 않는다.
 - 접속 대상과 작업 결과를 출력하되 비밀번호와 URL 안의 자격증명은 가린다.
@@ -98,7 +99,7 @@ SPRING_DATASOURCE_URL=... SPRING_DATASOURCE_USERNAME=... SPRING_DATASOURCE_PASSW
 3. **Environment variables**에 아래 셋을 넣는다.
 
    ```text
-   SPRING_DATASOURCE_URL=jdbc:postgresql://<RDS endpoint>:5432/ticket?sslmode=verify-full&sslrootcert=C:/certs/global-bundle.pem
+   SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:15432/ticket_core_db?sslmode=require
    SPRING_DATASOURCE_USERNAME=<계정>
    SPRING_DATASOURCE_PASSWORD=<비밀번호>
    ```
@@ -260,7 +261,7 @@ DB identity가 정하므로 부하 테스트에는 적재 뒤 `MEMBERS`에서 �
 .\gradlew.bat seedTest
 ```
 
-`seedTest`는 서비스 `test`에 딸려 돌지 않는다. `check`와 CI(`ci.yml`)가 함께 돌린다.
+`seedTest`는 서비스 `test`·`check`에 딸려 돌지 않는다. CI(`ci.yml`)가 명시해서 함께 돌린다.
 
 각 테스트가 고정하는 것은 `seed/src/test/java`의 테스트와 그 Javadoc이 원본이다.
 
@@ -301,8 +302,8 @@ KOPIS에서 신규 공연을 받아 `sql/kopis-curated.sql`에 누적 추가하�
    `BOOKING_PERFORMANCE_SALES_POLICIES` 행을 지운다(공연장·공연자 행은 남겨도 된다).
 4. **검증.** `node --test "seed/kopis/*.test.mjs"`와 `.\gradlew.bat seedTest`를 돌린다. 운영과 비슷한 데이터가 있는
    로컬 DB가 있으면 `seedLocal`로 추가 적재해 보고, 한 번 더 실행해 늘지 않는지 본다.
-5. **운영 적재.** [운영 실행](#운영-실행)대로 `seedProd`를 실행한다. RDS는 VPC 안에 있어 EC2를 거치는 SSH 터널로 접속하고,
-   터널 끝이 `127.0.0.1`이면 인증서 호스트 이름이 맞지 않으므로 `sslmode=require`를 쓴다. 결과에
+5. **운영 적재.** [운영 실행](#운영-실행)대로 `seedProd`를 실행한다. 접속은
+   [운영 DB에 접속하기](../ops/terraform/README.md#운영-db에-접속하기)의 터널을 쓴다. 결과에
    "새로 수집한 행을 더했습니다"가 나와야 한다. "일부만 적재된 상태"가 나오면 아무것도 들어가지 않은 것이다.
    같은 실행에서 "예매 종료 공연 조회수 낮추기"가 지난 갱신 뒤 끝난 공연의 조회수를 낮춘다. 인기순 목록은 조회수만 보므로
    이 단계가 없으면 끝난 공연이 목록 앞에 남는다. 새 공연을 넣지 않을 때도 `seedProd`만 다시 실행하면 이 단계가 돈다.

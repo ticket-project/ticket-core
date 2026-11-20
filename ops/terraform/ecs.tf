@@ -245,7 +245,7 @@ resource "aws_ecs_service" "app" {
   # - REDIS_HOST: 태스크가 시작할 때 SSM에서 읽는다. Redis가 다 만들어진 뒤에야 생겨서, 먼저 바꾸면 태스크가
   #   "invalid parameters"로 시작하지 못한다(2026-11-17 15:01). 실패가 쌓이면 회로 차단기가 옛 버전으로 되돌린다.
   # - RDS 켜짐: Core는 시작할 때 DB에 붙지 못하면 죽는다. 서비스 하나에만 걸 수 없어 queue·FE도 같이 기다린다.
-  # 끌 때는 RDS 정지가 먼저 끝난 뒤 서비스가 0이 된다. readiness가 DB를 보지 않아 그사이 태스크가 교체되지는 않는다.
+  # 끌 때는 RDS 정지를 요청한 뒤(완료는 기다리지 않음) 서비스가 0이 된다. readiness가 DB를 보지 않아 그사이 태스크가 교체되지는 않는다.
   depends_on = [
     aws_lb_listener.https, aws_lb_listener_rule.core_api, aws_lb_listener_rule.queue_host, aws_route.private_internet,
     aws_ssm_parameter.redis_host, terraform_data.core_db_state,

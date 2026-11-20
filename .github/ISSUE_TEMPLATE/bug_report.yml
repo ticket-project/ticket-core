@@ -48,7 +48,7 @@ body:
         - Hold
         - Order
         - Queue
-        - Redis / Expiration / Lock
+        - Redis / Expiration
         - WebSocket / Realtime
         - API / Controller / Security
         - Build / Deploy / Configuration
@@ -172,7 +172,6 @@ body:
       description: 문제가 확인된 환경을 선택해 주세요.
       options:
         - local
-        - staging
         - production 유사 환경
         - CI / test
         - 기타
