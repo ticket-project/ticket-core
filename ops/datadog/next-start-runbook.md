@@ -15,14 +15,14 @@
 서버를 새로 만들거나 설정을 잃었을 때는 이 절을 처음부터 다시 따른다.
 
 측정 절차 자체(준비·예열·사다리·판정)는 [core-capacity 스킬의 production.md](../../.agents/skills/core-capacity/production.md)가 원본이다.
-운영 서버 쓰기(AWS 콘솔, compose·nginx 수정, DB 계정)는 사용자가 한다. Claude는 명령을 준비하고 결과를 함께 읽는다.
+운영 서버 쓰기(AWS 콘솔, `terraform apply`, DB 계정)는 사용자가 한다. Claude는 명령을 준비하고 결과를 함께 읽는다.
 비밀값은 이 문서·명령 기록·채팅에 남기지 않는다. `<…>`는 그 자리에서 채운다.
 
 정한 이름(2026-11-12):
 
 | 대상 | 이름 |
 | --- | --- |
-| Core 호스트 | `ticket-core-prod` (EC2 `i-09739eeb559db0d1d`). ECS 전환 뒤에는 호스트 이름 없이 `role:measure` 서버 |
+| Core 호스트 | `ticket-core-prod`(옛 EC2, 2026-11-19 종료). ECS 전환 뒤에는 호스트 이름 없이 `role:measure` 서버 |
 | queue 호스트 | `ticket-queue-prod`. ECS 전환 뒤에는 queue-api `role:measure`, scheduler `role:misc` 서버 |
 | 부하 발생기 | `loadgen-1` (EC2 Name `ticket-load-test`) |
 | 로컬 PC | `ticket-local` |
@@ -97,11 +97,11 @@
 
 **누가**: 사용자. **걸리는 시간**: 5분.
 
-RDS에 닿는 곳에서 master 계정으로 붙는다(2026-11-12에는 Core EC2, 지금은 DB 중계 서버 `ops/terraform/dbrelay.tf`). 비밀번호는 psql이 묻는다.
-이 계정은 ECS의 RDS 점검 에이전트(`ops/terraform/datadog-checks.tf`)가 쓴다.
+[운영 DB에 접속하기](../terraform/README.md#운영-db에-접속하기)대로 이 PC의 15432에 터널을 연 뒤 master 계정으로 붙는다.
+비밀번호는 psql이 묻는다. 이 계정은 ECS의 RDS 점검 에이전트(`ops/terraform/datadog-checks.tf`)가 쓴다.
 
 ```bash
-sudo docker run --rm -it postgres:18 psql "host=<RDS 엔드포인트> port=5432 dbname=ticket_core_db user=postgres sslmode=require"
+psql "host=127.0.0.1 port=15432 dbname=ticket_core_db user=postgres sslmode=require"
 ```
 
 ```sql
@@ -113,7 +113,7 @@ GRANT pg_monitor TO datadog;
 - `\password`는 화면에 비밀번호를 보이지 않고 묻는다. SQL에 비밀번호를 적지 않아 기록에 남지 않는다. 이 비밀번호는 SSM `/ticket/prod/datadog/POSTGRES_PASSWORD`에만 넣는다(`datadog-checks.tf`).
 - 세 줄을 **한 줄씩** 입력한다. 한꺼번에 붙여 넣으면 `\password`가 다음 줄(`GRANT …`)을 비밀번호 답으로 먹어서,
   비밀번호도 권한도 안 들어간다(2026-11-12 실제로 겪음. `GRANT ROLE` 응답이 없으면 권한이 안 들어간 것이다).
-- IntelliJ 같은 DB 도구로 SSH 터널을 거쳐 붙어도 된다. `\password`는 psql 전용이라, 그때는
+- IntelliJ 같은 DB 도구로 같은 터널(`127.0.0.1:15432`)에 붙어도 된다. `\password`는 psql 전용이라, 그때는
   `CREATE USER datadog WITH PASSWORD '<비밀번호>';`로 만든다. 도구의 쿼리 이력에 비밀번호가 남으니 실행 뒤 지운다.
   도구가 수동 커밋(`Tx: Manual`)이면 커밋해야 다른 접속에서 보인다.
 - DBM을 쓰지 않으므로 `datadog` 스키마와 explain 함수는 만들지 않는다.
@@ -123,7 +123,7 @@ GRANT pg_monitor TO datadog;
 **확인**
 
 ```bash
-sudo docker run --rm -it postgres:18 psql "host=<RDS 엔드포인트> port=5432 dbname=ticket_core_db user=datadog sslmode=require" \
+psql "host=127.0.0.1 port=15432 dbname=ticket_core_db user=datadog sslmode=require" \
   -c "select numbackends, xact_commit from pg_stat_database where datname = 'ticket_core_db';"
 ```
 
@@ -135,6 +135,7 @@ sudo docker run --rm -it postgres:18 psql "host=<RDS 엔드포인트> port=5432 
 
 queue EC2에서 한 번 하던 호스트 이름 설정과 루트 볼륨 복원 절차는 커밋 `0fb58dee`의 이 파일에 있다.
 아래는 [남은 작업](../../docs/todo.md)이 가리키는 제안이라 남긴다.
+ECS 전환 뒤 queue-api·scheduler는 ECS 데몬 Agent(`ops/terraform/ecs.tf`, docker 수집·Live Processes 끔)로 보낸다.
 
 **제안(저장소 수정, 미적용)**: 오래 가게 하려면 `ticket-queue/deploy/docker-compose.yml`의 `datadog-agent`에 아래를 넣어 배포한다.
 Core에서 15초 멈춤을 만든 docker 수집과 Pro에 없는 Live Processes가 queue에도 켜져 있다.

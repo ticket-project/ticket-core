@@ -26,8 +26,8 @@ PR 제목 형식: <type>(<scope>): <한국어 설명>
 
 - [ ] API/응답 형식 변경
 - [ ] 도메인 규칙 변경 (예: booking, payment, show, venue)
-- [ ] Redis key, TTL, expiration listener 변경
-- [ ] 분산 락 또는 동시성 제어 변경
+- [ ] Redis key·TTL·Lua 스크립트·만료 장부 변경
+- [ ] 동시성 제어(DB 제약·SKIP LOCKED 등) 변경
 - [ ] DB 스키마 또는 쿼리 영향 있음
 - [ ] 보안, 인증, 권한 처리 영향 있음
 

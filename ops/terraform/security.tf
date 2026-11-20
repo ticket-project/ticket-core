@@ -140,7 +140,7 @@ resource "aws_security_group" "redis" {
   }
 }
 
-# RDS 보안 그룹 자체는 Terraform 밖이고, 새 Core 태스크용 규칙 하나만 관리한다.
+# RDS 보안 그룹 자체는 Terraform 밖이고, 들어오는 규칙만 관리한다: Core 태스크·ECS 서버(여기), DB 중계 서버(dbrelay.tf).
 resource "aws_vpc_security_group_ingress_rule" "rds_from_core" {
   security_group_id            = local.rds_sg
   referenced_security_group_id = aws_security_group.core_task.id

@@ -74,7 +74,7 @@ services:
       JAVA_TOOL_OPTIONS: ${CORE_JAVA_TOOL_OPTIONS:-}
       DD_AGENT_HOST: datadog-agent
       DD_PROFILING_ENABLED: "true"
-    # 운영 Core는 vCPU 2개, 태스크 메모리 2,560MB다. CPU 수와 메모리에 따라 JVM의 GC·JIT 스레드 수와 힙이 달라지므로 GC처럼
+    # 운영 Core 서버는 2 vCPU(c6i.large), Core 태스크 몫은 1.75(cpu 1792), 태스크 메모리는 2,560MB다. CPU 수와 메모리에 따라 JVM의 GC·JIT 스레드 수와 힙이 달라지므로 GC처럼
     # JVM 동작을 볼 때는 CORE_CPUS=2, CORE_MEM_LIMIT=2560m을 준다(docs/plans/core-cpu-ab-plan.md D2). 비우면 제한하지 않는다.
     # 운영 JVM은 컨테이너 한도가 아니라 서버 메모리의 1/4(약 1GB)을 힙으로 잡는다. 같은 힙은 CORE_JAVA_TOOL_OPTIONS에 -Xmx1g를 더한다.
     cpus: ${CORE_CPUS:-0}
