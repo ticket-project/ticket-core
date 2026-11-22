@@ -26,8 +26,8 @@ import lombok.NoArgsConstructor;
  * <p>Order 하나에는 여러 Payment가 있을 수 있고(`1:0..N`), Payment 한 건이 실패해도 Order는 만료 전까지 다시 결제를 시도할 수 있다. {@code orderId}는
  * booking {@code Order}에 대한 scalar 참조일 뿐 JPA 연관관계가 아니다 — cross-module JPA 관계와 물리 FK는 만들지 않는다(ADR 0003 §4).
  *
- * <p>이번 entity-only 단계는 PG client, 승인/실패/취소 API, callback/webhook을 구현하지 않는다. 아래 상태 전이 메서드는 그 자체가 PG 연동이 아니라, Payment
- * aggregate가 자신의 상태 불변식을 스스로 지키게 하는 도메인 규칙이다(추후 후속 작업이 이 메서드를 호출한다).
+ * <p>결제 확정 흐름(ADR 0025)은 PG를 부르기 전에 시도를 {@code PROCESSING}으로 저장하고, 승인되면 {@code SUCCEEDED}, 거절되면 {@code FAILED}, 기한을 넘겨
+ * 승인돼 취소하면 {@code CANCELED}로 바꾼다. 결과를 모르면 {@code PROCESSING}으로 남는다.
  */
 @Getter
 @Entity
@@ -50,8 +50,9 @@ public class Payment extends AuditedEntity {
     @Column(nullable = false, length = 32)
     private String provider;
 
-    @Column(nullable = false, length = 32)
-    private String method;
+    /** 토스 승인 응답의 결제 수단("카드", "간편결제" 등)이다. 승인 전에는 모른다. */
+    @Column(length = 32)
+    private @Nullable String method;
 
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;
@@ -60,7 +61,8 @@ public class Payment extends AuditedEntity {
     @Column(nullable = false, length = 16)
     private PaymentState status;
 
-    @Column(name = "provider_payment_key", length = 64)
+    /** PG가 만든 결제 번호(토스 paymentKey)다. 유일 제약이 같은 결제의 중복 확정 요청을 막는다. */
+    @Column(name = "provider_payment_key", length = 200)
     private @Nullable String providerPaymentKey;
 
     @Column(name = "requested_at", nullable = false)
@@ -86,28 +88,29 @@ public class Payment extends AuditedEntity {
             final String paymentKey,
             final Integer attemptNo,
             final String provider,
-            final String method,
+            final String providerPaymentKey,
             final BigDecimal amount,
             final LocalDateTime requestedAt) {
         this.orderId = orderId;
         this.paymentKey = paymentKey;
         this.attemptNo = attemptNo;
         this.provider = provider;
-        this.method = method;
+        this.providerPaymentKey = providerPaymentKey;
         this.amount = amount;
         this.status = PaymentState.READY;
         this.requestedAt = requestedAt;
     }
 
+    /** 결제 시도를 만든다. {@code paymentKey}는 우리가 만든 시도 키(PG 멱등키로도 쓴다), {@code providerPaymentKey}는 브라우저 인증 뒤 PG가 준 결제 번호다. */
     public static Payment request(
             final Long orderId,
             final String paymentKey,
             final Integer attemptNo,
             final String provider,
-            final String method,
+            final String providerPaymentKey,
             final BigDecimal amount,
             final LocalDateTime requestedAt) {
-        return new Payment(orderId, paymentKey, attemptNo, provider, method, amount, requestedAt);
+        return new Payment(orderId, paymentKey, attemptNo, provider, providerPaymentKey, amount, requestedAt);
     }
 
     public void process() {
@@ -117,10 +120,10 @@ public class Payment extends AuditedEntity {
         this.status = PaymentState.PROCESSING;
     }
 
-    public void approve(final String providerPaymentKey, final LocalDateTime approvedAt) {
+    public void approve(final @Nullable String method, final LocalDateTime approvedAt) {
         validateRetryableTransition("approve");
         this.status = PaymentState.SUCCEEDED;
-        this.providerPaymentKey = providerPaymentKey;
+        this.method = method;
         this.approvedAt = approvedAt;
     }
 
