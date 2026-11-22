@@ -43,20 +43,13 @@ Covers code, identifiers, log/error messages, comments, docs, examples, commit m
 - Check APIs, signatures, CLI flags, and config keys against the docs for the version in use.
 - Read existing code and docs first; contradict them only with new evidence.
 
-## Other projects' code (absolute)
+## Other projects' code
 
-- License compliance comes first.
-- Consult only <PROJECT_LIST> via public docs and APIs. Refuse any whose license or terms conflict with <LICENSE>.
-- Reading, copying, translating, or paraphrasing their code, structure, names, or text needs the user's explicit approval, even under a compatible license.
-- No clean-room work without the user's explicit approval.
-- Each direct dependency's license must be compatible with <LICENSE>; meet its notice, attribution, and LICENSE/NOTICE terms.
+- Check another project's license before using its code; copy, translate, or paraphrase its code only with the user's approval.
 
 ## Security
 
-- No secrets or hardcoded sensitive values anywhere, tests and examples included; use env vars, secret stores, untracked config, or fakes.
-- Vet each dependency added directly to the project: use only established projects with a known maintainer, release history, wide use, and active maintenance.
-- Check each for recent security incidents, such as vulnerability reports or supply-chain compromises.
-- Before downloading, propose each new dependency and wait for the user's approval: name, maintainer, first release, need, alternatives, security incidents found.
+- Before downloading, propose each new dependency and wait for the user's approval: name, maintainer, first release, need, alternatives, recent security incidents found. Prefer established, widely used, actively maintained projects.
 - Compare candidates only from docs, registry, and repo pages; never download or trial them.
 - Confirm the exact name and publisher on the official registry to rule out typosquatting.
 - Pin by version, commit, or checksum; commit lockfiles.
@@ -67,18 +60,8 @@ Covers code, identifiers, log/error messages, comments, docs, examples, commit m
 - Define expected behavior before implementing.
 - Run relevant tests and checks after changes, chosen per [testing](docs/testing.md); add tests for changed behavior and regressions.
 - Never weaken tests or remove assertions to make them pass.
-- Never claim something ran or passed unless it did.
-- Report what changed, what was verified, and what remains untested or failing, separate from suggestions.
 
 ## Compatibility
 
 - Keep public interfaces and documented behavior unless the task requires a change; flag breaking changes before implementing.
 - Account for existing data, migrations, and rollback.
-- Never silently discard, overwrite, or transform user data.
-
-## Legal compliance (absolute)
-
-- Every action, including data collection, use of copyrighted works, third-party services, development, and debugging, must comply with applicable laws, regulations, and terms of service of every relevant country.
-- Act only where it is clearly lawful and permitted; if legality or terms are unclear, stop and ask the user.
-- Never bypass access restrictions.
-- Never state conclusions on questions that need legal interpretation; flag them as such.
