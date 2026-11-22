@@ -46,12 +46,13 @@ spring:
         base-url: https://kapi.kakao.com
         connect-timeout: 5s
         read-timeout: 3s
-      # 결제 승인·취소(payment.toss.TossPaymentsApi). 응답을 기다리는 동안 결제 확정 요청 스레드가 묶이고, 시간을 넘기면
-      # 결과를 모르는 결제(E9006)로 남는다. 토스 승인은 보통 수 초 안에 끝난다.
+      # 결제 승인·취소(payment.toss.TossPaymentsApi). 읽기 timeout은 토스 권장값 60초다
+      # (https://docs.tosspayments.com/resources/glossary/timeout). 넘기면 결과를 모르는 결제(E9006)로 남는다.
+      # 연결 timeout은 토스 권장값이 없다. 연결 장애를 빨리 드러내도록 짧게 둔다.
       toss:
         base-url: https://api.tosspayments.com
         connect-timeout: 3s
-        read-timeout: 10s
+        read-timeout: 60s
   security:
     oauth2:
       client:

@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -111,11 +113,76 @@ class PaymentConfirmE2ETest extends BookingE2ETestSupport {
         assertError(confirm, HttpStatus.CONFLICT, "E9005");
         assertThat(FakeTossPayments.requestsTo("/tgen_late/cancel"))
                 .singleElement()
-                .satisfies(request -> assertThat(request.idempotencyKey())
-                        .isEqualTo("cancel-" + paymentColumn("payment_key", "tgen_late")));
+                .satisfies(request ->
+                        assertThat(request.idempotencyKey()).isEqualTo(paymentColumn("payment_key", "tgen_late")));
         assertThat(paymentColumn("status", "tgen_late")).isEqualTo("CANCELED");
         assertThat(orderStatus(token, orderKey)).isEqualTo("EXPIRED");
         assertThat(seatStateInDb(SEAT_ID)).isEqualTo("AVAILABLE");
+    }
+
+    /** 취소마저 실패하면 돈이 빠진 채일 수 있다. 실패나 취소로 덮지 않고 결과 모름으로 남긴다. */
+    @Test
+    void 늦은_승인의_취소가_실패하면_시도를_결과_모름으로_남긴다() {
+        final String token = loginAsNewMember("pay-late-cancel@e2e.test");
+        final String orderKey = createPendingOrder(token, SEAT_ID);
+        FakeTossPayments.beforeNextConfirmResponse(() -> expireOrder(orderKey));
+        FakeTossPayments.failNextCancel(500, "FAILED_INTERNAL_SYSTEM_PROCESSING", "내부 시스템 처리 작업이 실패했습니다.");
+
+        final ResponseEntity<JsonNode> confirm = confirm(token, orderKey, "tgen_late_cancel", SEAT_PRICE);
+
+        assertError(confirm, HttpStatus.BAD_GATEWAY, "E9006");
+        assertThat(FakeTossPayments.requestsTo("/tgen_late_cancel/cancel")).hasSize(1);
+        assertThat(paymentColumn("status", "tgen_late_cancel")).isEqualTo("PROCESSING");
+        assertThat(orderStatus(token, orderKey)).isEqualTo("EXPIRED");
+    }
+
+    /** 응답을 못 받은 결제는 돈이 빠졌을 수 있다. 실패로 단정하지 않고, 같은 주문의 새 시도도 막아 이중 결제를 피한다. */
+    @Test
+    void 토스_응답이_시간을_넘기면_결과_모름으로_남기고_새_시도를_막는다() {
+        final String token = loginAsNewMember("pay-timeout@e2e.test");
+        final String orderKey = createPendingOrder(token, SEAT_ID);
+        FakeTossPayments.delayNextConfirm(Duration.ofSeconds(3));
+
+        final ResponseEntity<JsonNode> timedOut = confirm(token, orderKey, "tgen_timeout", SEAT_PRICE);
+
+        assertError(timedOut, HttpStatus.BAD_GATEWAY, "E9006");
+        assertThat(paymentColumn("status", "tgen_timeout")).isEqualTo("PROCESSING");
+        assertThat(orderStatus(token, orderKey)).isEqualTo("PENDING");
+
+        final ResponseEntity<JsonNode> retried = confirm(token, orderKey, "tgen_after_timeout", SEAT_PRICE);
+
+        assertError(retried, HttpStatus.CONFLICT, "E9003");
+        assertThat(FakeTossPayments.requestsTo("/confirm")).hasSize(1);
+    }
+
+    /** "이미 처리된 결제"는 4xx지만 실패가 아니다. 앞선 승인이 성공했을 수 있다. */
+    @Test
+    void 토스가_이미_처리된_결제라고_하면_실패로_단정하지_않는다() {
+        final String token = loginAsNewMember("pay-processed@e2e.test");
+        final String orderKey = createPendingOrder(token, SEAT_ID);
+        FakeTossPayments.rejectNextConfirm(400, "ALREADY_PROCESSED_PAYMENT", "이미 처리된 결제 입니다.");
+
+        final ResponseEntity<JsonNode> confirm = confirm(token, orderKey, "tgen_processed", SEAT_PRICE);
+
+        assertError(confirm, HttpStatus.BAD_GATEWAY, "E9006");
+        assertThat(paymentColumn("status", "tgen_processed")).isEqualTo("PROCESSING");
+    }
+
+    /** 결제 버튼을 두 번 눌러 같은 토스 결제 번호가 겹쳐 오면, 뒤 요청은 앞 시도가 끝나기 전이라도 토스를 부르지 않는다. */
+    @Test
+    void 같은_결제가_겹쳐_오면_뒤_요청은_토스를_부르지_않는다() {
+        final String token = loginAsNewMember("pay-double@e2e.test");
+        final String orderKey = createPendingOrder(token, SEAT_ID);
+        final AtomicReference<ResponseEntity<JsonNode>> second = new AtomicReference<>();
+        FakeTossPayments.beforeNextConfirmResponse(
+                () -> second.set(confirm(token, orderKey, "tgen_double", SEAT_PRICE)));
+
+        final ResponseEntity<JsonNode> first = confirm(token, orderKey, "tgen_double", SEAT_PRICE);
+
+        assertThat(first.getStatusCode()).as("앞 요청 응답: %s", first.getBody()).isEqualTo(HttpStatus.OK);
+        assertError(second.get(), HttpStatus.CONFLICT, "E9003");
+        assertThat(FakeTossPayments.requestsTo("/confirm")).hasSize(1);
+        assertThat(orderStatus(token, orderKey)).isEqualTo("CONFIRMED");
     }
 
     @Test

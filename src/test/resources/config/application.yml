@@ -16,3 +16,10 @@ KAKAO_ADMIN_KEY: test
 OAUTH2_REQUEST_COOKIE_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
 # 결제 승인 요청의 Basic 인증 헤더를 가짜 토스 서버(FakeTossPayments)에서 확인할 수 있게 채운다.
 TOSS_SECRET_KEY: test_sk_fake
+
+spring:
+  http:
+    serviceclient:
+      toss:
+        # 결과 모름(timeout) 테스트가 운영값 60초를 기다리지 않게 줄인다. 승인 직전 할 일(beforeNextConfirmResponse)이 HTTP 왕복을 해도 넘지 않을 만큼은 둔다.
+        read-timeout: 2s
