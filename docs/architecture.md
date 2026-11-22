@@ -39,7 +39,7 @@ DAG의 원본은 `com.ticket.ModularityTests`, 공개 named interface의 원본�
 | Show | Show, ShowGenre, Category, Genre, Performer, Performance(회차 일정만), Grade, PerformanceGrade | 가격 원본은 `PerformanceGrade.price`. Show의 판매 필드(`displaySaleType`/`displaySaleWindow`)는 화면 표시 전용이고 실제 판단은 Booking의 `PerformanceSalesPolicy`가 한다 |
 | Venue | Venue, Seat, Region | 물리 시설. 좌석은 회차와 무관하게 존재한다 |
 | Booking | PerformanceSeat, Selection, Hold, Order, OrderSeat, Ticket, PerformanceSalesPolicy | 좌석 선점·주문과 발권 모델을 소유한다. admission token 검증도 소유한다 |
-| Payment | Payment | 결제 시도. entity-only 단계 |
+| Payment | Payment | 결제 시도와 PG(토스페이먼츠) 승인·취소. 승인된 결제를 booking 공개 계약으로 주문 확정에 잇는다 |
 | Like | Like | 찜 데이터·불변식. 대상 종류는 `LikeType`으로 값화(지금은 SHOW뿐). 찜 생성·해제·상태 조회 endpoint는 like가 소유하고, 공연 표시값을 조합하는 "내 찜 목록"만 show가 소유한다 |
 | Member | Member, MemberSocialAccount | 회원 테이블과 인증 데이터(이메일·역할·탈퇴 상태·소셜 연결). 가입·로그인은 소셜(OAuth2) 전용이라 소셜 신원 해석(없으면 회원 생성)과 활성 상태 확인을 member의 공개 계약이 맡고, 코드 교환·갱신·로그아웃·탈퇴 조립과 JWT·OAuth2 provider 처리는 `security`가 소유한다 |
 
@@ -68,7 +68,9 @@ DAG의 원본은 `com.ticket.ModularityTests`, 공개 named interface의 원본�
   때문이다.
 - `booking -> security`는 WebSocket 인증 하나뿐이다. STOMP CONNECT는 HTTP filter chain을 타지 않아
   좌석 상태 구독 인터셉터가 access token을 직접 검증한다.
-- `payment`는 entity-only 단계라 업무 모듈 의존이 없다.
+- `payment -> booking`은 결제 확정 하나다. payment가 booking의 `OrderPaymentApi`로 주문 금액을 읽고, 같은 트랜잭션에서 주문과
+  좌석을 확정한다([ADR 0025](adr/0025-payment-confirms-order-in-one-transaction-pg-call-outside.md)). booking은 payment를 모른다.
+  `payment -> member`는 controller가 `AuthenticatedMember`를 받기 때문이다.
 - 순환은 없다. 새 edge가 필요해 보이면 먼저 반대 방향으로 풀 수 있는지 본다.
 
 ## Aggregates
@@ -144,7 +146,8 @@ root를 찾는 조회는 root Repository가 가진다(`MemberRepository.findActi
 아니다. `security`는 `auth`/`jwt`/
 `oauth`/`token`/`http` 등 기능별로, `shared`는 공개 계약 `api`/`web`/`exception`/`jpa`와 실행 설정 `config`로
 나눈다. `booking`에는 capability 외에 기술 패키지 `admission`(admission token 검증·예매 진입 확인),
-`websocket`(STOMP 설정·인증·좌석 상태 relay 구독)이 있다. 좌석 상태 변경은 락 없이 `persistence`의 Lua 스크립트가
+`websocket`(STOMP 설정·인증·좌석 상태 relay 구독)이 있다. `payment`에는 `port.PaymentGateway`의 토스페이먼츠 구현인 기술 패키지
+`toss`가 있다. 좌석 상태 변경은 락 없이 `persistence`의 Lua 스크립트가
 한다([예매 수명주기](core-booking-lifecycle.md#지켜야-할-원칙)). 쓰지 않는 역할 폴더를 미리 만들지 않는다.
 
 | 역할 | 책임 |
@@ -210,6 +213,5 @@ FE가 부르는 경로는 아래와 같다(ticket-fe `origin/dev`·`main` 2026-0
 handler가 오류 코드 enum의 exhaustive switch로 정한다. 업무 예외는 `<Module>Exception(<Module>ErrorCode[, data])`
 하나가 기본이고 공개 문구는 오류 코드 enum이 갖는다([ADR 0010](adr/0010-exceptions-do-not-own-http-status.md)).
 booking은 이와 별도로 admission token 오류 `AdmissionTokenException(AdmissionErrorCode, reason)`을 두고,
-security의 예외는 `java.lang.SecurityException`을 가리지 않도록 `AuthException(SecurityErrorCode[, data])`이다. venue와
-payment에는 오류 코드 체계가 없다 — venue는 공통 `NotFoundException` 하위 타입(`VenueNotFoundException`)만 있고
-payment에는 예외가 없다. 어느 모듈의 것도 아닌 오류와 base 타입은 `shared.exception`이 소유한다.
+security의 예외는 `java.lang.SecurityException`을 가리지 않도록 `AuthException(SecurityErrorCode[, data])`이다. venue에는 오류 코드 체계가 없다 — 공통 `NotFoundException` 하위 타입(`VenueNotFoundException`)만 있다. payment는
+`PaymentException(PaymentErrorCode[, data])`(E9xxx)이다. 어느 모듈의 것도 아닌 오류와 base 타입은 `shared.exception`이 소유한다.

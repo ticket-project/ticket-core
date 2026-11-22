@@ -85,6 +85,7 @@ docker compose -f docker-compose-local.yml up -d --build --wait
 | `JWT_ACCESS_TOKEN_EXPIRATION_SECONDS`, `JWT_REFRESH_TOKEN_EXPIRATION_SECONDS` | 위 예시 값 | `ops/ecs/ticket-be.json`의 `environment`(평문) |
 | `GOOGLE_CLIENT_ID`·`_SECRET`, `KAKAO_CLIENT_ID`·`_SECRET`, `KAKAO_ADMIN_KEY` | 아무 값. 소셜 로그인만 안 된다 | 각 공급자 개발자 콘솔 |
 | `OAUTH2_REQUEST_COOKIE_KEY` | 위 예시 값(Base64로 인코딩한 32바이트) | `ops/ecs/ticket-be.json`의 `secrets`(SSM). 모든 인스턴스가 같은 값. `openssl rand -base64 32`로 만든다 |
+| `TOSS_SECRET_KEY` | 선택. 토스페이먼츠 개발자센터의 결제창(API 개별 연동) 테스트 시크릿 키 `test_sk_...`. 없으면 기동은 되고 결제 승인만 토스가 거절한다 | 아직 넣지 않았다. 넣을 때 SSM 파라미터를 먼저 만들고 `ops/ecs/ticket-be.json`의 `secrets`에 더한다 |
 
 - 소셜 로그인을 로컬에서 확인하려면 공급자 콘솔에 `http://localhost:8080/api/v1/auth/oauth2/callback/google`(또는
   `kakao`)을 등록하고 발급받은 값을 쓴다.

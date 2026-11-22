@@ -198,7 +198,7 @@ WebSocket 사용자에게 보내는 경로다. 좌석 분산 락 없이 Lua 하�
 (3) 다른 모듈에 entity 대신 내보내는 `*Snapshot` 값, (4) 트랜잭션 안에서 읽어 밖으로 들고 나가는 값(`OrderHoldSnapshot`).
 
 **entity-only 단계**:
-테이블·entity·Repository만 있고 그걸 쓰는 업무 흐름은 아직 없는 상태다. 지금 `payment`와 `Ticket`이 그렇다.
+테이블·entity·Repository만 있고 그걸 쓰는 업무 흐름은 아직 없는 상태다. 지금 `Ticket`이 그렇다.
 
 ### 찜
 
