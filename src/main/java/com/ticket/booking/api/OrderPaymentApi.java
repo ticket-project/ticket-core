@@ -9,9 +9,8 @@ public interface OrderPaymentApi {
     Optional<PayableOrder> findPayableOrder(String orderKey, long memberId, LocalDateTime now);
 
     /**
-     * 결제 승인된 주문을 확정한다. 주문 행을 잠그고, 주문 좌석의 선점이 이 주문 것이고 기한 전일 때만 좌석을 판매 확정(RESERVED)하고 주문을 CONFIRMED로 바꾼다.
-     *
-     * <p>호출자 트랜잭션 안에서만 부른다. 결제 시도 기록과 같은 커밋에 들어가야 하기 때문이다. 확정할 수 없으면 {@link OrderNotConfirmableException}을 던진다.
+     * 결제 승인된 주문을 CONFIRMED로, 주문 좌석을 판매 확정(RESERVED)으로 바꾼다. 결제 시도 기록과 같은 커밋에 들어가야 하므로 호출자 트랜잭션 안에서만 부른다. 확정할 수 없으면
+     * {@link OrderNotConfirmableException}을 던진다.
      */
     void confirmPaidOrder(String orderKey, long memberId, LocalDateTime now);
 }

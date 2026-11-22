@@ -13,8 +13,8 @@ import org.springframework.web.service.annotation.PostExchange;
 /**
  * 토스페이먼츠 코어 API(결제 승인·취소) 클라이언트다. base-url·timeout은 {@code spring.http.serviceclient.toss}가 정한다.
  *
- * <p>인증은 시크릿 키 뒤에 {@code :}을 붙여 base64로 인코딩한 Basic 헤더다. {@code Idempotency-Key}를 붙이면 같은 키의 재요청에 토스가 첫 응답을 그대로 돌려준다(15일
- * 유효).
+ * <p>인증은 시크릿 키 뒤에 {@code :}을 붙여 base64로 인코딩한 Basic 헤더다. {@code Idempotency-Key}의 쓰임은 ADR 0025 결정 8, 토스 규격은
+ * https://docs.tosspayments.com/reference/using-api/authorization 이다.
  */
 @HttpExchange("/v1/payments")
 public interface TossPaymentsApi {

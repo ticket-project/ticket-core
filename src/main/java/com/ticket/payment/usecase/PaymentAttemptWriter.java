@@ -20,7 +20,7 @@ import com.ticket.payment.port.PaymentApproval;
 
 import lombok.RequiredArgsConstructor;
 
-/** 결제 확정의 짧은 쓰기 트랜잭션들이다(ADR 0025의 T1·T2). PG 호출은 이 트랜잭션들 사이, 트랜잭션 밖에서 {@link ConfirmPaymentUseCase}가 한다. */
+/** 결제 확정의 짧은 쓰기 트랜잭션 T1·T2다. 순서는 {@code docs/core-booking-lifecycle.md}의 "결제 확정"을 본다. */
 @Service
 @RequiredArgsConstructor
 public class PaymentAttemptWriter {
@@ -29,7 +29,7 @@ public class PaymentAttemptWriter {
     private final OrderPaymentApi orderPaymentApi;
     private final PaymentRepository paymentRepository;
 
-    /** T1. 주문을 확인하고 결제 시도를 {@code PROCESSING}으로 저장한다. PG를 부르기 전에 저장해야, 승인 뒤 응답을 못 받거나 서버가 멈춰도 이 시도를 찾아 PG에 조회할 수 있다. */
+    /** T1. 주문을 확인하고 결제 시도를 {@code PROCESSING}으로 저장한다. PG 호출 전에 저장하는 이유는 ADR 0025 결정 3이다. */
     @Transactional
     public StartedPayment start(final ConfirmPaymentUseCase.Input input, final LocalDateTime now) {
         final PayableOrder order = orderPaymentApi
@@ -49,6 +49,7 @@ public class PaymentAttemptWriter {
         }
         final Payment payment = Payment.request(
                 order.orderId(),
+                // 시도 키는 토스 멱등키로도 쓴다. UUID 36자는 payment_key(64자)와 토스 멱등키 상한(300자) 안에 든다.
                 UUID.randomUUID().toString(),
                 attempts.size() + 1,
                 PROVIDER_TOSS,
@@ -66,7 +67,7 @@ public class PaymentAttemptWriter {
                 payment.getId(), payment.getPaymentKey(), order.totalAmount().longValueExact());
     }
 
-    /** T2. 주문·좌석을 확정하고 시도를 {@code SUCCEEDED}로 바꾼다. 주문을 확정할 수 없으면 booking이 던진 예외로 함께 롤백된다. */
+    /** T2. 주문·좌석을 확정하고 시도를 {@code SUCCEEDED}로 바꾼다. 확정할 수 없으면 booking이 던진 예외로 함께 롤백된다. */
     @Transactional
     public void approve(
             final StartedPayment started,

@@ -1,7 +1,7 @@
 package com.ticket.payment.port;
 
 /**
- * PG 결제 승인·취소 출력 계약이다(ADR 0025). DB 트랜잭션 밖에서 부른다 — PG 응답을 기다리는 동안 connection을 쥐지 않는다.
+ * PG 결제 승인·취소 출력 계약이다(ADR 0025).
  *
  * <p>결과를 두 종류의 실패로 나눈다. 확정된 거절은 {@link PaymentRejectedException}, 성공인지 실패인지 모르면
  * {@link PaymentResultUnknownException}이다. 결과를 모르는 결제를 실패로 단정하면 실제로 돈이 빠진 고객이 표를 받지 못한다.

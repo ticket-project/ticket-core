@@ -26,8 +26,7 @@ import lombok.NoArgsConstructor;
  * <p>Order 하나에는 여러 Payment가 있을 수 있고(`1:0..N`), Payment 한 건이 실패해도 Order는 만료 전까지 다시 결제를 시도할 수 있다. {@code orderId}는
  * booking {@code Order}에 대한 scalar 참조일 뿐 JPA 연관관계가 아니다 — cross-module JPA 관계와 물리 FK는 만들지 않는다(ADR 0003 §4).
  *
- * <p>결제 확정 흐름(ADR 0025)은 PG를 부르기 전에 시도를 {@code PROCESSING}으로 저장하고, 승인되면 {@code SUCCEEDED}, 거절되면 {@code FAILED}, 기한을 넘겨
- * 승인돼 취소하면 {@code CANCELED}로 바꾼다. 결과를 모르면 {@code PROCESSING}으로 남는다.
+ * <p>결제 확정 흐름에서 상태가 바뀌는 시점은 {@code docs/core-booking-lifecycle.md}의 "결제 확정"을 본다.
  */
 @Getter
 @Entity

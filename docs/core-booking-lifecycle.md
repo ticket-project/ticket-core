@@ -6,7 +6,7 @@
 
 **구현 범위**: `PENDING` 주문은 결제 확정(`ConfirmPaymentUseCase`, 아래 "결제 확정"), 만료(`ExpireOrderUseCase`),
 취소(`CancelOrderUseCase`)로 끝난다. booking의 `Ticket`은 아직 entity-only 단계라 확정 주문에 티켓을 발급하지 않는다.
-결과를 모르는 결제의 조회·보정, 웹훅, 환불도 아직 없다([#218](https://github.com/ticket-project/ticket-core/issues/218)).
+결과를 모르는 결제의 조회·보정, 웹훅, 환불은 없다([#218](https://github.com/ticket-project/ticket-core/issues/218)).
 
 ## 지켜야 할 원칙
 
@@ -166,7 +166,7 @@ ConfirmPaymentUseCase (트랜잭션 없음)
        -> 요청 금액 == 주문 총액(아니면 E9002. 토스를 부르지 않는다)
        -> 같은 주문에 PROCESSING 시도가 있으면 E9003(앞 시도가 승인됐을 수 있다)
        -> Payment 저장(PROCESSING, 토스 paymentKey 포함). 같은 paymentKey·시도 번호가 동시에 오면 유일 제약 → E9003
-  -> 트랜잭션 밖: 토스 승인 API(Idempotency-Key = 시도 키, 금액 = 서버 총액)
+  -> 트랜잭션 밖: 토스 승인 API(Idempotency-Key = 시도 키, 금액 = 서버 총액, 읽기 timeout 60초)
        -> 거절(4xx): Payment FAILED, E9004(error.data에 토스 코드·문구). 주문은 기한까지 다시 결제할 수 있다
        -> 결과 모름(timeout·5xx·"처리 중/이미 처리됨"): Payment PROCESSING 그대로, E9006
   -> T2 PaymentAttemptWriter.approve (짧은 쓰기 트랜잭션)
@@ -181,7 +181,7 @@ ConfirmPaymentUseCase (트랜잭션 없음)
 않는다. 확정 좌석은 DB `RESERVED`라 좌석 상태 조회에서 점유로 보이고 좌석 선택은 `E3003`으로 거절된다. Redis hold 키는 TTL로 풀리고,
 확정 주문은 만료 청소 대상이 아니라 `RELEASED` 알림도 나가지 않는다.
 
-`PROCESSING`으로 남은 시도(E9006)는 아직 자동으로 정리하지 않는다. 그 주문은 새 결제 시도도 E9003으로 막혀 만료까지 기다린다.
+`PROCESSING`으로 남은 시도(E9006)는 자동으로 정리하지 않는다. 그 주문은 새 결제 시도도 E9003으로 막혀 만료까지 기다린다.
 토스 결제 조회로 확정하거나 취소하는 보정은 #218의 다음 단계다.
 
 ## 결제 시도와 Order 상태
