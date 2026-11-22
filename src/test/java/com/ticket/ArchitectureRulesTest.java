@@ -106,6 +106,7 @@ class ArchitectureRulesTest {
      * {@code verify()}가 강제한다.
      */
     private static final Set<String> EXPOSED_NAMED_INTERFACES = Set.of(
+            "booking :: api",
             "like :: api",
             "member :: api",
             "security :: api",
