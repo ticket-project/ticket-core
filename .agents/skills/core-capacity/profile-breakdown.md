@@ -28,7 +28,14 @@
 - **정규식은 RE2다.** `(?!...)` 같은 앞보기는 400 오류다. 빼고 싶은 것은 고를 것을 나열해 쓴다.
 - **라이브러리 패키지 필터는 감싸는 프레임 때문에 부푼다.** 필터·프록시처럼 아래 일을 감싸는 프레임이 있으면 그 아래 전부가 잡힌다.
   주문 생성에서 Micrometer 47%, Redisson·Netty 86%, Hikari 21%가 나왔다. 단계는 우리 클래스로 고르고, 라이브러리 몫은 감싸지 않는
-  것(Datadog 추적기 내부 등)만 참고로 본다.
+  것(Datadog 추적기 내부 등)만 참고로 본다. Tomcat `WsFilter`가 모든 HTTP 요청을 감싸 WebSocket 패키지 필터도 부푼다(2026-11-20 48%).
+- **깊은 스택은 끝이 잘린다.** 130단계쯤 넘는 표본은 깊은 쪽 프레임이 빠지고 끝에 엉뚱한 프레임이 붙는다(2026-11-20: 좌석 임대
+  `UPDATE` 스택 끝에 Redisson `CommandDecoder`). 그래서 DB 드라이버·Redis 클라이언트처럼 스택 끝에 오는 라이브러리 몫은 순위 근거로 쓰지
+  않는다. 중간 깊이의 우리 클래스·메서드 값은 영향이 없다(함께 나올 수 없는 `leaseSeats`·`requireActive` 교차 0).
+- **교차는 합집합으로 낸다.** 두 필터를 함께 거는 옵션은 없다. A와 B가 함께 있는 몫 = A + B − `A|B`.
+- **요청 밖·스레드별 몫은 표본 값으로 고른다.** 요청 이름이 없는 표본은 `endpointRegexFilter: "^_UNASSIGNED_$"`, 스레드는
+  `attribute: "thread"`와 `attributeValuesRegexFilter`(예: `^(GC Thread|G1 )`, `^C[12] Compiler`, `^redisson`, `^http-nio-8080-exec`)로
+  고른다. 표본에 붙은 값이라 스택 깊이와 무관하고 서로 겹치지 않는다. 응답의 `topEndpoints`·`topAttributeValues`는 상위 10개만 준다.
 - **`@Transactional`의 시작·커밋은 메서드 밖(프록시)에서 돈다.** `PendingOrderCreator` 값에는 커밋이 없다. `^JpaTransactionManager$`를
   따로 읽어 더한다(주문 생성에서 7.3%).
 - **메서드 값은 그 클래스 값을 넘을 수 없다.** 아래 코드는 `parent`를 적은 단계마다 이것을 검사한다. 넘으면 다른 클래스가 섞인 것이다.
