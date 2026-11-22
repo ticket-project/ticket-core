@@ -14,3 +14,5 @@ KAKAO_CLIENT_ID: test
 KAKAO_CLIENT_SECRET: test
 KAKAO_ADMIN_KEY: test
 OAUTH2_REQUEST_COOKIE_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+# 결제 승인 요청의 Basic 인증 헤더를 가짜 토스 서버(FakeTossPayments)에서 확인할 수 있게 채운다.
+TOSS_SECRET_KEY: test_sk_fake

@@ -5,6 +5,7 @@ import org.redisson.api.RedissonClient;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import com.ticket.booking.api.OrderPaymentApi;
 import com.ticket.testsupport.persistence.MigratedSchema;
 
 /**
@@ -16,6 +17,10 @@ import com.ticket.testsupport.persistence.MigratedSchema;
 class PaymentModuleTests {
     @MockitoBean
     private RedissonClient redissonClient;
+
+    /** STANDALONE bootstrap은 com.ticket.payment만 스캔한다. 결제 확정이 부르는 booking 공개 계약은 그 밖이라 대체한다. */
+    @MockitoBean
+    private OrderPaymentApi orderPaymentApi;
 
     @Test
     void bootstraps() {}
