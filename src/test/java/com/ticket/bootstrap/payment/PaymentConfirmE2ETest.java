@@ -232,7 +232,7 @@ class PaymentConfirmE2ETest extends BookingE2ETestSupport {
                 .asString();
     }
 
-    /** 결제 기한과 좌석 선점 기한(= 주문 만료 시각)을 1초 전으로 당긴다. */
+    /** 결제 기한과 좌석 임대 기한(= 주문 만료 시각)을 1초 전으로 당긴다. */
     private void expireOrder(final String orderKey) {
         final LocalDateTime past = LocalDateTime.now(clock).minusSeconds(1);
         jdbcTemplate.update("update orders set expires_at = ? where order_key = ?", past, orderKey);

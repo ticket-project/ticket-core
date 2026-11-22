@@ -26,7 +26,7 @@ import com.ticket.member.api.MemberAccountApi;
 import com.ticket.member.api.SocialIdentity;
 import com.ticket.member.api.SocialProvider;
 
-/** 결제 확정 계약(ADR 0025)을 실제 PostgreSQL로 확인한다. 주문은 Redis를 거치지 않고 {@link PendingOrderCreator}로 바로 만든다 — 확정은 DB 선점만 본다. */
+/** 결제 확정 계약(ADR 0025)을 실제 PostgreSQL로 확인한다. 주문은 Redis를 거치지 않고 {@link PendingOrderCreator}로 바로 만든다 — 확정은 DB 임대만 본다. */
 @SuppressWarnings("NonAsciiCharacters")
 class OrderPaymentServiceIntegrationTest extends BookingE2ETestSupport {
     private static final long FIRST_SEAT = SEAT_IDS.get(0);
@@ -90,9 +90,9 @@ class OrderPaymentServiceIntegrationTest extends BookingE2ETestSupport {
         assertThat(seatStateOf(FIRST_SEAT)).isEqualTo("AVAILABLE");
     }
 
-    /** Redis 손실 같은 이유로 좌석 하나가 다른 선점으로 넘어갔으면 확정하지 않고, 나머지 좌석도 판매 확정되지 않게 롤백된다. */
+    /** Redis 손실 같은 이유로 좌석 하나가 다른 임대로 넘어갔으면 확정하지 않고, 나머지 좌석도 판매 확정되지 않게 롤백된다. */
     @Test
-    void 좌석_하나라도_다른_선점이면_어느_좌석도_확정하지_않는다() {
+    void 좌석_하나라도_다른_임대면_어느_좌석도_확정하지_않는다() {
         final long member = memberId();
         final String orderKey = create(member, List.of(FIRST_SEAT, SECOND_SEAT), inMinutes(10));
         execute(
@@ -107,7 +107,7 @@ class OrderPaymentServiceIntegrationTest extends BookingE2ETestSupport {
     }
 
     @Test
-    void 확정된_좌석은_기한이_지나도_다시_선점되지_않는다() {
+    void 확정된_좌석은_기한이_지나도_다시_임대되지_않는다() {
         final long member = memberId();
         final String orderKey = create(member, List.of(FIRST_SEAT), inMinutes(10));
         inTransaction(() -> orderPaymentApi.confirmPaidOrder(orderKey, member, now()));
@@ -120,7 +120,7 @@ class OrderPaymentServiceIntegrationTest extends BookingE2ETestSupport {
                 .executeUpdate());
 
         assertThatThrownBy(() -> create(memberId(), List.of(FIRST_SEAT), inMinutes(10)))
-                .as("판매 확정 좌석은 state 조건으로 선점에서 빠진다")
+                .as("판매 확정 좌석은 state 조건으로 임대에서 빠진다")
                 .isInstanceOfSatisfying(
                         BookingException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(BookingErrorCode.E6000));

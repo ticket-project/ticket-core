@@ -35,7 +35,7 @@ public class OrderPaymentService implements OrderPaymentApi {
                         order.getId(), order.getTotalAmount(), order.effectiveStatus(now) == OrderState.PENDING));
     }
 
-    /** 취소·만료와 같은 순서(주문 잠금 → 좌석)로 잠근다. 좌석은 선점 기한과 소유를 조건으로 한 문장에서 확정한다(ADR 0023). */
+    /** 취소·만료와 같은 순서(주문 잠금 → 좌석)로 잠근다. 좌석은 임대 기한과 소유를 조건으로 한 문장에서 확정한다(ADR 0023). */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void confirmPaidOrder(final String orderKey, final long memberId, final LocalDateTime now) {
@@ -51,7 +51,7 @@ public class OrderPaymentService implements OrderPaymentApi {
                 .toList();
         final int reserved = performanceSeatRepository.reserveLeasedSeats(performanceSeatIds, order.getHoldKey(), now);
         if (reserved != performanceSeatIds.size()) {
-            throw new OrderNotConfirmableException("선점이 이 주문 것이 아닌 좌석이 있습니다. orderKey=" + orderKey + ", reserved="
+            throw new OrderNotConfirmableException("임대가 이 주문 것이 아닌 좌석이 있습니다. orderKey=" + orderKey + ", reserved="
                     + reserved + "/" + performanceSeatIds.size());
         }
         order.confirm(now);

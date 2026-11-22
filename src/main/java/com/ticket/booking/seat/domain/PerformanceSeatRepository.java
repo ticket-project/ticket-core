@@ -79,8 +79,8 @@ public interface PerformanceSeatRepository extends Repository<PerformanceSeat, L
             @Param("now") LocalDateTime now);
 
     /**
-     * 이 hold가 기한 전까지 임대한 좌석만 판매 확정(RESERVED)한다(ADR 0023·0025). 바뀐 행 수가 요청 좌석 수보다 적으면 임대 기한이 지났거나 다른 주문이 임대한 좌석이
-     * 있다 — 호출자가 트랜잭션을 롤백해 일부만 확정되지 않게 한다. 확정 좌석은 {@code state} 조건 때문에 다시 임대되지 않는다.
+     * 이 hold가 기한 전까지 임대한 좌석만 판매 확정(RESERVED)한다(ADR 0023·0025). 바뀐 행 수가 요청 좌석 수보다 적으면 임대 기한이 지났거나 다른 주문이 임대한 좌석이 있다 —
+     * 호출자가 트랜잭션을 롤백해 일부만 확정되지 않게 한다. 확정 좌석은 {@code state} 조건 때문에 다시 임대되지 않는다.
      */
     @Modifying
     @Query(value = """
