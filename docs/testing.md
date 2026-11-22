@@ -14,7 +14,7 @@
 - **필요한 검증을 마친 뒤 커밋한다.** 완료 전 최종 diff가 검증한 범위와 일치하는지 확인한다.
   실패하면 원인을 해결하고 관련 검증을 다시 실행한다. 새 변경·실패·미해결 우려가 없으면 같은
   검증을 커밋마다 반복하지 않는다.
-- **문서만 바꿨으면 문서 검사만 한다.** `bash scripts/check-docs.sh`, 변경 링크·anchor·명령 근거와
+- **문서만 바꿨으면 문서 검사만 한다.** 변경 링크·anchor·명령 근거와
   `git diff --check`를 확인한다. Java 포맷·전체 테스트는 요구하지 않는다.
 - **seed는 별도로 검증한다.** seed 변경은 `./gradlew seedTest`부터 시작하고 서비스와 함께 영향을
   받으면 `./gradlew test seedTest`로 넓힌다. CI·산출물 전체 검증에도 포함한다. 시드 테스트는 실제
@@ -42,7 +42,7 @@
 | DB migration | 해당 slicing schema test와 `PostgreSqlMigrationChainSchemaTest`(Docker 필요) |
 | seed | `./gradlew seedTest` 및 필요시 `verifySeedNotInBootJar` |
 | 배포 산출물·push 전 전체 | [CI workflow](../.github/workflows/ci.yml)의 `Test and build` 단계 명령 |
-| 문서 | `bash scripts/check-docs.sh`, 변경 링크·anchor·명령 근거 확인, `git diff --check` |
+| 문서 | 변경 링크·anchor·명령 근거 확인, `git diff --check` |
 
 `test`는 서비스 테스트만 돌리고 `seedTest`는 따로 실행한다(CI는 둘 다 돌린다). `compileJava`는
 NullAway를 함께 실행한다.

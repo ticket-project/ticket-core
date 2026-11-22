@@ -31,7 +31,7 @@ Issue [#332](https://github.com/ticket-project/ticket-core/issues/332)~[#366](ht
 과잉 설계 감사가 제안했다가 철회한 것이다. 15,000석 배치도 응답 클래스 합치기(응답
 +35%), `JwtAccessTokenCodec`을 Nimbus verifier로(만료 경계·오차가 다름), `SeatStatusRelay`를 `@Scheduled`로(스케줄러
 1스레드라 알림이 밀림), `SchedulingConfigTest` 삭제(worker 끄기를 보는 유일한 테스트), `*SlicingSchemaTest` 삭제(엔티티
-validate를 다른 테스트가 안 봄), `check-docs.sh` 실패 분기 삭제(`set -e`가 없어 조용히 통과), `verifySeedNotInBootJar` 삭제,
+validate를 다른 테스트가 안 봄), `verifySeedNotInBootJar` 삭제,
 장르 매핑 `hash32` 교체(분포 근거가 주석에 있음), `PerformanceSeatStateRow.state` 캐시(선택 판정이 씀).
 
 ### 좌석 선택 만료·주문 만료
