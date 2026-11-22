@@ -1,5 +1,12 @@
 Reply in Korean.
 
+## This repo
+
+- Find docs through [README](README.md#구조), [architecture](docs/architecture.md), [coding guidelines](docs/coding-guidelines.md), [booking lifecycle](docs/core-booking-lifecycle.md), [testing](docs/testing.md), [operations](docs/operations.md), [migrations](src/main/resources/db/README.md), [seed](seed/README.md), [capacity](docs/core-capacity.md), [ADRs](docs/adr/README.md), and [AI assets and skills](docs/ai/README.md). Read only what the task touches.
+- When recommending a design or improvement, compare candidates across the views in [design judgment](docs/design-judgment.md), not performance numbers alone.
+- Commit each verified logical unit without waiting to be asked. Push, open PRs, or deploy only on explicit request; a push to `master` deploys to production unless [deploy.yml](.github/workflows/deploy.yml) `paths-ignore` skips it.
+- Before ending a reply, list fixes, checks, or decisions this conversation called for but left undone and not yet in [docs/todo.md](docs/todo.md), one line each with what and why, and ask whether to add them. Add only approved items, in the existing section format; do not re-ask rejected ones in the same conversation.
+
 ## Repo text (absolute)
 
 Covers code, identifiers, log/error messages, comments, docs, examples, commit messages.
@@ -58,7 +65,7 @@ Covers code, identifiers, log/error messages, comments, docs, examples, commit m
 ## Verification
 
 - Define expected behavior before implementing.
-- Run relevant tests and checks after changes; add tests for changed behavior and regressions.
+- Run relevant tests and checks after changes, chosen per [testing](docs/testing.md); add tests for changed behavior and regressions.
 - Never weaken tests or remove assertions to make them pass.
 - Never claim something ran or passed unless it did.
 - Report what changed, what was verified, and what remains untested or failing, separate from suggestions.

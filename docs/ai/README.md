@@ -2,7 +2,7 @@
 
 모든 agent는 먼저 [AGENTS.md](../../AGENTS.md)를 읽는다. 이 문서는 AI 자산을 관리하거나 작업별 skill을 찾을 때만 읽는 짧은 2차 router다.
 
-작업별 핵심 문서 목록은 [README.md의 구조](../../README.md#구조) 표에 있다. 여기서는 그 밖의 AI 자산만 적는다.
+원본 문서 목록과 작업별 핵심 문서는 [AGENTS.md](../../AGENTS.md)에 있다. 여기서는 그 밖의 AI 자산만 적는다.
 
 - [.agents/skills/](../../.agents/skills/): 특정 작업에서만 읽는 repo-local 작업 매뉴얼. Claude Code가 읽는 `.claude/skills`는 이 폴더를 가리키는 로컬 링크라 커밋하지 않는다. 클론 뒤 한 번 `scripts\link-agent-skills.cmd`(Windows 정션) 또는 `bash scripts/link-agent-skills.sh`(그 밖)를 실행한다.
 - [.codex/](../../.codex/), [.claude/](../../.claude/): tool-specific 설정. 공통 규칙은 복사하지 않고 AGENTS와 원본 문서로 연결한다.
