@@ -14,7 +14,7 @@ admission token을 검증해 예매 API 진입을 제어한다. 부하 측정은
 
 - **같은 좌석을 여러 사람이 동시에 눌러도 선점과 주문은 한 명만 한다.** 좌석 선택(Selection)과 선점(Hold)을 다른
   저장소·다른 수명으로 나누고, 주문은 본인이 선택 중인 좌석으로만 시작한다([ADR 0001](docs/adr/0001-selection-and-hold-are-independent.md),
-  [ADR 0021](docs/adr/0021-order-requires-own-selection.md)). 결제는 아직 연결하지 않아 주문은 `PENDING`까지 간다.
+  [ADR 0021](docs/adr/0021-order-requires-own-selection.md)). 주문은 토스페이먼츠 결제 승인으로 확정한다([예매 수명주기](docs/core-booking-lifecycle.md#결제-확정)).
 - **대기열이 Core를 지키려면 1초에 몇 명을 들여보내야 하는가.** Core가 버티는 입장률을 재서 Queue 설정으로 옮기는
   절차가 [Core 수용량](docs/core-capacity.md)이고, 측정 기록은 gatling-test
   [capacity-log](https://github.com/ticket-project/gatling-test/blob/master/docs/capacity-log/README.md)에 쌓는다.
@@ -85,6 +85,7 @@ docker compose -f docker-compose-local.yml up -d --build --wait
 | `JWT_ACCESS_TOKEN_EXPIRATION_SECONDS`, `JWT_REFRESH_TOKEN_EXPIRATION_SECONDS` | 위 예시 값 | `ops/ecs/ticket-be.json`의 `environment`(평문) |
 | `GOOGLE_CLIENT_ID`·`_SECRET`, `KAKAO_CLIENT_ID`·`_SECRET`, `KAKAO_ADMIN_KEY` | 아무 값. 소셜 로그인만 안 된다 | 각 공급자 개발자 콘솔 |
 | `OAUTH2_REQUEST_COOKIE_KEY` | 위 예시 값(Base64로 인코딩한 32바이트) | `ops/ecs/ticket-be.json`의 `secrets`(SSM). 모든 인스턴스가 같은 값. `openssl rand -base64 32`로 만든다 |
+| `TOSS_SECRET_KEY` | 선택. 토스페이먼츠 개발자센터의 결제창(API 개별 연동) 테스트 시크릿 키 `test_sk_...`. 없으면 기동은 되고 결제 승인만 토스가 거절한다 | `ops/ecs/ticket-be.json`에 없다. 운영에서 결제하려면 SSM 파라미터를 만들고 `secrets`에 더한다 |
 
 - 소셜 로그인을 로컬에서 확인하려면 공급자 콘솔에 `http://localhost:8080/api/v1/auth/oauth2/callback/google`(또는
   `kakao`)을 등록하고 발급받은 값을 쓴다.

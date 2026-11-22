@@ -9,8 +9,8 @@ import com.ticket.TicketApplication;
 
 /**
  * 실제 애플리케이션 전체({@link TicketApplication})를 PostgreSQL({@link PostgreSqlTestDatabase}의 {@code public} schema)·Redis
- * Testcontainers와 함께 띄운다. 운영과 같은 PostgreSQL migration과 Hibernate validate를 사용한다. 나머지 테스트 설정은
- * {@code src/test/resources/config/application.yml}에 있다.
+ * Testcontainers, 가짜 토스 서버({@link FakeTossPayments})와 함께 띄운다. 운영과 같은 PostgreSQL migration과 Hibernate validate를 사용한다.
+ * 나머지 테스트 설정은 {@code src/test/resources/config/application.yml}에 있다.
  *
  * <p>설정을 여기 한 곳에 두어야 상속한 테스트들이 Spring context 하나를 재사용한다. 하위 클래스가 속성·bean을 더하면 그 조합마다 context가 따로 뜬다.
  */
@@ -42,5 +42,6 @@ public abstract class CoreApplicationTestSupport {
         registry.add("spring.flyway.enabled", () -> true);
         registry.add("spring.data.redis.host", REDIS::getHost);
         registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(REDIS_PORT));
+        registry.add("spring.http.serviceclient.toss.base-url", FakeTossPayments::baseUrl);
     }
 }

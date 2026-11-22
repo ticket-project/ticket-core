@@ -7,6 +7,7 @@
 
 DELETE FROM event_publication;
 DELETE FROM event_publication_archive;
+DELETE FROM payments;
 DELETE FROM hold_history;
 DELETE FROM order_seats;
 DELETE FROM orders;

@@ -50,3 +50,4 @@
 | [0021](0021-order-requires-own-selection.md) | 주문은 본인이 선택 중인 좌석으로만 시작한다 | 채택 | 2026-09-29 |
 | [0022](0022-seat-status-relay-and-single-expiration-claim.md) | 좌석 상태는 Lua 스크립트가 바꾸며 relay로 모든 인스턴스에 알리고, 만료는 Redis 만료 알림 없이 처리한다 | 채택 | 2026-10-28 |
 | [0023](0023-seat-lease-is-guarded-by-db.md) | 좌석 하나는 활성 주문 하나에만 — DB가 최종 판정한다 | 채택 | 2026-11-16 |
+| [0025](0025-payment-confirms-order-in-one-transaction-pg-call-outside.md) | 결제 확정은 payment가 booking 공개 계약을 같은 트랜잭션에서 부르고, PG 호출은 트랜잭션 밖에 둔다 | 채택 | 2026-11-22 |

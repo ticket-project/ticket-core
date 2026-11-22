@@ -4,11 +4,9 @@
 트랜잭션과 외부 I/O의 경계, 그리고 Spring Modulith 이벤트가 어떻게 이어지는지 한눈에 확인하는
 것이다.
 
-**구현 범위**: `payment` module과 booking의 `Ticket`은 entity/schema/repository까지만 있는 entity-only
-단계다. PG 승인, `OrderConfirmed` listener, 결제 정산 서비스는 아직 없고 `Order.confirm()`을 호출하는 곳도
-없다. 그래서 `PENDING` 주문은 만료(`ExpireOrderUseCase`) 또는 취소(`CancelOrderUseCase`)로만 종료된다. 아래
-수명주기는 지금 실제로 동작하는 PENDING 생성·취소·만료 경로만 설명한다. 결제 승인·재시도·Hold 만료 경쟁 정책은
-아직 설계되지 않았다.
+**구현 범위**: `PENDING` 주문은 결제 확정(`ConfirmPaymentUseCase`, 아래 "결제 확정"), 만료(`ExpireOrderUseCase`),
+취소(`CancelOrderUseCase`)로 끝난다. booking의 `Ticket`은 아직 entity-only 단계라 확정 주문에 티켓을 발급하지 않는다.
+결과를 모르는 결제의 조회·보정, 웹훅, 환불은 없다([#218](https://github.com/ticket-project/ticket-core/issues/218)).
 
 ## 지켜야 할 원칙
 
@@ -98,9 +96,8 @@ Redis hold는 이 기한보다 조금 늦게 풀리므로(TTL을 Lua 실행 시�
 롤링 배포 중 직전 버전이 만든 주문은 임대가 없어 Redis만 지킨다.
 Redis hold는 Lua 스크립트 한 번으로 좌석 키가 하나도 없을 때만 모두 저장해 다른 hold를 덮어쓰지 않는다.
 충돌하면 아무것도 쓰지 않고 `E6000`(409)으로 거절한다(충돌한 hold가 같은 회원 것이면 `E5004`).
-`PerformanceSeat`는 `@Version`(낙관적 락)만 갖고 상태를 바꾸는 메서드가 없다 — 결제 승인 시점에
-`PerformanceSeat`를 `RESERVED`로 전이하는 흐름이 아직 없다([#219](https://github.com/ticket-project/ticket-core/issues/219)). 지금은 Redis hold가 실제 점유의 기준이고, `PerformanceSeat.state`는 판매 좌석 편성(`AVAILABLE`)을
-나타낼 뿐 주문 확정으로 바뀌지 않는다.
+`PerformanceSeat`는 `@Version`(낙관적 락)만 갖고 상태를 바꾸는 메서드가 없다. `state`는 결제 확정 트랜잭션이 임대 조건을 건
+문장 하나로 `RESERVED`로 바꾼다(아래 "결제 확정").
 
 커밋 이후 후처리가 실패하거나 그 사이 서버가 멈추면 Order/OrderSeat는 커밋된 채 남고, 후처리는 다시 하지
 않는다(2026-11-06). 예전에는 `OrderCreated` publication으로 남겨 재처리했지만, 되살리는 시점이 약 5~6분 뒤(staleness 5분 +
@@ -156,6 +153,36 @@ pub/sub은 최대 한 번 전달이라 구독이 끊긴 동안의 알림은 다�
   2026-11-19부터 Simple Broker를 거치지 않는다. `SeatBatchBroadcaster`가 구독 번호가 같은 구독끼리 STOMP `MESSAGE` 프레임을 한 번 만들어
   **바이너리 WebSocket 프레임**으로 쓴다(SockJS 세션은 텍스트). 본문 JSON과 `content-type: application/json`은 그대로이고, `message-id`는
   `인스턴스-회차-묶음번호`로 같은 묶음이면 모든 구독자가 같은 값이다. 설계와 근거는 [좌석 묶음 알림을 한 번 만들어 보내기](plans/seat-batch-encode-once.md).
+
+## 결제 확정
+
+[ADR 0025](adr/0025-payment-confirms-order-in-one-transaction-pg-call-outside.md). 토스 결제창에서 브라우저 인증을 마치면
+FE가 successUrl로 받은 `paymentKey`·`orderId`(= orderKey)·`amount`로 `POST /api/v1/payments/confirm`을 부른다.
+
+~~~text
+ConfirmPaymentUseCase (트랜잭션 없음)
+  -> T1 PaymentAttemptWriter.start (짧은 쓰기 트랜잭션)
+       -> booking OrderPaymentApi.findPayableOrder: 본인 주문(아니면 E9000), PENDING이고 만료 전(아니면 E9001)
+       -> 요청 금액 == 주문 총액(아니면 E9002. 토스를 부르지 않는다)
+       -> 같은 주문에 PROCESSING 시도가 있으면 E9003(앞 시도가 승인됐을 수 있다)
+       -> Payment 저장(PROCESSING, 토스 paymentKey 포함). 같은 paymentKey·시도 번호가 동시에 오면 유일 제약 → E9003
+  -> 트랜잭션 밖: 토스 승인 API(Idempotency-Key = 시도 키, 금액 = 서버 총액, 읽기 timeout 60초)
+       -> 거절(4xx): Payment FAILED, E9004(error.data에 토스 코드·문구). 주문은 기한까지 다시 결제할 수 있다
+       -> 결과 모름(timeout·5xx·"처리 중/이미 처리됨"): Payment PROCESSING 그대로, E9006
+  -> T2 PaymentAttemptWriter.approve (짧은 쓰기 트랜잭션)
+       -> booking OrderPaymentApi.confirmPaidOrder: 주문 행 잠금 → 좌석을
+          "held_by_hold_key = 이 주문 AND held_until > now AND AVAILABLE"일 때만 RESERVED로(한 문장) → Order.confirm
+       -> Payment SUCCEEDED(결제 수단·승인 시각)
+  -> T2에서 확정 못 함(만료·취소·좌석이 넘어감): T2 롤백 → 토스 취소 API → Payment CANCELED, E9005
+       -> 취소 결과를 모르면 Payment PROCESSING 그대로, E9006
+~~~
+
+판정 시각은 T2의 서버 시각이다. T1과 승인 사이에 결제 기한이 지나도 T2의 좌석 문장이 잡아낸다. 확정 커밋 뒤 Redis는 바꾸지
+않는다. 확정 좌석은 DB `RESERVED`라 좌석 상태 조회에서 점유로 보이고 좌석 선택은 `E3003`으로 거절된다. Redis hold 키는 TTL로 풀리고,
+확정 주문은 만료 청소 대상이 아니라 `RELEASED` 알림도 나가지 않는다.
+
+`PROCESSING`으로 남은 시도(E9006)는 자동으로 정리하지 않는다. 그 주문은 새 결제 시도도 E9003으로 막혀 만료까지 기다린다.
+토스 결제 조회로 확정하거나 취소하는 보정은 #218의 다음 단계다.
 
 ## 결제 시도와 Order 상태
 

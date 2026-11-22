@@ -21,7 +21,8 @@ class PaymentTest {
         assertThat(payment.getPaymentKey()).isEqualTo("payment-key");
         assertThat(payment.getAttemptNo()).isEqualTo(1);
         assertThat(payment.getProvider()).isEqualTo("TOSS");
-        assertThat(payment.getMethod()).isEqualTo("CARD");
+        assertThat(payment.getProviderPaymentKey()).isEqualTo("toss-payment-key");
+        assertThat(payment.getMethod()).as("결제 수단은 승인 응답에서 알게 된다").isNull();
         assertThat(payment.getAmount()).isEqualByComparingTo("15000");
         assertThat(payment.getStatus()).isEqualTo(PaymentState.READY);
         assertThat(payment.getRequestedAt()).isEqualTo(requestedAt);
@@ -56,10 +57,10 @@ class PaymentTest {
         LocalDateTime approvedAt = LocalDateTime.of(2026, 3, 15, 12, 5);
         Payment payment = createPayment(LocalDateTime.of(2026, 3, 15, 12, 0));
         // when
-        payment.approve("provider-payment-key", approvedAt);
+        payment.approve("카드", approvedAt);
         // then
         assertThat(payment.getStatus()).isEqualTo(PaymentState.SUCCEEDED);
-        assertThat(payment.getProviderPaymentKey()).isEqualTo("provider-payment-key");
+        assertThat(payment.getMethod()).isEqualTo("카드");
         assertThat(payment.getApprovedAt()).isEqualTo(approvedAt);
         assertThat(payment.isTerminal()).isTrue();
     }
@@ -97,7 +98,7 @@ class PaymentTest {
     void 종결_상태의_결제는_다시_전이할_수_없다() {
         // given
         Payment payment = createPayment(LocalDateTime.of(2026, 3, 15, 12, 0));
-        payment.approve("provider-payment-key", LocalDateTime.of(2026, 3, 15, 12, 5));
+        payment.approve("카드", LocalDateTime.of(2026, 3, 15, 12, 5));
         // when
         // then
         assertThatThrownBy(() -> payment.fail("CODE", "메시지", LocalDateTime.of(2026, 3, 15, 12, 10)))
@@ -109,6 +110,7 @@ class PaymentTest {
     }
 
     private Payment createPayment(final LocalDateTime requestedAt) {
-        return Payment.request(1L, "payment-key", 1, "TOSS", "CARD", BigDecimal.valueOf(15000), requestedAt);
+        return Payment.request(
+                1L, "payment-key", 1, "TOSS", "toss-payment-key", BigDecimal.valueOf(15000), requestedAt);
     }
 }
