@@ -1,4 +1,4 @@
-Think and work in English. Reply in Korean.
+Reply in Korean.
 
 ## Repo text (absolute)
 
@@ -7,7 +7,7 @@ Covers code, identifiers, log/error messages, comments, docs, examples, commit m
 - Write for a reader who has only the repo: what it is, its contract, how to run and maintain it, and the reason behind each value, exclusion, or exception.
 - Say what that reader needs once and briefly; link instead of repeating.
 - Never address the requester or session: no requests, no accounts of changes, nothing that needs the conversation or an earlier version to make sense. History belongs in VCS; change explanations in the reply or PR.
-- English, imperative or neutral third person.
+- Korean for docs, comments, log/error messages, examples, and commit messages, matching the existing text; English for identifiers. Imperative or neutral third person.
 
 ## Code and commits
 
@@ -18,7 +18,7 @@ Covers code, identifiers, log/error messages, comments, docs, examples, commit m
 - Do only what the task needs: no unrequested refactors, renames, reformatting, or optimizations; suggest them in the reply.
 - Leave touched code production-ready in repo conventions, without debug leftovers.
 - Follow standards as written; never bend them to suit tools.
-- Commits: [Conventional Commits](https://www.conventionalcommits.org/), imperative subject. Body only if needed: `-` bullets, ≤72 chars each, no prose, no restating the subject.
+- Commits and PRs follow [CONTRIBUTING.md](CONTRIBUTING.md#커밋과-pr).
 
 ## Existing solutions first
 
