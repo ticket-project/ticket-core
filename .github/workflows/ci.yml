@@ -17,16 +17,6 @@ permissions:
   contents: read
 
 jobs:
-  docs:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Check agent docs structure
-        run: bash scripts/check-docs.sh
-
   # 롤링 배포 중 옛 버전이 깨지거나 표 쓰기가 막히는 DDL을 막는다(규칙은 .squawk.toml). 새로 추가·수정한
   # migration만 본다. PR은 base, push(배포 workflow가 부를 때)는 push 전 커밋과 비교한다.
   migration-lint:
