@@ -38,9 +38,6 @@ public class VenueLookupService implements VenueLookupApi {
 
     @Override
     public Map<Long, VenueSnapshot> getSummaries(final Set<Long> venueIds) {
-        if (venueIds.isEmpty()) {
-            return Map.of();
-        }
         return venueRepository.findAllById(venueIds).stream()
                 .map(VenueLookupService::toSnapshot)
                 .collect(Collectors.toMap(VenueSnapshot::venueId, summary -> summary));

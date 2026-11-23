@@ -32,7 +32,7 @@ class OrderHoldSnapshotReaderTest {
         final Order order = new Order(1L, 10L, "order-key", "hold-key", expiresAt, "공연", expiresAt, "공연장");
         order.addOrderSeat(902L, 20L, BigDecimal.TEN, "R", "R석", "20번");
         order.addOrderSeat(901L, 10L, BigDecimal.TEN, "R", "R석", "10번");
-        when(orderRepository.findByIdIn(List.of(1L))).thenReturn(List.of(order));
+        when(orderRepository.findAllById(List.of(1L))).thenReturn(List.of(order));
 
         assertThat(reader.readAll(List.of(1L)))
                 .containsExactly(new OrderHoldSnapshot(
@@ -48,7 +48,7 @@ class OrderHoldSnapshotReaderTest {
         first.addOrderSeat(901L, 10L, BigDecimal.TEN, "R", "R석", "10번");
         final Order second = new Order(2L, 11L, "order-2", "hold-2", expiresAt, "공연", expiresAt, "공연장");
         second.addOrderSeat(902L, 20L, BigDecimal.TEN, "R", "R석", "20번");
-        when(orderRepository.findByIdIn(List.of(1L, 2L, 3L))).thenReturn(List.of(first, second));
+        when(orderRepository.findAllById(List.of(1L, 2L, 3L))).thenReturn(List.of(first, second));
 
         assertThat(reader.readAll(List.of(1L, 2L, 3L)))
                 .extracting(OrderHoldSnapshot::performanceId, OrderHoldSnapshot::holdKey)

@@ -17,9 +17,6 @@ import org.springframework.data.repository.query.Param;
 public interface ShowRepository extends JpaRepository<Show, Long> {
     /** 찜 목록처럼 id 집합으로 show를 한 번에 복원한다. 빈 {@code showIds}는 빈 map을 반환한다. */
     default Map<Long, Show> findSummaries(final Set<Long> showIds) {
-        if (showIds.isEmpty()) {
-            return Map.of();
-        }
         return findAllById(showIds).stream().collect(Collectors.toMap(Show::getId, show -> show));
     }
 

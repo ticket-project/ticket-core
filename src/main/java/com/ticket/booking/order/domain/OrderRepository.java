@@ -1,7 +1,6 @@
 package com.ticket.booking.order.domain;
 
 import java.time.LocalDateTime;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,9 +19,6 @@ import org.springframework.data.jpa.repository.QueryHints;
  * <p>구현은 Spring Data JPA가 만든다. 비관적 락은 메서드의 {@code @Lock}에, 상태 고정 인자 같은 작은 변환은 {@code default} 메서드에 둔다.
  */
 public interface OrderRepository extends JpaRepository<Order, Long> {
-    /** 잠금 없이 주문 여러 건을 IN 조회 한 번으로 읽는다. 커밋 뒤 취소·만료 후처리가 쓴다. 없는 id는 결과에서 빠진다. */
-    List<Order> findByIdIn(Collection<Long> orderIds);
-
     /** 주문을 잠근 뒤 반환한다. 상태 전이 전에 동시 갱신을 막기 위해 쓴다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Order> findForUpdateByOrderKeyAndMemberId(String orderKey, Long memberId);

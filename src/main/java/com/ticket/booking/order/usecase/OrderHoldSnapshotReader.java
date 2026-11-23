@@ -27,7 +27,7 @@ public class OrderHoldSnapshotReader {
      */
     @Transactional(readOnly = true)
     public List<OrderHoldSnapshot> readAll(final List<Long> orderIds) {
-        return orderRepository.findByIdIn(orderIds).stream()
+        return orderRepository.findAllById(orderIds).stream()
                 .map(OrderHoldSnapshotReader::snapshotOf)
                 .toList();
     }
