@@ -11,7 +11,8 @@ import com.ticket.member.api.SocialProvider;
 /**
  * 회원 aggregate의 저장과 복원을 담당하는 도메인 Repository다. 구현은 Spring Data JPA가 만든다.
  *
- * <p>탈퇴한 회원은 조회 대상에서 제외한다.
+ * <p>여기 선언한 조회는 탈퇴한 회원을 제외한다. {@code JpaRepository}에서 물려받은 {@code findById}·{@code existsById}·{@code findAll}은 탈퇴한 회원도
+ * 돌려주므로 회원 조회에 쓰지 않는다.
  *
  * <p>조회 결과가 없다는 사실만 알려 주고, 그것을 어떤 오류로 볼지는 호출하는 유스케이스가 정한다. 맥락에 따라 인증 실패일 수도, not-found일 수도, 멱등 성공일 수도 있다.
  *
