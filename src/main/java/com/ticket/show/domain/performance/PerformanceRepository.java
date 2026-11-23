@@ -3,8 +3,8 @@ package com.ticket.show.domain.performance;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 /**
@@ -12,7 +12,7 @@ import org.springframework.data.repository.query.Param;
  *
  * <p>Show는 Performance와 다른 aggregate라 {@code showId} scalar로만 연결된다 — 여기서 join하지 않는다.
  */
-public interface PerformanceRepository extends Repository<Performance, Long> {
+public interface PerformanceRepository extends JpaRepository<Performance, Long> {
     List<Performance> findAllByShowIdOrderByStartTimeAscPerformanceNoAsc(Long showId);
 
     /** 대표 회차는 이 show에서 가장 먼저 만들어진(ID가 가장 작은) 회차다. */

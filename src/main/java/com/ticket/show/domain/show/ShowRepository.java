@@ -2,12 +2,11 @@ package com.ticket.show.domain.show;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 /**
@@ -15,9 +14,7 @@ import org.springframework.data.repository.query.Param;
  *
  * <p>동적 조건·커서 페이징이 필요한 목록/검색 조회는 {@code show.persistence}의 Querydsl 조회가 담당한다.
  */
-public interface ShowRepository extends Repository<Show, Long> {
-    Optional<Show> findById(Long showId);
-
+public interface ShowRepository extends JpaRepository<Show, Long> {
     /** 찜 목록처럼 id 집합으로 show를 한 번에 복원한다. 빈 {@code showIds}는 빈 map을 반환한다. */
     default Map<Long, Show> findSummaries(final Set<Long> showIds) {
         if (showIds.isEmpty()) {
@@ -25,8 +22,6 @@ public interface ShowRepository extends Repository<Show, Long> {
         }
         return findAllById(showIds).stream().collect(Collectors.toMap(Show::getId, show -> show));
     }
-
-    List<Show> findAllById(Iterable<Long> showIds);
 
     /** 장르 이름을 한 번에 조회한다. 장르가 없는 공연은 결과에 포함하지 않는다. */
     default Map<Long, List<String>> findGenreNamesByShowIds(final List<Long> showIds) {

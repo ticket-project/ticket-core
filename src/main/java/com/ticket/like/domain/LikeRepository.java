@@ -4,14 +4,10 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
-import org.springframework.data.repository.Repository;
+import org.springframework.data.jpa.repository.JpaRepository;
 
 /** 찜 aggregate의 저장과 복원을 담당하는 도메인 Repository다. 구현은 Spring Data JPA가 만든다. */
-public interface LikeRepository extends Repository<Like, Long> {
-    <S extends Like> S save(S like);
-
-    void delete(Like like);
-
+public interface LikeRepository extends JpaRepository<Like, Long> {
     boolean existsByMemberIdAndLikeTypeAndTargetId(Long memberId, LikeType likeType, Long targetId);
 
     Optional<Like> findByMemberIdAndLikeTypeAndTargetId(Long memberId, LikeType likeType, Long targetId);

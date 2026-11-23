@@ -2,8 +2,8 @@ package com.ticket.member.domain;
 
 import java.util.Optional;
 
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 import com.ticket.member.api.SocialProvider;
@@ -19,9 +19,7 @@ import com.ticket.member.api.SocialProvider;
  * 접근 메서드로 하고, 아래 {@link #findActiveBySocialAccount}처럼 <b>자식 속성으로 Root를 찾는 조회만</b> 이 Repository가 맡는다 — Repository가 반환하는
  * 것은 언제나 aggregate root다.
  */
-public interface MemberRepository extends Repository<Member, Long> {
-    <S extends Member> S save(S member);
-
+public interface MemberRepository extends JpaRepository<Member, Long> {
     Optional<Member> findByEmailAndDeletedAtIsNull(String email);
 
     Optional<Member> findByIdAndDeletedAtIsNull(Long id);
