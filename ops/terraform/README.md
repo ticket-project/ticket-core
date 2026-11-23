@@ -36,8 +36,9 @@ ECS를 켜 둔 동안은 misc 서버로도 되지만, ECS를 끈 채 DB만 볼 �
 - Terraform으로 처음 만들거나 다시 만들면 켜진 채로 뜬다. 쓰지 않으면 바로 중지한다.
 
 - 상태 파일은 S3 `ticket-tfstate-850213989711`에 있다(버전 관리, 잠금 파일).
-- RDS(생성·삭제)·ACM 인증서·ECR·SSM 비밀값(REDIS_HOST 제외)은 Terraform 밖이다. Cloudflare DNS 세 주소는 `dns.tf`가 켤 때 ALB로,
-  끌 때 원래 A 레코드로 바꾼다.
+- RDS(생성·삭제)·ACM 인증서·ECR·SSM 비밀값(REDIS_HOST 제외)·CloudFront 배포는 Terraform 밖이다. Cloudflare DNS 주소는 `dns.tf`가
+  켤 때 `oneticket.site`는 CloudFront로, 나머지는 ALB로 바꾸고 끌 때 원래 A 레코드로 되돌린다.
+- CloudFront 배포(`EJOPHMIO77QH5`)는 늘 켜 두고 `origin.oneticket.site`로 ALB에 닿는다. 설정값은 [설계](../../docs/plans/cdn-public-gets.md)에 있다.
 - 켤 때 Redis는 새로 만들어져 빈 상태로 시작하고, 주소는 SSM `/ticket/prod/{core,queue}/REDIS_HOST`가 따라간다.
 - 태스크 정의의 내용(이미지·환경 변수)은 Core `ops/ecs/ticket-be.json`, queue `deploy/ecs/*.json`이 원본이고 배포 workflow가 등록한다.
   꺼져 있을 때 workflow는 등록만 하고(ALB가 없으면 AWS가 서비스 갱신을 거절한다), `on=true`로 켜면 Terraform이 서비스를 이름별
