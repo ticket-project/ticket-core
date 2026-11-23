@@ -44,6 +44,7 @@ class ShowSeatMapControllerContractTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
                 .andExpect(header().doesNotExist(HttpHeaders.CONTENT_ENCODING))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "max-age=60, public"))
                 .andExpect(jsonPath("$.result").value("SUCCESS"))
                 .andExpect(jsonPath("$.data.seats[0].seatId").value(101))
                 .andExpect(jsonPath("$.data.seats[0].gradeCode").value("VIP"))
@@ -63,6 +64,7 @@ class ShowSeatMapControllerContractTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_ENCODING, "gzip"))
                 .andExpect(header().string(HttpHeaders.VARY, HttpHeaders.ACCEPT_ENCODING))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "max-age=60, public"))
                 .andReturn()
                 .getResponse()
                 .getContentAsByteArray();

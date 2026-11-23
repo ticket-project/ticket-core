@@ -1,6 +1,9 @@
 package com.ticket.booking.seat.endpoint;
 
+import java.time.Duration;
+
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +25,13 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/api/v1/shows")
 @RequiredArgsConstructor
 public class ShowSeatMapController {
+    /**
+     * 공연마다 같은 공개 응답이라 앞단 CDN(CloudFront)과 브라우저가 60초 동안 대신 응답한다(docs/plans/cdn-public-gets.md). 이 헤더가 있으면 Spring
+     * Security가 {@code no-store}를 붙이지 않는다. 본문은 Core 안에서도 공연별로 10분 재사용하므로 배치를 바꾸면 최대 약 11분 늦게 보인다.
+     */
+    private static final CacheControl SHARED_CACHE =
+            CacheControl.maxAge(Duration.ofSeconds(60)).cachePublic();
+
     private final ShowSeatMapBody showSeatMapBody;
 
     @GetMapping("/{showId}/seats")
@@ -32,6 +42,7 @@ public class ShowSeatMapController {
         final ShowSeatMapBody.Encoded body = showSeatMapBody.read(showId);
         final ResponseEntity.BodyBuilder response = ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
+                .cacheControl(SHARED_CACHE)
                 .header(HttpHeaders.VARY, HttpHeaders.ACCEPT_ENCODING);
         // ponytail: "gzip;q=0"(거절)도 gzip으로 본다. 브라우저·Gatling은 보내지 않는다.
         if (acceptEncoding != null && acceptEncoding.contains("gzip")) {

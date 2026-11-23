@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.util.stream.Stream;
 
 import jakarta.servlet.http.HttpServletResponse;
@@ -20,8 +21,10 @@ import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
@@ -130,6 +133,17 @@ class ApiSecurityConfigTest {
     }
 
     @Test
+    void 컨트롤러가_정한_캐시_헤더는_보안_필터가_no_store로_덮지_않는다() throws Exception {
+        mockMvc.perform(get("/api/v1/shows/1/venue-layout"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "max-age=60, public"));
+        mockMvc.perform(get("/api/v1/shows/1"))
+                .andExpect(status().isOk())
+                .andExpect(
+                        header().string(HttpHeaders.CACHE_CONTROL, "no-cache, no-store, max-age=0, must-revalidate"));
+    }
+
+    @Test
     void 좌석상태_조회는_일반_공연조회보다_먼저_인증을_요구한다() throws Exception {
         mockMvc.perform(get("/api/v1/performances/1/seats/status")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/performances/1/seats/occupied")).andExpect(status().isUnauthorized());
@@ -190,6 +204,13 @@ class ApiSecurityConfigTest {
         @GetMapping("/api/v1/shows/1")
         public String show() {
             return "show";
+        }
+
+        @GetMapping("/api/v1/shows/1/venue-layout")
+        public ResponseEntity<String> cacheableShow() {
+            return ResponseEntity.ok()
+                    .cacheControl(CacheControl.maxAge(Duration.ofSeconds(60)).cachePublic())
+                    .body("venue-layout");
         }
 
         @GetMapping("/api/v1/members/me/likes")

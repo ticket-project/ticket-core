@@ -1,7 +1,11 @@
 package com.ticket.show.endpoint;
 
+import java.time.Duration;
+
 import jakarta.validation.constraints.Positive;
 
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,15 +30,25 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Tag(name = "공연(Show)", description = "공연 정보·공연장 레이아웃 조회 API")
 public class ShowVenueLayoutController {
+    /**
+     * 공연마다 같은 공개 응답이라 앞단 CDN(CloudFront)과 브라우저가 60초 동안 대신 응답한다(docs/plans/cdn-public-gets.md). 이 헤더가 있으면 Spring
+     * Security가 {@code no-store}를 붙이지 않는다.
+     */
+    private static final CacheControl SHARED_CACHE =
+            CacheControl.maxAge(Duration.ofSeconds(60)).cachePublic();
+
     private final GetShowVenueLayoutUseCase getShowVenueLayoutUseCase;
 
     @Operation(summary = "공연장 레이아웃 조회", description = """
             공연 ID로 해당 공연장의 레이아웃(공연장 이름, SVG viewBox 크기, 좌석 지름)을 조회합니다.
-            공연별로 최대 10분 전 값일 수 있습니다.
+            공연별로 최대 약 11분 전 값일 수 있습니다(서버 10분, 앞단·브라우저 캐시 60초).
             """)
     @GetMapping("/{showId}/venue-layout")
-    public ApiResponse<GetShowVenueLayoutUseCase.Output> getVenueLayout(
+    public ResponseEntity<ApiResponse<GetShowVenueLayoutUseCase.Output>> getVenueLayout(
             @Parameter(description = "공연 ID", example = "1") @PathVariable @Positive final Long showId) {
-        return ApiResponse.success(getShowVenueLayoutUseCase.execute(new GetShowVenueLayoutUseCase.Input(showId)));
+        return ResponseEntity.ok()
+                .cacheControl(SHARED_CACHE)
+                .body(ApiResponse.success(
+                        getShowVenueLayoutUseCase.execute(new GetShowVenueLayoutUseCase.Input(showId))));
     }
 }
