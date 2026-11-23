@@ -10,18 +10,16 @@ import jakarta.persistence.QueryHint;
 
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.QueryHints;
-import org.springframework.data.repository.Repository;
 
 /**
  * 주문 aggregate의 저장과 복원을 담당하는 도메인 Repository다.
  *
  * <p>구현은 Spring Data JPA가 만든다. 비관적 락은 메서드의 {@code @Lock}에, 상태 고정 인자 같은 작은 변환은 {@code default} 메서드에 둔다.
  */
-public interface OrderRepository extends Repository<Order, Long> {
-    <S extends Order> S save(S order);
-
+public interface OrderRepository extends JpaRepository<Order, Long> {
     /** 잠금 없이 주문 여러 건을 IN 조회 한 번으로 읽는다. 커밋 뒤 취소·만료 후처리가 쓴다. 없는 id는 결과에서 빠진다. */
     List<Order> findByIdIn(Collection<Long> orderIds);
 
@@ -58,7 +56,4 @@ public interface OrderRepository extends Repository<Order, Long> {
     @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
     List<Order> findByStatusAndExpiresAtLessThanEqualAndIdGreaterThanOrderByIdAsc(
             OrderState status, LocalDateTime expiresAt, Long afterOrderId, Limit limit);
-
-    /** 커밋 전에 쓰기를 DB로 보낸다. 커밋 때 날 실패를 어느 주문의 실패인지 아는 지점에서 내기 위해 쓴다. */
-    void flush();
 }

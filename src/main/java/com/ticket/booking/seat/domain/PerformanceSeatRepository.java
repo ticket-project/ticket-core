@@ -5,9 +5,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 /**
@@ -15,7 +15,7 @@ import org.springframework.data.repository.query.Param;
  *
  * <p>트랜잭션은 호출자가 정한다. 여기 선언한 조회는 바깥 트랜잭션이 있으면 그 connection을 같이 쓰고, 없으면 자동 커밋으로 한 번 실행하고 connection을 바로 돌려준다.
  */
-public interface PerformanceSeatRepository extends Repository<PerformanceSeat, Long> {
+public interface PerformanceSeatRepository extends JpaRepository<PerformanceSeat, Long> {
     List<PerformanceSeat> findAllByPerformanceIdAndSeatIdIn(Long performanceId, Collection<Long> seatIds);
 
     /**

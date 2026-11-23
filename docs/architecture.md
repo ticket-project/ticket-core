@@ -159,9 +159,12 @@ root를 찾는 조회는 root Repository가 가진다(`MemberRepository.findActi
 | `exception` | 모듈 오류 코드·예외·처리기 |
 
 Repository는 Aggregate 저장·복원 계약이므로 `domain`이 소유한다. JPA로 끝나는 `domain`의 `*Repository`는
-Spring Data `Repository<T, ID>`를 확장해 **Spring Data가 직접 구현한다** — 별도 adapter나 `SpringData*`
-인터페이스를 두지 않는다. `@Query`·`@Lock` 같은 JPA 표기는 그 인터페이스 메서드에 두고, 상태 고정 인자·빈
-입력 guard·map 변환 같은 작은 조립은 `default` 메서드로 둔다. Redis처럼 Spring Data가 구현하지 않는 계약의
+Spring Data `JpaRepository<T, ID>`를 확장해 **Spring Data가 직접 구현한다** — 별도 adapter나 `SpringData*`
+인터페이스를 두지 않는다. `save`·`findById` 같은 기본 메서드는 다시 선언하지 않는다. 기본 메서드에는
+`findAll()`·`deleteAll()`처럼 표 전체를 읽는 것도 있다(`deleteAll()`은 전부 읽은 뒤 한 건씩 지운다). 주문·회원·회차
+좌석처럼 큰 표에서는 이런 메서드를 부르지 않고 조건이 있는 조회를 선언해 쓴다. `@Query`·`@Lock` 같은 JPA 표기는
+그 인터페이스 메서드에 두고, 상태 고정 인자·빈 입력 guard·map 변환 같은 작은 조립은 `default` 메서드로 둔다.
+Redis처럼 Spring Data가 구현하지 않는 계약의
 구현만 `persistence`에 둔다. 자기 모듈 화면 조회는 `persistence`의 구체 조회 Repository(`*QuerydslRepository`)가
 담당하며, `usecase`가 검색 조건·커서·결과 타입을 소유한다. use case는 자기 모듈 조회 Repository와 `domain`
 Repository를 부를 수 있지만 그 밖의 `persistence` 구현(Redis 등)은 직접 부르지 않는다. 다른 모듈의 데이터
