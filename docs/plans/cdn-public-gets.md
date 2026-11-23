@@ -76,6 +76,20 @@ CloudFront가 60초 동안 대신 응답한다. 두 API는 인증과 무관하�
 2. 다른 API와 WebSocket 연결(`/ws/websocket`)이 그대로 되는지 본다.
 3. 03-3 측정에서 두 요청의 Core CPU 몫이 0에 가까운지, 사용자당 CPU가 약 8% 줄었는지 본다.
 
+## 결과(2026-11-23 운영 측정)
+
+자세한 근거는 gatling-test [측정 일지](https://github.com/ticket-project/gatling-test/blob/master/docs/capacity-log/2026-11-23-prod-ecs-core2-cdn.md)다.
+11-20과 같은 조건(Core 2대, 03-3, A2, 프로파일러 켬)이고 Core는 `9a6dc86f`다.
+
+- Core가 받은 두 요청은 실행마다 1~4건이다. 11-20 370 u/s는 각 11,100건이었다.
+- 사용자당 Core CPU는 같은 370 u/s에서 8.7 → 6.4ms(−26%)로, 프로파일로 예상한 약 8%보다 많이 줄었다. 차이는 Java 프로파일에 잡히지 않는
+  커널의 응답 송신(사용자마다 배치도 약 134KB)과 큰 응답이 만들던 할당·GC 몫으로 본다(추정, 미확인). 같은 구간에 주문 생성 재설계(ADR 0024)도 들어 있다.
+- 30초 C는 370 → 500(+35%)이다. 500에서 CPU 대기가 최대 65~74%이고 510은 포화해, 다음 한계도 Core CPU다.
+- 모든 요청이 CloudFront를 거치므로 CloudFront 요청 수는 API·WebSocket 연결 전부다. 실행 33번(예열 포함) 하루 측정이 요청 약 217만 건,
+  전송 85.5GB였다(무료 한도의 21.7%, 8.5%).
+- 포화 중 기술 실패는 CloudFront의 502로 나왔다. ALB 오류 지표는 0이라 어느 쪽이 연결을 끊었는지는 미확인이다(일지 P-059).
+- 부하 발생기(c6i.xlarge) 한 대는 370 u/s에서 CPU가 차서, 두 대로 나눠 쟀다(일지 P-057).
+
 ## 되돌리기
 
 `dns.tf`에서 `apex`의 `target`을 `alb`로 바꾸고 apply하면 `oneticket.site`가 다시 ALB를 바로 가리킨다. Core의 캐시 헤더는 남겨도
