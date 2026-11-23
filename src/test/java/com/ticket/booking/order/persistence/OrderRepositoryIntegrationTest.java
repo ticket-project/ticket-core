@@ -63,7 +63,7 @@ class OrderRepositoryIntegrationTest extends JpaSliceTestSupport {
         inTransaction(() -> orderRepository.save(order));
 
         Order reloaded = inTransactionWithResult(() -> {
-            Order found = orderRepository.findByIdIn(List.of(order.getId())).getFirst();
+            Order found = orderRepository.findAllById(List.of(order.getId())).getFirst();
             found.getOrderSeats().size();
             return found;
         });
