@@ -25,7 +25,7 @@ CloudFront가 60초 동안 대신 응답한다. 두 API는 인증과 무관하�
 
 | 항목 | 정한 값 | 이유 |
 | --- | --- | --- |
-| 앞단 | CloudFront | Cloudflare 프록시는 측정 요청이 봇 차단·지연 없이 ALB에 닿게 하려고 `oneticket.site`에서 꺼 두었다([E-10](scale-out-decisions.md)). CloudFront는 AWS 원본에서 가져오는 전송이 무료다 |
+| 앞단 | CloudFront | Cloudflare 프록시는 측정 요청이 봇 차단·지연 없이 ALB에 닿게 하려고 `oneticket.site`에서 꺼 두었다([E-10](scale-out-decisions.md)). CloudFront는 AWS 원본에서 가져오는 전송이 무료다. 다른 후보와의 비교는 [CDN 고르기](../research/cdn-choice-2026-11-23.md) |
 | 범위 | `oneticket.site` 전체를 CloudFront 뒤로 | 주소가 그대로라 FE와 측정 도구를 고치지 않는다. 대신 모든 요청이 CloudFront 요금 대상이다 |
 | 캐시 시간 | 60초. Core가 `Cache-Control: max-age=60, public`을 보낸다 | 이 헤더가 있으면 Spring Security가 `no-store`를 붙이지 않는다. Core 10분 재사용과 합쳐 배치·레이아웃 변경은 최대 약 11분 늦게 보인다 |
 | 캐시 키 | 경로, `Origin`, gzip 여부 | Core가 CORS 헤더를 요청 Origin마다 다르게 붙인다. 쿼리 문자열은 쓰지 않는다 |
@@ -56,8 +56,9 @@ CloudFront가 60초 동안 대신 응답한다. 두 API는 인증과 무관하�
 - 한국 엣지: HTTPS 요청 1만 건당 0.0120달러, 전송 GB당 0.120달러(1TB 다음 9TB).
 - AWS 원본(ALB)에서 CloudFront로 오는 전송은 무료다.
 
-측정에 쓰면(370 u/s, 사용자당 요청 약 7번, 배치도 약 134KB gzip, 추정): 요청이 시간당 약 950만 건, 전송이 시간당 약 180GB다. 무료
-한도는 전부하로 요청 약 1시간, 전송 약 5.5시간 분이다. 넘으면 전부하 1시간에 약 33달러(요청 약 11달러 + 전송 약 22달러)다.
+측정에 쓰면(370 u/s, 사용자당 요청 약 7번, 추정): 요청이 시간당 약 950만 건, 전송이 시간당 약 360GB다. 전송량은 2026-11-20 운영
+측정의 ALB 바이트에서 잡은 사용자당 약 270KB다(배치도 약 134KB와 좌석 알림·주문 응답 등, 계산은 [CDN 고르기](../research/cdn-choice-2026-11-23.md)).
+무료 한도는 전부하로 요청 약 1시간, 전송 약 2.8시간 분이다. 넘으면 전부하 1시간에 약 54달러(요청 약 11달러 + 전송 약 43달러)다.
 
 ## 측정에 미치는 영향
 
