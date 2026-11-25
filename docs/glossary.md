@@ -89,8 +89,9 @@ _Avoid_: 선점, 임시 예약, Reservation, 찜(Like와 혼동)
 **Hold**:
 진행 중인 Order가 결제를 기다리는 동안 좌석을 붙잡아 둔 상태다. 판매 정합성을 지키는 쪽은 Selection이 아니라 이것이다.
 Order와 1:1이며 같은 holdKey로 이어지고, Order가 살아 있는 동안만 유지된다. 한글로는 선점이라 부른다.
-원본과 판정은 DB(`performance_seats.held_by_hold_key`·`held_until`)이고, Redis 선점 키는 커밋 뒤 쓰는 **선점 표시**다 — 남이 그 좌석을
-선택하지 못하게 하고 화면에 보여 줄 뿐 판정하지 않는다([ADR 0024](adr/0024-order-holds-seats-in-db-redis-marks-after-commit.md)).
+원본과 판정은 DB(`performance_seats.held_by_hold_key`·`held_until`)이고, Redis 선점 키는 커밋 뒤 `OrderCreated` listener가 비동기로 쓰는
+**선점 표시**다 — 남이 그 좌석을 선택하지 못하게 하고 화면에 보여 줄 뿐 판정하지 않으며, DB 선점 기한에 풀린다
+([ADR 0024](adr/0024-order-holds-seats-in-db-redis-marks-after-commit.md), [ADR 0025](adr/0025-order-hold-mark-via-event-publication.md)).
 _Avoid_: Lock, Reservation, 임대(lease, 2026-11-20 전 이름)
 
 **점유(Occupancy)**:

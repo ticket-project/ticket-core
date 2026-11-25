@@ -504,7 +504,7 @@
     `status != RESUBMITTED` 조건으로 RESUBMITTED를 적고(`JpaEventPublicationRepository`의 `MARK_RESUBMITTED`), 1건이
     바뀐 인스턴스만 보낸다(`DefaultEventPublicationRegistry.processPublications`). 리스너도 Redis 확인으로 멱등이다.
     `withMaxInFlight(4)`는 DB의 RESUBMITTED 개수로 세므로 인스턴스마다가 아니라 전체 4개다.
-  - archive 정리(`EventPublicationMaintenance.purgeArchive`, 매일 03시): 같은 삭제를 두 번 해도 결과가 같다.
+  - 완료 publication 정리(`EventPublicationMaintenance.purgeCompleted`, 매일 03시): 같은 삭제를 두 번 해도 결과가 같다.
   - 멈춘 publication을 FAILED로 표시(Modulith staleness, 1분): 같은 갱신을 두 번 해도 결과가 같다.
   - 재시작 때 미완료 publication 재발행(`republish-outstanding-events-on-restart`)은 꺼져 있어 롤링 재시작으로 중복되지
     않는다.
@@ -517,9 +517,8 @@
     만료(D2-2의 유일한 경로)와 선택 만료 알림도 멈춘다.
   - ShedLock: 의존성과 migration이 늘지만 막을 중복이 없다.
 - **함께 볼 것**: 인스턴스가 이벤트 후처리 도중 죽으면 그 publication은 staleness(처리 중 10분) 뒤 FAILED가 되고 최대
-  1분 뒤 재처리되어, 주문 종료(`OrderTerminated`) 후처리가 최대 약 11분 늦는다. 인스턴스 수와 무관하지만 롤링 배포마다
-  생길 수 있어 graceful shutdown을 D4-1에서 함께 정한다. 주문 생성 후처리는 2026-11-06부터 보관함 없이 커밋 직후 바로
-  하므로(`d2074b34`) 해당하지 않는다. 재처리 정체(P0-2)는 [#333](https://github.com/ticket-project/ticket-core/issues/333).
+  1분 뒤 재처리되어, 주문 종료(`OrderTerminated`) 후처리와 주문 생성 뒤 선점 표시(`OrderCreated`, ADR 0025)가 최대 약 11분
+  늦는다. 인스턴스 수와 무관하지만 롤링 배포마다 생길 수 있어 graceful shutdown을 D4-1에서 함께 정한다. 재처리 정체(P0-2)는 [#333](https://github.com/ticket-project/ticket-core/issues/333).
 
 ### D3-2. DB 연결 풀 크기
 

@@ -30,7 +30,7 @@
 | --- | --- | --- | --- |
 | [0001](0001-selection-and-hold-are-independent.md) | Selection과 Hold를 독립으로 둔다 | 일부 대체 → 0021 | 2026-08-25 |
 | [0002](0002-module-owned-error-contracts.md) | 오류 계약을 모듈별로 소유하고 API에서 공통 처리한다 | 일부 대체 → 0010 | 2026-08-26 |
-| [0003](0003-spring-modulith-application-module-boundaries.md) | Spring Modulith Application Module 경계로 전환한다 | 일부 대체 → 0005, 0006, 0011, 0013, 0014 | 2026-09-02 |
+| [0003](0003-spring-modulith-application-module-boundaries.md) | Spring Modulith Application Module 경계로 전환한다 | 일부 대체 → 0005, 0006, 0011, 0013, 0014, 0025 | 2026-09-02 |
 | [0005](0005-performance-grade-price-ownership-and-payment-ticketing-modules.md) | 가격은 PerformanceGrade가 원본이고, Payment/Ticketing은 entity-only 모듈로 시작한다 | 일부 대체 → 0006 | 2026-09-04 |
 | [0006](0006-bounded-context-module-boundaries.md) | Application Module을 Bounded Context 단위로 재편한다 | 일부 대체 → 0008, 0012 | 2026-09-07 |
 | [0007](0007-show-sale-fields-are-display-only.md) | Show의 판매 필드는 표시 전용이고, 판단은 Booking이 한다 | 채택 | 2026-09-09 |
@@ -50,4 +50,5 @@
 | [0021](0021-order-requires-own-selection.md) | 주문은 본인이 선택 중인 좌석으로만 시작한다 | 일부 대체 → 0024 | 2026-09-29 |
 | [0022](0022-seat-status-relay-and-single-expiration-claim.md) | 좌석 상태는 Lua 스크립트가 바꾸며 relay로 모든 인스턴스에 알리고, 만료는 Redis 만료 알림 없이 처리한다 | 일부 대체 → 0024 | 2026-10-28 |
 | [0023](0023-seat-lease-is-guarded-by-db.md) | 좌석 하나는 활성 주문 하나에만 — DB가 최종 판정한다 | 채택 | 2026-11-16 |
-| [0024](0024-order-holds-seats-in-db-redis-marks-after-commit.md) | 주문은 DB에서 좌석을 선점하고, Redis 선점 키는 커밋 뒤 표시로 쓴다 | 채택 | 2026-11-20 |
+| [0024](0024-order-holds-seats-in-db-redis-marks-after-commit.md) | 주문은 DB에서 좌석을 선점하고, Redis 선점 키는 커밋 뒤 표시로 쓴다 | 일부 대체 → 0025 | 2026-11-20 |
+| [0025](0025-order-hold-mark-via-event-publication.md) | 주문 생성 뒤 Redis 선점 표시는 이벤트 보관함(outbox)을 거쳐 비동기로 쓴다 | 채택 | 2026-11-25 |

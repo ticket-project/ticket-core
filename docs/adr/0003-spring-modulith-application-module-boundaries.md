@@ -2,7 +2,7 @@
 
 ## 상태
 
-일부 대체 → 0005, 0006, 0011, 0013, 0014
+일부 대체 → 0005, 0006, 0011, 0013, 0014, 0025
 
 > 2026-09-19 갱신: §8의 `com.ticket.bootstrap`과 §9의 `com.ticket.config` module은 둘 다 없어졌다 —
 > 전역 기술 설정은 `shared.config`가 갖고 `@Modulith(sharedModules = "shared")` 하나만

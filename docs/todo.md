@@ -14,9 +14,6 @@ Issue [#332](https://github.com/ticket-project/ticket-core/issues/332)~[#366](ht
 
 - **소셜 로그인 실패 처리.** `CustomOAuth2UserService.loadUser`의 예외가 `OAuth2AuthenticationException`으로 감싸지지 않아
   실패 핸들러를 건너뛴다. 같은 이메일 계정 자동 연결은 제공자가 검증한 이메일만 쓰므로(`OAuth2UserInfoMapper`) 문제가 아니다.
-- **종료 때 비동기 후처리 대기(2026-11-09 리뷰 H4).** `application.yml` 주석은 "주문 종료 후처리를 최대 10초 기다린다"고
-  하지만, 이벤트 리스너는 `SimpleAsyncTaskExecutor`에서 돌아 `spring.task.execution.shutdown` 대기가 적용되지 않는다
-  ([운영](operations.md)의 종료 설명도 같다). 후보: 리스너가 Boot의 `applicationTaskExecutor`를 쓰게 하거나 주석을 고친다. 실행기 상한([#342](https://github.com/ticket-project/ticket-core/issues/342))과 같은 수정이다.
 
 ## 정해야 할 것
 
