@@ -5,10 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 
 import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.order.usecase.CreateOrderUseCase;
 import com.ticket.bootstrap.support.BookingE2ETestSupport;
+
+import tools.jackson.databind.JsonNode;
 
 /**
  * 실행 모듈이 전체 컨텍스트를 실제로 조립하는지 확인한다.
@@ -30,5 +34,14 @@ class ApplicationContextLoadTest extends BookingE2ETestSupport {
         // 아래 둘은 package-private이라 타입으로 참조할 수 없다. component scan이 붙이는 기본 bean 이름으로 찾는다.
         assertThat(context.containsBean("bookingEventListeners")).isTrue();
         assertThat(context.containsBean("eventPublicationMaintenance")).isTrue();
+    }
+
+    @Test
+    void API_문서를_OpenAPI_JSON으로_제공한다() {
+        final ResponseEntity<JsonNode> response = restTemplate.getForEntity("/api/api-docs", JsonNode.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().path("openapi").asString()).startsWith("3.");
+        assertThat(response.getBody().path("paths").has("/api/v1/orders")).isTrue();
     }
 }
