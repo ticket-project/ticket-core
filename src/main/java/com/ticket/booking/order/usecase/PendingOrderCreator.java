@@ -6,10 +6,14 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ticket.booking.OrderCreated;
 import com.ticket.booking.exception.BookingErrorCode;
 import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.hold.domain.Hold;
@@ -26,8 +30,9 @@ import com.ticket.show.api.PerformanceSaleSnapshot;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 주문 생성의 DB 구간이자 좌석 판정이다(ADR 0024). 회원 확인, 좌석 선점, 주문·주문 좌석 저장을 쓰기 트랜잭션 하나에서 한다. 주문과 주문 좌석과 선점이 함께 커밋되거나 함께 사라진다. Redis는
- * 이 트랜잭션 밖(커밋 뒤)에서만 바꾸므로 Redis를 기다리는 동안 connection을 쥐지 않고(gatling-test capacity-log P-013), 실패해도 되돌릴 것이 없다.
+ * 주문 생성의 DB 구간이자 좌석 판정이다(ADR 0024). 회원 확인, 좌석 선점, 주문·주문 좌석 저장, {@link OrderCreated} 발행을 쓰기 트랜잭션 하나에서 한다. 주문과 주문 좌석과 선점과
+ * publication이 함께 커밋되거나 함께 사라진다. Redis 선점 표시는 커밋 뒤 그 publication의 listener가 비동기로 쓴다(ADR 0025). 그래서 Redis를 기다리는 동안
+ * connection을 쥐지 않고(gatling-test capacity-log P-013), 실패해도 되돌릴 것이 없다.
  *
  * <p>좌석 선점 UPDATE가 판매 가능 확인과 단가·등급 읽기를 함께 한다({@code RETURNING}, D6).
  *
@@ -44,13 +49,12 @@ public class PendingOrderCreator {
     private final PerformanceSaleInfoApi performanceSaleInfoApi;
     private final OrderRepository orderRepository;
     private final TimeOrderedKeys timeOrderedKeys;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
-    /** 만들어진 주문의 orderKey와 선점한 좌석. 트랜잭션 밖에서 entity를 다시 만지지 않도록 값만 돌려준다. */
-    public record CreatedOrder(String orderKey, List<HeldSeat> seats) {}
-
+    /** 주문을 만들고 orderKey를 돌려준다. 트랜잭션 밖에서 entity를 다시 만지지 않도록 값만 돌려준다. */
     @Transactional
-    public CreatedOrder create(final Hold hold) {
+    public String create(final Hold hold) {
         // 1. 예매할 수 있는 회원인가. 인증은 토큰의 서명·만료만 보므로 탈퇴 회원은 여기서 걸러진다 --
         //    좌석을 DB에 실제로 적기 직전, 이 트랜잭션 안에서 한 번만 확인한다.
         memberLookupApi.requireActive(hold.memberId());
@@ -77,7 +81,26 @@ public class PendingOrderCreator {
         addSeatsToOrder(order, seats, saleSnapshot);
 
         // 선점 이력(hold_history)은 쓰지 않는다(2026-11-09). 읽는 곳이 없고 같은 내용이 orders·order_seats에 있다.
-        return new CreatedOrder(orderRepository.save(order).getOrderKey(), seats);
+        final Order saved = orderRepository.save(order);
+
+        // 4. Redis 선점 표시를 맡길 이벤트. 같은 트랜잭션에서 publication으로 저장된다(ADR 0025).
+        eventPublisher.publishEvent(orderCreated(saved, hold, seats));
+        return saved.getOrderKey();
+    }
+
+    private OrderCreated orderCreated(final Order order, final Hold hold, final List<HeldSeat> seats) {
+        return new OrderCreated(
+                UUID.randomUUID(),
+                OrderCreated.SCHEMA_VERSION,
+                order.getId(),
+                hold.memberId(),
+                hold.holdKey(),
+                seats.stream().map(HeldSeat::getId).collect(Collectors.toUnmodifiableSet()),
+                clock.instant(),
+                hold.performanceId(),
+                seats.stream().map(HeldSeat::getSeatId).toList(),
+                seats.stream().collect(Collectors.toUnmodifiableMap(HeldSeat::getSeatId, HeldSeat::getId)),
+                hold.expiresAt().atZone(clock.getZone()).toInstant());
     }
 
     /**

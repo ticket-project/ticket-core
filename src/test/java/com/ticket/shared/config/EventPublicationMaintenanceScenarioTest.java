@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,7 +55,7 @@ class EventPublicationMaintenanceScenarioTest extends CoreApplicationTestSupport
     }
 
     @Test
-    void 첫_시도가_실패하면_FAILED로_기록되고_재처리가_성공하면_COMPLETED로_ARCHIVE된다(final Scenario scenario) {
+    void 첫_시도가_실패하면_FAILED로_기록되고_재처리가_성공하면_COMPLETED로_남는다(final Scenario scenario) {
         final UUID probeId = UUID.randomUUID();
         probeListener.failNextInvocations(1);
 
@@ -69,6 +70,19 @@ class EventPublicationMaintenanceScenarioTest extends CoreApplicationTestSupport
 
         assertThat(probeListener.succeeded(probeId)).isTrue();
         assertThat(completedEventPublications.findAll()).anyMatch(publication -> matches(publication, probeId));
+    }
+
+    /**
+     * 이벤트 후처리는 상한 있는 {@code taskExecutor}에서 돈다({@link AsyncTaskExecutorConfig}). 상한 없는 {@code SimpleAsyncTaskExecutor}로
+     * 가면 스레드 이름이 {@code SimpleAsyncTaskExecutor-}로 시작한다.
+     */
+    @Test
+    void 이벤트_후처리는_상한_있는_taskExecutor_스레드에서_돈다(final Scenario scenario) {
+        final UUID probeId = UUID.randomUUID();
+
+        scenario.publish(new ProbeEvent(probeId))
+                .andWaitForStateChange(() -> probeListener.threadName(probeId), name -> name != null)
+                .andVerify(name -> assertThat(name).startsWith("task-"));
     }
 
     @Test
@@ -115,12 +129,14 @@ class EventPublicationMaintenanceScenarioTest extends CoreApplicationTestSupport
     static class ProbeListener {
         private final ConcurrentHashMap<UUID, AtomicInteger> attempts = new ConcurrentHashMap<>();
         private final ConcurrentHashMap<UUID, Boolean> succeeded = new ConcurrentHashMap<>();
+        private final ConcurrentHashMap<UUID, String> threadNames = new ConcurrentHashMap<>();
         private final AtomicInteger remainingFailures = new AtomicInteger(0);
         private final AtomicBoolean alwaysFail = new AtomicBoolean(false);
 
         void reset() {
             attempts.clear();
             succeeded.clear();
+            threadNames.clear();
             remainingFailures.set(0);
             alwaysFail.set(false);
         }
@@ -141,8 +157,14 @@ class EventPublicationMaintenanceScenarioTest extends CoreApplicationTestSupport
             return succeeded.getOrDefault(id, false);
         }
 
+        @Nullable
+        String threadName(final UUID id) {
+            return threadNames.get(id);
+        }
+
         @ApplicationModuleListener
         void on(final ProbeEvent event) {
+            threadNames.put(event.id(), Thread.currentThread().getName());
             attempts.computeIfAbsent(event.id(), __ -> new AtomicInteger(0)).incrementAndGet();
 
             if (alwaysFail.get() || remainingFailures.getAndUpdate(current -> current > 0 ? current - 1 : 0) > 0) {

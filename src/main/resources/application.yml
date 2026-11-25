@@ -33,7 +33,9 @@ spring:
       host: 127.0.0.1
   modulith:
     events:
-      completion-mode: archive
+      # 끝난 publication을 지우지 않고 그 자리에 COMPLETED와 완료 시각을 남긴다(ADR 0025). 처리 이력과 지연을 그대로 볼 수 있고
+      # 주문당 문장이 INSERT·처리 중 UPDATE·완료 UPDATE 셋이다. 30일 지난 것은 EventPublicationMaintenance가 지운다.
+      completion-mode: update
       republish-outstanding-events-on-restart: false
       staleness:
         check-interval: 1m

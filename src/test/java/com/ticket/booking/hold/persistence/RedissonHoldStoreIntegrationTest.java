@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -21,8 +23,8 @@ import com.ticket.booking.websocket.SeatStatusRelay;
 import com.ticket.testsupport.RedisRelayTestSupport;
 
 /**
- * 선점 표시·해제가 <b>실제 Redis</b>에 남기는 상태와 relay 발행을 확인한다. 선점은 좌석을 판정하지 않으므로(ADR 0024) 표시는 그대로 쓰고, 다른 회원의 선택은 건드리지 않는다. 해제는
- * 남이 잡은 좌석을 건드리거나 비었다고 알리지 않는다.
+ * 선점 표시·해제가 <b>실제 Redis</b>에 남기는 상태와 relay 발행을 확인한다. 선점은 좌석을 판정하지 않으므로(ADR 0024) 표시는 그대로 쓰고, 다른 회원의 선택은 건드리지 않는다. 표시는
+ * DB 선점 기한과 같은 절대 시각에 풀리고, 기한이 지난 표시는 쓰지 않는다(ADR 0025). 해제는 남이 잡은 좌석을 건드리거나 비었다고 알리지 않는다.
  */
 @SuppressWarnings("NonAsciiCharacters")
 class RedissonHoldStoreIntegrationTest extends RedisRelayTestSupport {
@@ -62,6 +64,45 @@ class RedissonHoldStoreIntegrationTest extends RedisRelayTestSupport {
     }
 
     /** 선택 확인과 DB 선점 사이에 남이 다시 고른 좌석이다. DB 선점은 이 주문이 가졌으므로 표시는 하고, 그 회원의 선택은 그대로 둔다(그 회원은 주문 때 거절된다). */
+    /** 비동기 처리나 재시도로 늦게 써도 DB 선점 기한을 넘겨 남지 않는다. 좌석 키와 점유 인덱스 모두 그 시각을 쓴다. */
+    @Test
+    void 선점_표시는_DB_선점_기한에_풀린다() {
+        final Instant expiresAt = Instant.now().plus(Duration.ofMinutes(2)).truncatedTo(ChronoUnit.MILLIS);
+
+        assertThat(store.markHeld(PERFORMANCE_ID, "hold-at", MEMBER_ID, expiresAt, events(SeatStatusAction.HELD, 10L)))
+                .isTrue();
+
+        assertThat(redissonClient
+                        .getBucket(HoldRedisKey.hold(PERFORMANCE_ID, 10L), StringCodec.INSTANCE)
+                        .remainTimeToLive())
+                .isBetween(
+                        Duration.ofMinutes(2).minusSeconds(10).toMillis(),
+                        Duration.ofMinutes(2).toMillis());
+        assertThat(redissonClient
+                        .getScoredSortedSet(HoldRedisKey.holdSeatIndex(PERFORMANCE_ID), StringCodec.INSTANCE)
+                        .getScore("10"))
+                .isEqualTo((double) expiresAt.toEpochMilli());
+    }
+
+    /** 재처리가 선점 기한 뒤에 도착했다. 이미 끝난 주문이라 좌석을 점유로 되살리지 않고, 본인 선택도 알림도 건드리지 않는다. */
+    @Test
+    void 기한이_지난_선점은_표시하지_않는다() {
+        select(MEMBER_ID, 10L);
+
+        assertThat(store.markHeld(
+                        PERFORMANCE_ID,
+                        "hold-late",
+                        MEMBER_ID,
+                        Instant.now().minusSeconds(1),
+                        events(SeatStatusAction.HELD, 10L)))
+                .isFalse();
+
+        assertThat(holder(10L)).isNull();
+        assertThat(store.getHoldingSeatIds(PERFORMANCE_ID)).isEmpty();
+        assertThat(selector(10L)).isEqualTo(MEMBER_ID.toString());
+        assertNothingRelayedAfterMarker();
+    }
+
     @Test
     void 다른_회원의_선택은_건드리지_않는다() {
         select(OTHER_MEMBER_ID, 10L);
@@ -146,7 +187,8 @@ class RedissonHoldStoreIntegrationTest extends RedisRelayTestSupport {
     }
 
     private void markHeld(final String holdKey, final Long memberId, final Long... seatIds) {
-        store.markHeld(PERFORMANCE_ID, holdKey, memberId, TTL, events(SeatStatusAction.HELD, seatIds));
+        store.markHeld(
+                PERFORMANCE_ID, holdKey, memberId, Instant.now().plus(TTL), events(SeatStatusAction.HELD, seatIds));
     }
 
     private void select(final Long memberId, final Long... seatIds) {
