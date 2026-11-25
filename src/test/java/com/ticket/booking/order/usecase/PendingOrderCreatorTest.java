@@ -17,6 +17,7 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,10 +29,12 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ticket.booking.OrderCreated;
 import com.ticket.booking.exception.BookingErrorCode;
 import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.hold.domain.Hold;
@@ -40,7 +43,6 @@ import com.ticket.booking.order.domain.Order;
 import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.order.domain.OrderSeat;
 import com.ticket.booking.order.domain.OrderState;
-import com.ticket.booking.order.usecase.PendingOrderCreator.CreatedOrder;
 import com.ticket.booking.seat.domain.HeldSeat;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.member.api.MemberLookupApi;
@@ -72,6 +74,10 @@ class PendingOrderCreatorTest {
     @Mock
     private OrderRepository orderRepository;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
+    private final Clock clock = Clock.system(ZoneId.of("Asia/Seoul"));
     private PendingOrderCreator pendingOrderCreator;
 
     @BeforeEach
@@ -81,8 +87,9 @@ class PendingOrderCreatorTest {
                 performanceSeatRepository,
                 performanceSaleInfoApi,
                 orderRepository,
-                new TimeOrderedKeys(Clock.systemUTC()),
-                Clock.systemUTC());
+                new TimeOrderedKeys(clock),
+                eventPublisher,
+                clock);
         lenient()
                 .when(performanceSaleInfoApi.getSaleSnapshot(PERFORMANCE_ID, Set.copyOf(SEAT_IDS)))
                 .thenReturn(saleSnapshot());
@@ -90,20 +97,56 @@ class PendingOrderCreatorTest {
 
     /** 회원 확인과 좌석 선점이 예전 읽기 트랜잭션을 대신한다(2026-11-20 D6). 탈퇴 회원은 좌석을 DB에 적기 전에 끊긴다. */
     @Test
-    void 회원_확인_좌석_선점_표시값_저장_순서로_한다() {
+    void 회원_확인_좌석_선점_표시값_저장_이벤트_발행_순서로_한다() {
         stubHold(heldSeat(101L, 201L, 1L, BigDecimal.TEN), heldSeat(102L, 202L, 2L, BigDecimal.valueOf(20)));
         saveAssigningId(55L);
 
         pendingOrderCreator.create(hold(SEAT_IDS));
 
-        final InOrder inOrder =
-                inOrder(memberLookupApi, performanceSeatRepository, performanceSaleInfoApi, orderRepository);
+        final InOrder inOrder = inOrder(
+                memberLookupApi, performanceSeatRepository, performanceSaleInfoApi, orderRepository, eventPublisher);
         inOrder.verify(memberLookupApi).requireActive(MEMBER_ID);
         inOrder.verify(performanceSeatRepository)
                 .holdAvailableSeats(
                         eq(PERFORMANCE_ID), eq(SEAT_IDS), eq("hold-key"), eq(EXPIRES_AT), any(LocalDateTime.class));
         inOrder.verify(performanceSaleInfoApi).getSaleSnapshot(PERFORMANCE_ID, Set.copyOf(SEAT_IDS));
         inOrder.verify(orderRepository).save(any(Order.class));
+        inOrder.verify(eventPublisher).publishEvent(any(OrderCreated.class));
+    }
+
+    /**
+     * Redis 선점 표시에 필요한 값을 이벤트에 모두 담는다(ADR 0025). listener는 주문을 다시 읽지 않으므로 좌석 번호순 좌석, 판매 좌석 id, DB 선점 기한이 빠지면 표시할 수 없다.
+     */
+    @Test
+    void 주문_생성_이벤트에_회차_좌석_선점_기한을_담는다() {
+        stubHold(heldSeat(102L, 202L, 2L, BigDecimal.valueOf(20)), heldSeat(101L, 201L, 1L, BigDecimal.TEN));
+        saveAssigningId(55L);
+
+        pendingOrderCreator.create(hold(SEAT_IDS));
+
+        final ArgumentCaptor<OrderCreated> captor = ArgumentCaptor.forClass(OrderCreated.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        final OrderCreated event = captor.getValue();
+        assertThat(event.schemaVersion()).isEqualTo(OrderCreated.SCHEMA_VERSION);
+        assertThat(event.orderId()).isEqualTo(55L);
+        assertThat(event.memberId()).isEqualTo(MEMBER_ID);
+        assertThat(event.holdKey()).isEqualTo("hold-key");
+        assertThat(event.performanceId()).isEqualTo(PERFORMANCE_ID);
+        assertThat(event.seatIds()).containsExactly(201L, 202L);
+        assertThat(event.performanceSeatIdBySeatId())
+                .containsExactlyInAnyOrderEntriesOf(Map.of(201L, 101L, 202L, 102L));
+        assertThat(event.performanceSeatIds()).containsExactlyInAnyOrder(101L, 102L);
+        assertThat(event.holdExpiresAt())
+                .isEqualTo(EXPIRES_AT.atZone(clock.getZone()).toInstant());
+    }
+
+    @Test
+    void 저장하지_못하면_이벤트를_발행하지_않는다() {
+        stubHold(heldSeat(101L, 201L, 1L, BigDecimal.TEN));
+
+        assertThatThrownBy(() -> pendingOrderCreator.create(hold(SEAT_IDS))).isInstanceOf(BookingException.class);
+
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
@@ -148,13 +191,12 @@ class PendingOrderCreatorTest {
         stubHold(heldSeat(102L, 202L, 2L, BigDecimal.valueOf(20)), heldSeat(101L, 201L, 1L, BigDecimal.TEN));
         saveAssigningId(55L);
 
-        final CreatedOrder created = pendingOrderCreator.create(hold(SEAT_IDS));
+        final String orderKey = pendingOrderCreator.create(hold(SEAT_IDS));
 
         final Order order = savedOrder();
         // 키 형식은 TimeOrderedKeysTest가 본다. 여기서는 주문 키 접두어와 저장된 키가 같은지만 본다.
-        assertThat(created.orderKey()).startsWith("ORDER-");
-        assertThat(order.getOrderKey()).isEqualTo(created.orderKey());
-        assertThat(created.seats()).extracting(HeldSeat::getId).containsExactly(101L, 102L);
+        assertThat(orderKey).startsWith("ORDER-");
+        assertThat(order.getOrderKey()).isEqualTo(orderKey);
         assertThat(order.getStatus()).isEqualTo(OrderState.PENDING);
         assertThat(order.getMemberId()).isEqualTo(MEMBER_ID);
         assertThat(order.getPerformanceId()).isEqualTo(PERFORMANCE_ID);
@@ -193,8 +235,8 @@ class PendingOrderCreatorTest {
                 .thenReturn(saleSnapshot());
         saveAssigningId(55L);
 
-        final String first = pendingOrderCreator.create(hold(List.of(201L))).orderKey();
-        final String second = pendingOrderCreator.create(hold(List.of(201L))).orderKey();
+        final String first = pendingOrderCreator.create(hold(List.of(201L)));
+        final String second = pendingOrderCreator.create(hold(List.of(201L)));
 
         assertThat(first).isNotEqualTo(second);
     }

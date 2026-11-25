@@ -3,8 +3,12 @@ package com.ticket.booking.order.usecase;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 import jakarta.persistence.EntityManager;
 
@@ -15,6 +19,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.ticket.TicketApplication;
+import com.ticket.booking.OrderCreated;
 import com.ticket.booking.OrderTerminated;
 import com.ticket.booking.hold.domain.Hold;
 import com.ticket.booking.order.domain.OrderRepository;
@@ -26,8 +31,8 @@ import com.ticket.member.api.SocialProvider;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 주문 생성 트랜잭션이 publication 없이 주문과 좌석 선점만 남기는지, 롤백되면 선점까지 함께 사라지는지, 이미 저장된 {@code OrderTerminated} publication JSON은 계속
- * 읽히는지 확인한다. 주문 생성은 2026-11-06부터 이벤트를 발행하지 않는다.
+ * 주문 생성 트랜잭션이 주문·좌석 선점과 {@code OrderCreated} publication을 함께 남기는지, 롤백되면 셋이 함께 사라지는지, 이미 저장된 publication JSON이 계속 읽히는지
+ * 확인한다(ADR 0025).
  *
  * <p>좌석 선점은 Spring Data의 조회처럼 선언한 {@code UPDATE ... RETURNING}이다(2026-11-20 D6). 그 문장이 바깥 쓰기 트랜잭션에 함께 묶여 롤백되는지를 실제
  * PostgreSQL로 본다 — 묶이지 않으면 주문 없이 선점만 남아 그 좌석이 기한까지 팔리지 않는다.
@@ -62,6 +67,30 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
     /** Modulith는 이 JsonMapper로 publication을 직렬화한다. 이미 저장된 publication JSON을 schemaVersion까지 그대로 읽어 재처리할 수 있어야 한다. */
     @Test
     void 저장된_publication_JSON을_읽는다() {
+        // 2026-11-06 전에 저장된 schema 2. 선점 기한이 없어 listener가 표시하지 않고 넘긴다.
+        final String createdV2 =
+                "{\"eventId\":\"6f1c2f8a-3b1e-4a8f-9a77-0e9a1b2c3d4e\",\"schemaVersion\":2,\"orderId\":1,"
+                        + "\"memberId\":2,\"holdKey\":\"hold\",\"performanceSeatIds\":[3],\"occurredAt\":\"2026-11-01T00:00:00Z\","
+                        + "\"performanceId\":4,\"seatIds\":[5],\"performanceSeatIdBySeatId\":{\"5\":3}}";
+        final OrderCreated readV2 = jsonMapper.readValue(createdV2, OrderCreated.class);
+        assertThat(readV2.holdExpiresAt()).isNull();
+        assertThat(readV2.performanceSeatIdBySeatId()).containsEntry(5L, 3L);
+
+        final OrderCreated current = new OrderCreated(
+                UUID.randomUUID(),
+                OrderCreated.SCHEMA_VERSION,
+                1L,
+                2L,
+                "hold",
+                Set.of(3L),
+                Instant.parse("2026-11-25T00:00:00Z"),
+                4L,
+                List.of(5L),
+                Map.of(5L, 3L),
+                Instant.parse("2026-11-25T00:10:00Z"));
+        assertThat(jsonMapper.readValue(jsonMapper.writeValueAsString(current), OrderCreated.class))
+                .isEqualTo(current);
+
         final String terminated =
                 "{\"eventId\":\"0b0e7c1c-9a55-4b5e-9a49-6d1f0c3c2a11\",\"schemaVersion\":1,\"orderId\":1,"
                         + "\"memberId\":2,\"holdKey\":\"hold\",\"performanceSeatIds\":[3],\"reason\":\"EXPIRED\","
@@ -72,20 +101,19 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
         assertThat(readTerminated.schemaVersion()).isEqualTo(OrderTerminated.SCHEMA_VERSION);
     }
 
-    /** 주문 생성 후처리는 커밋 뒤 바로 한다(2026-11-06). 주문과 선점은 저장되고 publication은 남지 않는다 — 보관함 문장 다섯 개를 쓰지 않는다. */
+    /** Redis 선점 표시는 커밋 뒤 publication listener가 한다(ADR 0025). 주문·선점과 함께 publication 하나가 남는다. */
     @Test
-    void 성공하면_주문과_선점만_저장되고_publication은_남지_않는다() {
+    void 성공하면_주문과_선점과_publication이_함께_저장된다() {
         final long memberId = memberId();
         final String holdKey = "atomicity-success-" + System.nanoTime();
 
-        final String orderKey =
-                pendingOrderCreator.create(hold(holdKey, memberId)).orderKey();
+        final String orderKey = pendingOrderCreator.create(hold(holdKey, memberId));
 
         assertThat(orderKey).isNotBlank();
         assertThat(orderRepository.findByOrderKeyAndMemberId(orderKey, memberId))
                 .hasValueSatisfying(order -> assertThat(order.getHoldKey()).isEqualTo(holdKey));
         assertThat(holdKeyOnSeat()).isEqualTo(holdKey);
-        assertThat(countPublicationsFor(holdKey)).isEqualTo(0L);
+        assertThat(countPublicationsFor(holdKey)).isEqualTo(1L);
     }
 
     @Test
@@ -112,16 +140,12 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
     }
 
     /**
-     * 이 holdKey가 담긴 publication이 (완료 전이든, {@code completion-mode: archive}로 이미 archive로 옮겨졌든) 몇 건 존재하는지 센다.
-     *
-     * <p>listener가 매우 빨리(비동기로) 완료되면 이 테스트가 확인하기 전에 이미 {@code event_publication} 에서 {@code event_publication_archive}로
-     * 옮겨질 수 있어 두 테이블을 함께 본다. 이 테스트가 확인하려는 것은 완료 여부가 아니라 "트랜잭션과 함께 publication이 남았는가"이다.
+     * 이 holdKey가 담긴 publication이 몇 건 있는지 센다. {@code completion-mode: update}라 listener가 이미 끝냈어도
+     * {@code event_publication}에 남아 있다. 이 테스트가 확인하려는 것은 완료 여부가 아니라 "트랜잭션과 함께 publication이 남았는가"이다.
      */
     long countPublicationsFor(final String holdKey) {
         final Number count = new TransactionTemplate(transactionManager).execute(status -> (Number) entityManager
-                .createNativeQuery("select "
-                        + "(select count(*) from event_publication where serialized_event like ?1) + "
-                        + "(select count(*) from event_publication_archive where serialized_event like ?1)")
+                .createNativeQuery("select count(*) from event_publication where serialized_event like ?1")
                 .setParameter(1, "%" + holdKey + "%")
                 .getSingleResult());
         return count.longValue();

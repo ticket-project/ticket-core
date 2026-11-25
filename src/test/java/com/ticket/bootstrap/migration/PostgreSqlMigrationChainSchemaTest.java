@@ -100,7 +100,8 @@ class PostgreSqlMigrationChainSchemaTest {
                 WHERE n.nspname = current_schema() AND NOT i.indisunique
                   AND t.relname NOT LIKE 'flyway_schema_history%'
                 """, String.class))
-                .containsExactlyInAnyOrder("idx_performance_seats_reserved", "idx_orders_pending_id");
+                .containsExactlyInAnyOrder(
+                        "idx_performance_seats_reserved", "idx_orders_pending_id", "idx_event_publication_status");
     }
 
     @Test

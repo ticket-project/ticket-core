@@ -12,9 +12,11 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,6 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.transaction.annotation.Propagation;
 
+import com.ticket.booking.OrderCreated;
 import com.ticket.booking.OrderTerminated;
 import com.ticket.booking.OrdersExpired;
 import com.ticket.booking.hold.domain.HoldStore;
@@ -33,6 +36,9 @@ import com.ticket.booking.seat.port.SeatStatusEvent.SeatStatusAction;
 
 /**
  * listener 멱등성과 stale-event 방어를 고정한다.
+ *
+ * <p>{@code OrderCreated}는 이벤트에 담긴 값만으로 선점 표시 입력을 만든다(주문을 다시 읽지 않는다, ADR 0025). 기한 처리와 멱등성은 저장소 스크립트
+ * (RedissonHoldStoreIntegrationTest)가 고정한다.
  *
  * <p>{@link BookingEventListeners}는 {@code OrderTerminated}의 {@code orderId}로 현재 저장된 order·orderSeat를 다시 읽는다. hold 해제
  * 자체의 멱등 로직은 저장소 스크립트(RedissonHoldStoreIntegrationTest)가 고정하므로, 여기서는 listener가 해제에 올바른 입력을 넘기는지와 존재하지 않는 주문에 대해 아무
@@ -58,8 +64,8 @@ class BookingEventListenersTest {
 
     /** listener 자체가 DB 트랜잭션을 열면 Redis·WebSocket 작업이 booking connection을 쥔 채로 실행된다. */
     @Test
-    void 두_listener_모두_자기_DB_트랜잭션을_열지_않는다() throws NoSuchMethodException {
-        for (final Class<?> eventType : List.of(OrderTerminated.class, OrdersExpired.class)) {
+    void 세_listener_모두_자기_DB_트랜잭션을_열지_않는다() throws NoSuchMethodException {
+        for (final Class<?> eventType : List.of(OrderCreated.class, OrderTerminated.class, OrdersExpired.class)) {
             assertThat(BookingEventListeners.class
                             .getDeclaredMethod("on", eventType)
                             .getAnnotation(ApplicationModuleListener.class)
@@ -67,6 +73,40 @@ class BookingEventListenersTest {
                     .as(eventType.getSimpleName())
                     .isEqualTo(Propagation.NOT_SUPPORTED);
         }
+    }
+
+    @Test
+    void OrderCreated는_이벤트의_좌석과_선점_기한으로_선점을_표시하고_주문을_다시_읽지_않는다() {
+        final Instant expiresAt = Instant.parse("2026-03-15T01:10:00Z");
+        when(holdStore.markHeld(
+                        200L, "hold-key", 20L, expiresAt, List.of(held(200L, 501L, 42L), held(200L, 502L, 43L))))
+                .thenReturn(true);
+
+        listeners.on(orderCreated(OrderCreated.SCHEMA_VERSION, 200L, expiresAt));
+
+        verify(holdStore)
+                .markHeld(200L, "hold-key", 20L, expiresAt, List.of(held(200L, 501L, 42L), held(200L, 502L, 43L)));
+        verifyNoInteractions(orderHoldSnapshotReader);
+    }
+
+    /** 2026-11-06 전에 저장된 publication(schema 1·2)은 선점 기한이 없다. 그 주문은 이미 끝났으므로 표시하지 않는다. */
+    @Test
+    void 선점_기한이_없는_옛_OrderCreated는_표시하지_않는다() {
+        listeners.on(orderCreated(2, 200L, null));
+
+        verifyNoInteractions(holdStore, orderHoldSnapshotReader);
+    }
+
+    /** 표시가 실패하면 그대로 던진다. publication이 FAILED로 남아 재처리된다. */
+    @Test
+    void OrderCreated_표시가_실패하면_예외를_던진다() {
+        final Instant expiresAt = Instant.parse("2026-03-15T01:10:00Z");
+        when(holdStore.markHeld(
+                        200L, "hold-key", 20L, expiresAt, List.of(held(200L, 501L, 42L), held(200L, 502L, 43L))))
+                .thenThrow(new IllegalStateException("redis down"));
+
+        assertThatThrownBy(() -> listeners.on(orderCreated(OrderCreated.SCHEMA_VERSION, 200L, expiresAt)))
+                .hasMessage("redis down");
     }
 
     @Test
@@ -111,6 +151,28 @@ class BookingEventListenersTest {
 
         assertThatThrownBy(() -> listeners.on(ordersExpired(11L, 12L))).hasMessage("redis down");
         verify(holdStore).release(201L, "hold-2", List.of(released(201L, 601L, 52L)));
+    }
+
+    private SeatStatusEvent held(final long performanceId, final long performanceSeatId, final long seatId) {
+        return new SeatStatusEvent(
+                performanceId, performanceSeatId, seatId, SeatStatusAction.HELD, LocalDateTime.now(clock));
+    }
+
+    /** 좌석 번호순 42·43과 각 판매 좌석 501·502를 담은 주문 생성 이벤트. */
+    private static OrderCreated orderCreated(
+            final int schemaVersion, final long performanceId, final @Nullable Instant holdExpiresAt) {
+        return new OrderCreated(
+                UUID.randomUUID(),
+                schemaVersion,
+                11L,
+                20L,
+                "hold-key",
+                Set.of(501L, 502L),
+                Instant.parse("2026-03-15T01:00:00Z"),
+                performanceId,
+                List.of(42L, 43L),
+                Map.of(42L, 501L, 43L, 502L),
+                holdExpiresAt);
     }
 
     private SeatStatusEvent released(final long performanceId, final long performanceSeatId, final long seatId) {

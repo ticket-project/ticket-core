@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -18,6 +19,7 @@ import org.springframework.modulith.events.IncompleteEventPublications;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.ticket.booking.OrderCreated;
 import com.ticket.booking.OrderTerminated;
 import com.ticket.booking.OrdersExpired;
 import com.ticket.bootstrap.support.BookingE2ETestSupport;
@@ -42,6 +44,8 @@ class BookingEventListenerIdContractTest extends BookingE2ETestSupport {
     private static final long MEMBER_ID = 940L;
     /** 없는 주문이다. listener는 주문을 찾지 못하면 후처리 없이 완료한다 — 여기서는 id 매칭과 완료만 본다. */
     private static final long MISSING_ORDER_ID = 9_400_000_000L;
+
+    private static final long MISSING_PERFORMANCE_ID = 9_400_000L;
 
     @Autowired
     private ApplicationEventPublisher eventPublisher;
@@ -70,6 +74,31 @@ class BookingEventListenerIdContractTest extends BookingE2ETestSupport {
                 .containsExactly(BookingEventListeners.ORDER_TERMINATED_LISTENER_ID);
     }
 
+    /** 주문 생성 listener는 2026-11-06 전과 같은 id를 쓴다. 그때 저장돼 남은 publication이 있으면 이 listener가 받아 끝낸다. */
+    @Test
+    void OrderCreated_publication은_옛_listener_id로_저장되고_완료된다() {
+        final String holdKey = "listener-id-created-" + System.nanoTime();
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(status -> eventPublisher.publishEvent(new OrderCreated(
+                        UUID.randomUUID(),
+                        OrderCreated.SCHEMA_VERSION,
+                        MISSING_ORDER_ID,
+                        MEMBER_ID,
+                        holdKey,
+                        Set.of(11L),
+                        Instant.now(),
+                        // 다른 테스트의 좌석과 겹치지 않는 없는 회차다. listener는 이벤트 값만으로 표시하므로 DB를 보지 않는다.
+                        MISSING_PERFORMANCE_ID,
+                        List.of(12L),
+                        Map.of(12L, 11L),
+                        Instant.now().plusSeconds(60))));
+
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(5))
+                .until(() -> !listenerIdsFor(holdKey).isEmpty() && completedCountFor(holdKey) > 0);
+        assertThat(listenerIdsFor(holdKey)).containsExactly(BookingEventListeners.ORDER_CREATED_LISTENER_ID);
+    }
+
     @Test
     void OrdersExpired_publication은_고정한_listener_id로_저장되고_완료된다() {
         // 없는 주문이다. listener는 읽을 주문이 없으면 해제 없이 완료한다 — 여기서는 id 고정과 완료만 본다.
@@ -87,7 +116,8 @@ class BookingEventListenerIdContractTest extends BookingE2ETestSupport {
 
     private long completedCountFor(final String marker) {
         final Number count = new TransactionTemplate(transactionManager).execute(status -> (Number) entityManager
-                .createNativeQuery("select count(*) from event_publication_archive where serialized_event like ?1")
+                .createNativeQuery("select count(*) from event_publication "
+                        + "where serialized_event like ?1 and completion_date is not null")
                 .setParameter(1, "%" + marker + "%")
                 .getSingleResult());
         return count.longValue();
@@ -114,9 +144,6 @@ class BookingEventListenerIdContractTest extends BookingE2ETestSupport {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             final Object[] source = (Object[]) entityManager
                     .createNativeQuery("select serialized_event, event_type from event_publication "
-                            + "where serialized_event like ?1 "
-                            + "union all "
-                            + "select serialized_event, event_type from event_publication_archive "
                             + "where serialized_event like ?1")
                     .setParameter(1, "%" + holdKey + "%")
                     .setMaxResults(1)
@@ -138,10 +165,8 @@ class BookingEventListenerIdContractTest extends BookingE2ETestSupport {
 
     private boolean isCompleted(final UUID id) {
         final Number count = new TransactionTemplate(transactionManager).execute(status -> (Number) entityManager
-                .createNativeQuery("select "
-                        + "(select count(*) from event_publication "
-                        + " where id = ?1 and completion_date is not null) + "
-                        + "(select count(*) from event_publication_archive where id = ?1)")
+                .createNativeQuery(
+                        "select count(*) from event_publication where id = ?1 and completion_date is not null")
                 .setParameter(1, id)
                 .getSingleResult());
         return count.longValue() > 0L;
@@ -151,10 +176,7 @@ class BookingEventListenerIdContractTest extends BookingE2ETestSupport {
     private List<String> listenerIdsFor(final String holdKey) {
         return new TransactionTemplate(transactionManager)
                 .execute(status -> entityManager
-                        .createNativeQuery("select listener_id from event_publication where serialized_event like ?1 "
-                                + "union all "
-                                + "select listener_id from event_publication_archive "
-                                + "where serialized_event like ?1")
+                        .createNativeQuery("select listener_id from event_publication where serialized_event like ?1")
                         .setParameter(1, "%" + holdKey + "%")
                         .getResultList());
     }

@@ -15,8 +15,9 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Spring Modulith의 JPA event publication registry를 운영 관점에서 관리한다.
  *
- * <p>완료된 publication은 일정 기간 뒤 archive에서 지우고, 실패한 publication은 주기적으로 재처리한다. 10회를 초과해 계속 실패하는 publication은 자동 재처리 대상에서
- * 제외하고 구조화된 로그로 남겨, 수동 복구 runbook에서 해당 이벤트를 찾아 대응할 수 있게 한다.
+ * <p>완료된 publication은 30일 동안 남겨 두었다가 지우고({@code completion-mode: update}라 {@code event_publication}에 그대로 남아 있다, ADR
+ * 0025), 실패한 publication은 주기적으로 재처리한다. 10회를 초과해 계속 실패하는 publication은 자동 재처리 대상에서 제외하고 구조화된 로그로 남겨, 수동 복구 runbook에서 해당
+ * 이벤트를 찾아 대응할 수 있게 한다.
  */
 @Slf4j
 @Component
@@ -27,7 +28,7 @@ class EventPublicationMaintenance {
     private final FailedEventPublications failedEventPublications;
 
     @Scheduled(cron = "0 0 3 * * *", zone = "Asia/Seoul")
-    void purgeArchive() {
+    void purgeCompleted() {
         completedEventPublications.deletePublicationsOlderThan(Duration.ofDays(30));
     }
 
