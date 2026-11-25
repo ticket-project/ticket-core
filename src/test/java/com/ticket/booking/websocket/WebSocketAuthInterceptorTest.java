@@ -88,12 +88,91 @@ class WebSocketAuthInterceptorTest {
     }
 
     @Test
-    void CONNECT가_아닌_프레임은_그대로_통과한다() {
-        final StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SEND);
+    void STOMP_명령의_연결도_토큰이_없으면_차단한다() {
+        final StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.STOMP);
+        accessor.setSessionId("session-1");
+
+        assertThatThrownBy(() -> interceptor().preSend(toMessage(accessor), channel))
+                .isInstanceOf(MessageDeliveryException.class);
+        verifyNoInteractions(accessTokenAuthenticationApi);
+    }
+
+    @Test
+    void STOMP_명령의_연결도_bearer_토큰으로_인증한다() {
+        when(accessTokenAuthenticationApi.authenticate("valid-token")).thenReturn(MEMBER);
+        final StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.STOMP);
+        accessor.setLeaveMutable(true);
+        accessor.addNativeHeader("Authorization", "Bearer valid-token");
 
         final Message<?> message = interceptor().preSend(toMessage(accessor), channel);
 
+        assertThat(((UsernamePasswordAuthenticationToken)
+                                StompHeaderAccessor.wrap(message).getUser())
+                        .getPrincipal())
+                .isEqualTo(MEMBER);
+    }
+
+    @Test
+    void SEND_프레임은_인증된_세션이어도_차단한다() {
+        final StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SEND);
+        accessor.setDestination("/topic/performance/10/seats");
+        accessor.setUser(new UsernamePasswordAuthenticationToken(MEMBER, null, List.of()));
+
+        assertThatThrownBy(() -> interceptor().preSend(toMessage(accessor), channel))
+                .isInstanceOf(MessageDeliveryException.class);
+    }
+
+    @Test
+    void ACK_프레임은_차단한다() {
+        final StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.ACK);
+
+        assertThatThrownBy(() -> interceptor().preSend(toMessage(accessor), channel))
+                .isInstanceOf(MessageDeliveryException.class);
+    }
+
+    @Test
+    void 구독_해제와_연결_종료와_하트비트는_통과한다() {
+        for (final StompHeaderAccessor accessor : List.of(
+                StompHeaderAccessor.create(StompCommand.UNSUBSCRIBE),
+                StompHeaderAccessor.create(StompCommand.DISCONNECT),
+                StompHeaderAccessor.createForHeartbeat())) {
+            assertThat(interceptor().preSend(toMessage(accessor), channel)).isNotNull();
+        }
+    }
+
+    @Test
+    void 좌석_알림이_아닌_주소의_구독은_차단한다() {
+        for (final String destination :
+                List.of("/topic/performance/10", "/topic/performance/10/seats/other", "/topic/other", "/queue/x")) {
+            final StompHeaderAccessor accessor = subscribeAccessor(destination, MEMBER, null);
+
+            assertThatThrownBy(() -> interceptor().preSend(toMessage(accessor), channel))
+                    .as(destination)
+                    .isInstanceOf(MessageDeliveryException.class);
+        }
+        verifyNoInteractions(bookingEntryGuard);
+    }
+
+    @Test
+    void 인증된_세션이_아니면_옛_좌석_주소_구독도_차단한다() {
+        final StompHeaderAccessor accessor = subscribeAccessor("/topic/performance/10/seats", null, null);
+
+        assertThatThrownBy(() -> interceptor().preSend(toMessage(accessor), channel))
+                .isInstanceOf(MessageDeliveryException.class);
+    }
+
+    @Test
+    void 운영_FE_흐름인_bearer_연결과_옛_좌석_주소_구독은_통과한다() {
+        when(accessTokenAuthenticationApi.authenticate("valid-token")).thenReturn(MEMBER);
+        final Message<?> connected = interceptor().preSend(toMessage(connectAccessor("Bearer valid-token")), channel);
+        final StompHeaderAccessor subscribe = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
+        subscribe.setDestination("/topic/performance/10/seats");
+        subscribe.setUser(StompHeaderAccessor.wrap(connected).getUser());
+
+        final Message<?> message = interceptor().preSend(toMessage(subscribe), channel);
+
         assertThat(message).isNotNull();
+        verifyNoInteractions(bookingEntryGuard);
     }
 
     @Test

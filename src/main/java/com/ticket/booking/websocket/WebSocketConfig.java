@@ -33,10 +33,9 @@ import lombok.RequiredArgsConstructor;
 /**
  * WebSocket STOMP 설정을 소유 module이 직접 한다.
  *
- * <p>이 앱에서 WebSocket을 쓰는 module은 booking 하나다 — 좌석 상태 변경을 {@code /topic}으로 발행하고, STOMP CONNECT 인증과 묶음
- * 주소({@code /seats/batch}) SUBSCRIBE 진입 검사를 {@link WebSocketAuthInterceptor}가 한다. 그래서 브로커 활성화
- * ({@code @EnableWebSocketMessageBroker})까지 booking이 갖는다. 전역 설정 module이 이 인터셉터를 등록해 주면 그 방향의 참조를 열기 위해
- * {@code @NamedInterface}가 필요해진다.
+ * <p>이 앱에서 WebSocket을 쓰는 module은 booking 하나다 — 좌석 상태 변경을 {@code /topic}으로 발행하고, 클라이언트 프레임의 인증·인가(연결 JWT, 구독 주소 허용 목록,
+ * 묶음 주소 진입 검사)를 {@link WebSocketAuthInterceptor}가 한다. 그래서 브로커 활성화 ({@code @EnableWebSocketMessageBroker})까지 booking이
+ * 갖는다. 전역 설정 module이 이 인터셉터를 등록해 주면 그 방향의 참조를 열기 위해 {@code @NamedInterface}가 필요해진다.
  *
  * <p>두 번째 module이 WebSocket을 쓰기 시작하면 그때 활성화만 떼어낸다 — {@code @EnableWebSocketMessageBroker}는 앱 전체에 한 곳만 있어야 하지만
  * {@link WebSocketMessageBrokerConfigurer} 구현은 Spring이 여러 개를 모아 순서대로 적용한다.
@@ -77,7 +76,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureClientInboundChannel(final ChannelRegistration registration) {
-        // STOMP CONNECT JWT 인증, 묶음 주소 SUBSCRIBE 진입 검사
+        // 클라이언트 프레임 허용 목록: 연결 JWT 인증, 좌석 알림 주소 구독, 묶음 주소 진입 검사
         registration.interceptors(webSocketAuthInterceptor);
     }
 
