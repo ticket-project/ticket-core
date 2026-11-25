@@ -128,7 +128,8 @@ publication은 처리하지 않는다. selection은 판매 정합성을 지키�
 pub/sub은 최대 한 번 전달이라 구독이 끊긴 동안의 알림은 다시 오지 않는다. 그래서 좌석 상태 이벤트는 계속 "그 좌석을 특정 상태로 맞추는" 멱등 알림으로
 취급하고, 클라이언트는 필요하면 좌석 상태 조회로 다시 맞춘다.
 
-**알림은 두 주소로 보낸다**(`SeatStatusRelay`).
+**알림은 두 주소로 보낸다**(`SeatStatusRelay`). 클라이언트는 Bearer JWT로 연결한 세션에서 이 두 주소만 구독할 수 있고, SEND 등
+구독·해제·연결 종료·하트비트가 아닌 프레임은 거부된다(`WebSocketAuthInterceptor`).
 
 - `/topic/performance/{performanceId}/seats`: 받은 알림을 바로 하나씩 보낸다. payload는 `SeatStatusEvent`
   (`performanceId`, `performanceSeatId`, `seatId`, `action`, `timestamp`)다. 운영 FE가 읽는 형식이라 그대로 둔다
