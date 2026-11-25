@@ -12,6 +12,11 @@ spring:
       shutdown:
         await-termination: true
         await-termination-period: 10s
+    # @Scheduled 작업 전용 스레드 수(SchedulingConfig). 주기 작업은 주문 만료(5초)·선택 만료 알림(1초)·실패 이벤트 재발행(1분)·완료 이벤트 기록 삭제(매일 3시)다.
+    # 자주 도는 두 작업과 이벤트 작업이 각자 스레드를 가져, 주문 만료가 DB에서 늦어져도 1초 알림이 밀리지 않게 3으로 둔다.
+    scheduling:
+      pool:
+        size: 3
   datasource:
     hikari:
       pool-name: ticket-core

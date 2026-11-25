@@ -67,8 +67,8 @@ public class SeatStatusRelay implements MessageListener, SmartLifecycle {
     private Map<Long, LinkedHashMap<Long, SeatStatusEvent>> pending = new HashMap<>();
 
     /**
-     * 묶음을 보내는 스레드. 스프링 빈으로 두지 않는다 — {@code TaskScheduler} 빈이 하나 더 생기면 {@code @Scheduled} 작업이 어느 스케줄러를 쓸지가 바뀐다. 다른 예약
-     * 작업이 늦어도 알림이 밀리지 않게 따로 두고, 스레드가 하나라 묶음이 차례로 나간다.
+     * 묶음을 보내는 스레드. {@code @Scheduled} 작업의 스케줄러({@code SchedulingConfig})와 따로 두어 다른 예약 작업이 늦어도 알림이 밀리지 않고, 스레드가 하나라 묶음이
+     * 차례로 나간다. {@code worker.enabled=false}인 API 전용 인스턴스도 알림을 보내야 해서 {@code @Scheduled}로 만들지 않는다.
      */
     private @Nullable ScheduledExecutorService flusher;
 
