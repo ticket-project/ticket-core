@@ -131,7 +131,9 @@ pub/sub은 최대 한 번 전달이라 구독이 끊긴 동안의 알림은 다�
 **알림은 두 주소로 보낸다**(`SeatStatusRelay`). 클라이언트는 Bearer JWT로 연결한 세션에서 이 두 주소만 구독할 수 있고, SEND 등
 구독·해제·연결 종료·하트비트가 아닌 프레임은 거부된다(`WebSocketAuthInterceptor`).
 
-- `/topic/performance/{performanceId}/seats`: 받은 알림을 바로 하나씩 보낸다. payload는 `SeatStatusEvent`
+- `/topic/performance/{performanceId}/seats`: 회차별로 250ms 모아, 그 사이 바뀐 좌석마다 마지막 알림 하나씩 보낸다(같은 좌석의 중간 상태는
+  보내지 않는다). 알림마다 바로 보내면 Simple Broker의 상한 없는 대기열이 구독자 수만큼 쌓였다([#351](https://github.com/ticket-project/ticket-core/issues/351)).
+  payload는 `SeatStatusEvent`
   (`performanceId`, `performanceSeatId`, `seatId`, `action`, `timestamp`)다. 운영 FE가 읽는 형식이라 그대로 둔다
   ([프론트엔드 호환](architecture.md#프론트엔드-호환)). 구독 때 admission token을 검사하지 않는다.
 - `/topic/performance/{performanceId}/seats/batch`: 회차별로 250ms 모아 한 메시지로 보낸다(2026-11-06 묶음, 2026-11-09 이 주소로
