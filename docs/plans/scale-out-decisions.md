@@ -349,7 +349,8 @@
     - 감수하는 것: 청소와 `EventPublicationMaintenance`가 서버마다 스케줄러 스레드 하나를 같이 써서 한쪽이 길면 그
       서버에서 다른 쪽이 기다린다. 청소는 다른 서버가 계속하고, 재처리는 원래 재시도 작업이다. 서로 밀리는 것이 지표로
       보이면 `spring.task.scheduling.pool.size`를 2로, 그래도 부족하면 시간 상한을 둔다. 계획 3.7("N은 설정값")과 다르다.
-      (2026-11-20 덧붙임: WebSocket이 `TaskScheduler` 빈을 등록해 이 설정은 효과가 없다. [#342](https://github.com/ticket-project/ticket-core/issues/342).)
+      (2026-11-20 덧붙임: WebSocket이 `TaskScheduler` 빈을 등록해 이 설정은 효과가 없다. [#342](https://github.com/ticket-project/ticket-core/issues/342).
+      2026-11-25: `SchedulingConfig`가 전용 `taskScheduler`를 등록해 설정이 적용되고, 값은 3이다(`application.yml`).)
   - 결제 마감(2026-10-28 정함, 결제가 붙는다고 가정): 결제는 승인까지 주문 만료 시각 안에 끝나야 하고, 넘으면 취소한다.
     결제 페이지에 들어갈 때 시간을 늘려 주지 않는다.
     - 승인 요청 직전에 만료 시각을 확인하고, 지났으면 승인을 요청하지 않는다(돈이 나가지 않는다).
