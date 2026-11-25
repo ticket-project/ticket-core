@@ -118,13 +118,12 @@ Core는 `/actuator/prometheus`에서 용량 판정에 필요한 메트릭을 노
   잡기까지와 미룬 건수. `booking_seat_selection_expiration_delay_seconds`: 좌석 선택 만료 시각 뒤 장부에서 꺼내기까지.
   임계값은 부하 측정 뒤에 정한다.
 
-**주문 커밋 후 이벤트 리스너(`BookingEventListeners`)에는 이름이 붙은 전용 executor가 없다.** 앱이 `ThreadPoolTaskExecutor`
-빈(`SeatStatusRelayConfig`)을 등록하므로 Spring Boot 기본 비동기 executor(`applicationTaskExecutor`)는 만들어지지
-않는다(Boot는 `Executor` 빈이 없거나 `spring.task.execution.mode=force`일 때만 만든다). 측정 스레드 덤프에서 리스너는
-이벤트마다 새 스레드를 만드는 `SimpleAsyncTaskExecutor-*` 스레드로 돌았고 동시 실행 수에 상한이 없었다(gatling-test
-capacity-log P-015). 이 스레드는 요청과 같은 Hikari 풀에서 연결을 빌리므로 부하가 높으면 요청 스레드와 연결을 다툰다.
-위 executor 태그에는 잡히지 않는다. 이 경로의 적체는 `EVENT_PUBLICATION` 테이블의 PENDING/PROCESSING 건수와
-`EventPublicationMaintenance`가 남기는 재시도 초과 로그로 확인한다.
+**주문 커밋 후 이벤트 리스너(`BookingEventListeners`)는 `taskExecutor`(`task-*` 스레드)에서 돈다.** 앱이 좌석 알림용
+`ThreadPoolTaskExecutor` 빈(`SeatStatusRelayConfig`)을 두므로 Spring Boot 기본 비동기 executor가 만들어지지 않아,
+`AsyncTaskExecutorConfig`가 `@Async`용 `taskExecutor`를 Boot builder로 만든다. 스레드 수·대기열·종료 대기는
+`spring.task.execution.*`(기본 8스레드, 대기열 상한 없음)를 따른다. 이 스레드는 요청과 같은 Hikari 풀에서 연결을 빌린다.
+적체는 `executor_queued_tasks{name="taskExecutor"}`와 `EVENT_PUBLICATION`의 `status`가 `PUBLISHED`·`PROCESSING`인 건수로
+본다. 주문 생성 뒤 선점 표시(ADR 0025)도 이 경로라, 적체가 쌓이면 다른 사용자 화면에서 새 주문 좌석이 그만큼 늦게 점유로 보인다.
 
 **로컬 캐시(Caffeine)는 값을 늦게 반영한다.** 캐시 이름·유지 시간·상한의 원본은 `CacheConfig`와 `CacheNames`다.
 
@@ -198,8 +197,9 @@ ORDER BY waiting_sessions DESC;
 
 ## 이벤트 publication 조사와 재처리
 
-재시도 횟수 상한(`EventPublicationMaintenance`)을 넘긴 `ERROR` 로그와 `EVENT_PUBLICATION`/
-`EVENT_PUBLICATION_ARCHIVE`의 `COMPLETION_ATTEMPTS`가 상한을 넘은 건을 감시한다. `event_type`·`serialized_event`의
+재시도 횟수 상한(`EventPublicationMaintenance`)을 넘긴 `ERROR` 로그와 `EVENT_PUBLICATION`의 `COMPLETION_ATTEMPTS`가 상한을
+넘은 건을 감시한다. 완료된 publication도 `COMPLETED` 상태와 완료 시각으로 30일 동안 같은 표에 남는다(`completion-mode: update`,
+ADR 0025). `EVENT_PUBLICATION_ARCHIVE`에는 그 전 기록만 있다. `event_type`·`serialized_event`의
 `orderId`/`holdKey`를 주문·좌석 상태와 대조해 코드 오류와 Redis 장애를 조사한다. 과거 장애를 조사할 때는 당시 스키마의
 publication 저장 실패를 먼저 확인한다. 기존 payload가 잘려 저장됐을 가능성은 별도 데이터 근거가 필요한 가설이다.
 

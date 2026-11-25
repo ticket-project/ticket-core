@@ -91,7 +91,7 @@ V6 `idx_orders_pending_id ON orders (id) WHERE status='PENDING'`과 id 순서를
 - 후처리 지연 p95:
   ```sql
   select percentile_cont(0.95) within group (order by extract(epoch from completion_date - publication_date))
-  from event_publication_archive where publication_date > now() - interval '15 minutes';
+  from event_publication where completion_date is not null and publication_date > now() - interval '15 minutes';
   ```
 - 끝나지 않은 후처리: `select count(*) from event_publication where completion_date is null;`
 

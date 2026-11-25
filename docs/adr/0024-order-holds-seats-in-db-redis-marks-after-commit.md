@@ -2,7 +2,7 @@
 
 ## 상태
 
-채택
+일부 대체 → 0025
 
 2026-11-20에 정했다. [ADR 0021](0021-order-requires-own-selection.md)의 "본인 선택 확인과 선점을 Lua 스크립트 하나에서"와
 [ADR 0022](0022-seat-status-relay-and-single-expiration-claim.md) 결정 1의 "주문 선점(본인 선택 확인 포함)" 스크립트를 대체한다.
