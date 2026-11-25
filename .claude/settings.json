@@ -42,7 +42,25 @@
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
       "Bash(git commit --no-verify:*)",
-      "Bash(git push --no-verify:*)"
+      "Bash(git push --no-verify:*)",
+      "PowerShell(git push --force:*)",
+      "PowerShell(git push -f:*)",
+      "PowerShell(git commit --no-verify:*)",
+      "PowerShell(git push --no-verify:*)"
+    ],
+    "ask": [
+      "Bash(gh pr merge*)",
+      "Bash(terraform* destroy*)",
+      "Bash(aws * delete-*)",
+      "Bash(aws * terminate-*)",
+      "Bash(aws s3 rm*)",
+      "Bash(aws s3 rb*)",
+      "PowerShell(gh pr merge*)",
+      "PowerShell(terraform* destroy*)",
+      "PowerShell(aws * delete-*)",
+      "PowerShell(aws * terminate-*)",
+      "PowerShell(aws s3 rm*)",
+      "PowerShell(aws s3 rb*)"
     ]
   },
   "extraKnownMarketplaces": {
