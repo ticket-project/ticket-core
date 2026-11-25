@@ -28,9 +28,14 @@ Oracle에서 RDS PostgreSQL로의 전환(데이터 이관 절차 포함)은 2026
 
 ## Admission token 검증
 
-기존 클라이언트와 호환되는 초기 배포에서는 환경 변수 `ADMISSION_TOKEN_ENFORCEMENT_ENABLED=false`로 검증을
-비활성화한다. Queue Server와 클라이언트의 admission token 전달이 모두 준비된 뒤에만 `true`로 전환한다.
-비활성 상태에서도 회차 판매 정책으로 Queue 필요 여부는 판정하고, admission token 검증만 건너뛴다(`JwtAdmissionVerifier`).
+회차 판매 정책이 대기열을 요구하면(`queue_mode` `FORCE_ON`, 또는 `AUTO`이고 대기열 시작 시각부터 예매 마감까지) Core는
+항상 admission token을 검증한다(`BookingEntryGuard`, `JwtAdmissionVerifier`). 검증만 끄는 설정은 없다. 대기열 없이 받아야
+하는 비상시에는 그 회차의 `BOOKING_PERFORMANCE_SALES_POLICIES.queue_mode`를 `FORCE_OFF`로 바꾼다. 판매 정책 캐시가 1초라
+서버마다 1초 안에 반영된다.
+
+서명 secret(`ADMISSION_TOKEN_SECRET_KEY`)에는 기본값이 없어 값이 없으면 Core가 기동하지 않는다. 운영은
+`ops/ecs/ticket-be.json`의 `secrets`(SSM)로 받고, 로컬은 `application-local.yml`의 로컬 전용 값, 테스트는
+`src/test/resources/config/application.yml`의 값을 쓴다.
 
 admission token의 서명 secret, issuer, audience는 Core와 `ticket-queue` 두 저장소 설정이 일치해야 한다. 한쪽만
 바꾸면 검증 실패가 부하 문제가 아니라 설정 불일치로 발생한다.

@@ -11,8 +11,8 @@
 
 지금까지는 Core와 Queue를 따로 쟀다. 따로 재면 아래가 드러나지 않는다.
 
-- 운영에서 둘이 아직 이어져 있지 않다. Core 입장권 검사(`ADMISSION_TOKEN_ENFORCEMENT_ENABLED`)는 기본값 false이고
-  ECS 태스크 정의에도 없다. 대기열을 거쳐야 하는 회차도 seed에 없다.
+- 운영에서 둘이 아직 이어져 있지 않다. Core는 대기열을 요구하는 회차에서만 입장권을 검사하는데, 대기열을 거쳐야 하는
+  회차가 seed에 없다.
 - Core로 들어오는 모양이 다르다. 03-3은 1초마다 같은 수를 넣지만, 실제로는 대기자가 전광판(`/state`)을 5초마다
   보다가 차례가 오면 몰려 들어온다. 평균이 같아도 순간적으로 몰린다.
 - 방출 설정(`QUEUE_ADVANCE_BATCH_SIZE=500`/1초)이 Core가 버틴 속도(1대 약 120명/초)의 약 4배다.
@@ -89,8 +89,8 @@ R은 리허설 직전 Core 수용량의 확정값으로 계산한다. 아래 숫
 
 운영 설정과 데이터라서 하기 전에 사용자에게 보고하고 확인을 받는다.
 
-1. Core 입장권 검사 켜기: ECS 태스크 정의(`ops/ecs/ticket-be.json`)에 `ADMISSION_TOKEN_ENFORCEMENT_ENABLED=true`. Core와
-   Queue의 admission secret·issuer·audience가 같은지 확인한다.
+1. Core와 Queue의 admission secret·issuer·audience가 같은지 확인한다. Core 입장권 검사는 대기열을 요구하는 회차에서
+   늘 켜져 있다.
 2. 리허설 회차: 지금 부하 픽스처는 대기열을 끈 회차(`FORCE_OFF`)만 만든다. `AUTO` + 대기열 시작 시각 회차를 만드는 seed 옵션이 필요하다.
 3. 방출 속도 R: `redis-cli`로 `queue:config:advance-batch-size`에 R을 쓴다
    ([ticket-queue 배포 문서](https://github.com/ticket-project/ticket-queue/blob/master/deploy/README.md)).

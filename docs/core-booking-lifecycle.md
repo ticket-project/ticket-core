@@ -38,7 +38,7 @@
 ~~~text
 CreateOrderUseCase          (POST /api/v1/orders, ADR 0024)
   -> 입장 확인: admission BookingEntryGuard.check — 예매 정책 조회(1초 캐시), 예매 기간 확인, 대기열 필요 회차만 token 검증
-     (`security.admission.enforcement-enabled`가 켜진 경우에만, [운영](operations.md#admission-token-검증))
+     (검증을 끄는 설정은 없다. 비상시에는 회차를 `FORCE_OFF`로, [운영](operations.md#admission-token-검증))
      — 좌석 선택·좌석 상태 조회도 같은 진입 검사를 거친다
      -> PerformanceSalesPolicy.ensureWithinHoldLimit: 요청 좌석 수가 선점 한도 이내인지 확인
   -> 본인 선택 확인(ADR 0021): 회원별 선택 인덱스를 한 번 읽어 요청 좌석이 모두 이 회원의 선택인지 본다.

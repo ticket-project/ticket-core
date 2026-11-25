@@ -91,8 +91,8 @@ docker compose -f docker-compose-local.yml up -d --build --wait
 - DB·Redis 주소를 바꾸려면 `SPRING_DATASOURCE_URL`·`SPRING_DATASOURCE_USERNAME`·`SPRING_DATASOURCE_PASSWORD`,
   `SPRING_DATA_REDIS_HOST`·`SPRING_DATA_REDIS_PORT`를 넣는다. 5432·6379를 이미 다른 컨테이너가 쓰고 있을 때 필요하다.
   `seedLocal`도 같은 변수를 읽는다.
-- 대기열 연동은 기본으로 꺼져 있다(`ADMISSION_TOKEN_ENFORCEMENT_ENABLED=false`). 그래서 로컬은 Queue 없이 예매 API를
-  부를 수 있다. 켜면 `ADMISSION_TOKEN_SECRET_KEY`를 ticket-queue와 같은 값으로 맞춘다([운영](docs/operations.md#admission-token-검증)).
+- seed 회차는 모두 대기열을 쓰지 않는다(`queue_mode` `FORCE_OFF`). 그래서 로컬은 Queue 없이 예매 API를 부를 수 있다.
+  대기열 회차를 시험하려면 `ADMISSION_TOKEN_SECRET_KEY`를 ticket-queue와 같은 값으로 맞춘다([운영](docs/operations.md#admission-token-검증)).
 
 ## 구조
 
