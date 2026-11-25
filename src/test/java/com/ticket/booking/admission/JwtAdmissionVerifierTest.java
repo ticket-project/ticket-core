@@ -1,7 +1,6 @@
 package com.ticket.booking.admission;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -49,11 +48,10 @@ class JwtAdmissionVerifierTest {
     @Test
     void jjwt로_발급된_token도_만료와_서명_불일치를_전과_같은_코드로_거부한다() {
         JwtAdmissionVerifier later = new JwtAdmissionVerifier(
-                new AdmissionTokenProperties(true, ISSUER, AUDIENCE, SECRET_KEY),
+                new AdmissionTokenProperties(ISSUER, AUDIENCE, SECRET_KEY),
                 Clock.fixed(NOW.plusSeconds(301), ZoneOffset.UTC));
         JwtAdmissionVerifier otherKey = new JwtAdmissionVerifier(
-                new AdmissionTokenProperties(true, ISSUER, AUDIENCE, OTHER_SECRET_KEY),
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                new AdmissionTokenProperties(ISSUER, AUDIENCE, OTHER_SECRET_KEY), Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertThatThrownBy(() -> later.verify(20L, 10L, JJWT_ADMISSION_TOKEN))
                 .isInstanceOf(AdmissionTokenException.class)
@@ -112,7 +110,7 @@ class JwtAdmissionVerifierTest {
     @Test
     void secret이_32바이트보다_짧으면_생성되지_않는다() {
         assertThatThrownBy(() -> new JwtAdmissionVerifier(
-                        new AdmissionTokenProperties(true, ISSUER, AUDIENCE, SECRET_KEY.substring(1)),
+                        new AdmissionTokenProperties(ISSUER, AUDIENCE, SECRET_KEY.substring(1)),
                         Clock.fixed(NOW, ZoneOffset.UTC)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
@@ -175,14 +173,6 @@ class JwtAdmissionVerifierTest {
         assertAdmissionError("not-a-jwt", AdmissionErrorCode.E8002);
     }
 
-    @Test
-    void enforcement가_꺼져있으면_token_없이도_통과시킨다() {
-        JwtAdmissionVerifier disabled = new JwtAdmissionVerifier(
-                new AdmissionTokenProperties(false, ISSUER, AUDIENCE, SECRET_KEY), Clock.fixed(NOW, ZoneOffset.UTC));
-
-        assertThatCode(() -> disabled.verify(20L, 10L, null)).doesNotThrowAnyException();
-    }
-
     private void assertAdmissionError(final String token, final AdmissionErrorCode expectedCode) {
         assertThatThrownBy(() -> jwtAdmissionVerifier().verify(20L, 10L, token))
                 .isInstanceOf(AdmissionTokenException.class)
@@ -192,7 +182,7 @@ class JwtAdmissionVerifierTest {
 
     private JwtAdmissionVerifier jwtAdmissionVerifier() {
         return new JwtAdmissionVerifier(
-                new AdmissionTokenProperties(true, ISSUER, AUDIENCE, SECRET_KEY), Clock.fixed(NOW, ZoneOffset.UTC));
+                new AdmissionTokenProperties(ISSUER, AUDIENCE, SECRET_KEY), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private String admissionToken(

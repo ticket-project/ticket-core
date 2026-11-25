@@ -50,15 +50,11 @@ public class JwtAdmissionVerifier {
 
     /**
      * 입장 자격을 검증한다. 실패하면 admission 예외를 그대로 던진다 — 토큰이 없으면 E8000, 만료면 E8001, 그 밖의 검증 실패는 E8002이고 HTTP 상태(403)는
-     * {@code BookingExceptionHandler}가 정한다(ADR 0010). 검증 강제({@code security.admission.enforcement-enabled}, 기본값 false)가
-     * 꺼져 있으면 토큰을 보지 않고 통과시킨다. 대기열이 필요한지는 호출자가 이미 판단했으므로 여기서 회차 정책을 조회하지 않는다.
+     * {@code BookingExceptionHandler}가 정한다(ADR 0010). 대기열이 필요한지는 호출자가 이미 판단했으므로 여기서 회차 정책을 조회하지 않는다.
      *
      * @param admissionToken 요청이 전달한 입장 토큰. null 또는 빈 문자열일 수 있다
      */
     public void verify(final long performanceId, final long memberId, final @Nullable String admissionToken) {
-        if (!properties.enforcementEnabled()) {
-            return;
-        }
         if (admissionToken == null || admissionToken.isBlank()) {
             throw new AdmissionTokenException(AdmissionErrorCode.E8000, "admission token missing");
         }

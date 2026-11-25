@@ -58,7 +58,7 @@ RPS나 Closed Model의 동시 사용자 수는 Queue가 조절하는 값이 아�
 | 6 | FAIL 단계에서 Hikari pending이 0보다 크고 CPU가 남으면 DB 세션 상한 안에서 풀을 조정하고 5를 다시 한다 | 한 번에 하나만 바꿔야 무엇이 숫자를 움직였는지 안다. 병목이 DB 연결이 아니면 풀을 키워도 소용없다 | 필요할 때만 한다 |
 | 7 | (최대치에 이른 뒤 한 번, `/core-capacity-confirm`. 개선 중에는 C × 3분 확인만 한다, 2026-11-17) 03-3을 C users/sec × 15분(`-DurationSeconds 900`)으로 돌린다. PASS면 대기 20만 명이 다 들어올 때까지(200,000 ÷ C초) 한 번 더 돌려 확정한다 | 30초로는 15초 주기 멈춤(운영 호스트, P-017)이 두 번뿐이고, 선택 만료(5분)와 선점 만료(부하 회차 600초) 뒤의 재경합이 부하와 겹치지 않는다. 15분이면 모두 한 번씩 겪는다. 실제 오픈은 대기열이 빌 때까지 이어지므로 확정은 그 길이로 한다 | 둘 다 PASS. 어느 쪽이든 FAIL이면 C를 10% 낮춰 15분부터 다시 한다. 확정 실행의 C가 내세울 숫자 N이다 |
 | 8 | Queue 입장률 R을 계산한다(아래 "Queue 설정으로 옮기기") | 측정값에는 오차가 있고 실제 사용자는 시나리오와 다르게 움직인다 | R과 Queue 설정값이 정해졌다 |
-| 9 | Queue를 켜고 확인한다. Core `ADMISSION_TOKEN_ENFORCEMENT_ENABLED=true`, admission secret을 Core·Queue에 같은 운영 값으로, Queue batch를 R로 바꾼 뒤 06 Queue의 Core 보호(유입 3R)와 05 순간 부하(R → 2R)를 돌린다 | 실제로는 Queue가 Core를 지켜야 한다. 유입이 R보다 훨씬 커도 Core가 버티는지, 잠깐 넘쳤을 때 회복하는지 본다 | 06 PASS, 05 이후 응답 시간과 성공률이 원래대로 돌아온다 |
+| 9 | Queue를 켜고 확인한다. 리허설 회차를 대기열 요구(`queue_mode` `AUTO`/`FORCE_ON`)로 두고, admission secret을 Core·Queue에 같은 운영 값으로, Queue batch를 R로 바꾼 뒤 06 Queue의 Core 보호(유입 3R)와 05 순간 부하(R → 2R)를 돌린다 | 실제로는 Queue가 Core를 지켜야 한다. 유입이 R보다 훨씬 커도 Core가 버티는지, 잠깐 넘쳤을 때 회복하는지 본다 | 06 PASS, 05 이후 응답 시간과 성공률이 원래대로 돌아온다 |
 | 10 | 숫자와 조건(commit, 풀, 서버 사양, 회차 좌석 수, 회원·주문 수, 날짜)을 남긴다 | 다음에 다시 재야 하는지 판단하는 근거가 된다 | gatling-test [capacity-log](https://github.com/ticket-project/gatling-test/blob/master/docs/capacity-log/README.md)와 측정 기록(Issue/PR)에 있다 |
 
 03-3은 남은 좌석 중에서 골라 재시도하고, 매진되면 `BUSINESS_REJECTED_NO_AVAILABLE_SEAT`로 비즈니스 거절에 센다.

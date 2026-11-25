@@ -23,3 +23,9 @@ decorator:
 
 # 초기 데이터는 기동 시 자동으로 들어가지 않는다. 서버 기동이 끝난 뒤
 # `.\gradlew.bat seedLocal`을 따로 실행한다 -- 자세한 내용은 seed/README.md.
+
+# 로컬 전용 입장권 서명 값이다(운영은 application.yml대로 ADMISSION_TOKEN_SECRET_KEY 필수). seed 회차는 모두 대기열을 쓰지 않아(FORCE_OFF)
+# 이 값으로 검증할 일이 없고, 로컬 ticket-queue와 연동할 때는 두 서버에 같은 ADMISSION_TOKEN_SECRET_KEY를 넣는다.
+security:
+  admission:
+    secret-key: ${ADMISSION_TOKEN_SECRET_KEY:local-only-admission-secret-key-0000}

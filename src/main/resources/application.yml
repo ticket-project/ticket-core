@@ -147,11 +147,10 @@ security:
     access-token-expiration-seconds: ${JWT_ACCESS_TOKEN_EXPIRATION_SECONDS}
     refresh-token-expiration-seconds: ${JWT_REFRESH_TOKEN_EXPIRATION_SECONDS}
   admission:
-    enforcement-enabled: ${ADMISSION_TOKEN_ENFORCEMENT_ENABLED:false}
     issuer: ${ADMISSION_TOKEN_ISSUER:ticket-queue}
     audience: ${ADMISSION_TOKEN_AUDIENCE:ticket-api}
-    # 기본값은 로컬·테스트 전용이다. 운영은 반드시 ADMISSION_TOKEN_SECRET_KEY로 넣는다.
-    secret-key: ${ADMISSION_TOKEN_SECRET_KEY:0123456789abcdef0123456789abcdef}
+    # 기본값을 두지 않는다: 공개된 값으로 서명한 입장권이 통과하지 않도록 값이 없으면 기동이 실패한다. ticket-queue와 같은 값이어야 한다.
+    secret-key: ${ADMISSION_TOKEN_SECRET_KEY}
 
 # background worker(스케줄러) 실행 여부.
 # false면 같은 실행 모듈이 API만 제공한다.
