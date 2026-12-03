@@ -15,9 +15,25 @@ Issue [#332](https://github.com/ticket-project/ticket-core/issues/332)~[#366](ht
 - **소셜 로그인 실패 처리.** `CustomOAuth2UserService.loadUser`의 예외가 `OAuth2AuthenticationException`으로 감싸지지 않아
   실패 핸들러를 건너뛴다. 같은 이메일 계정 자동 연결은 제공자가 검증한 이메일만 쓰므로(`OAuth2UserInfoMapper`) 문제가 아니다.
 
+## 할 일
+
+- **주문 생성 주석의 경합 시간.** `CreateOrderUseCase` 클래스 주석은 선택 확인과 DB 선점 사이를 "몇 ms"라 적는다. 그 사이에 Hikari
+  연결을 기다리므로 풀이 막히면 `connectionTimeout`(설정하지 않아 기본 30초)까지 늘 수 있다. 중복 판매는 DB 선점이 막으므로 주석만 고친다.
+- **좌석 배치도 압축 주석.** `ShowSeatMapController` 주석은 운영 nginx가 응답을 압축한다고 적는다. 운영은 CloudFront와 ALB 뒤에 nginx가
+  없고, CloudFront는 이 경로의 자동 압축을 끈다([CDN 계획](plans/cdn-public-gets.md)). 미리 만든 gzip을 보내는 이유를 지금 구성에 맞게 고친다.
+- **ADR 0025 운영 비용 측정.** 다음 운영 수용량 측정에서 `OrderCreated` 처리 지연(`event_publication`의 `completion_date - publication_date`),
+  주문당 늘어난 DB 문장 셋(publication INSERT, 처리 중·완료 UPDATE)의 시간·CPU 몫, `executor_queued_tasks{name="taskExecutor"}`를
+  함께 본다([ADR 0025](adr/0025-order-hold-mark-via-event-publication.md) 결과).
+
 ## 정해야 할 것
 
 - **seed·KOPIS README 중복.** `seed/README.md`와 KOPIS 도구 README가 같은 절차를 적는다. 추천은 그대로 두기(읽는 사람이 다르다).
+- **옛 `event_publication_archive` 행.** `completion-mode: update`([ADR 0025](adr/0025-order-hold-mark-via-event-publication.md)) 뒤로
+  이 표에는 새 행이 쌓이지 않고, `EventPublicationMaintenance`의 30일 정리는 `event_publication`의 완료 행만 지운다. 남은 행을 지울지
+  둘지 정한다. 추천은 행 수를 확인한 뒤 그대로 두기(더 늘지 않고, 지난 처리 기록이다).
+- **포화 중 502 원인 로그.** 2026-11-23 운영 측정에서 포화 중 기술 실패가 CloudFront 502로만 보였고 ALB 오류 지표는 0이라, 어느 쪽이
+  연결을 끊었는지 가리지 못했다(gatling-test 일지 P-059). CloudFront 표준 로그나 ALB 액세스 로그로 가릴 수 있지만 S3 저장 비용이 든다.
+  켤지, 켠다면 측정하는 날만 켤지 정한다.
 
 ## 결정 기록
 
