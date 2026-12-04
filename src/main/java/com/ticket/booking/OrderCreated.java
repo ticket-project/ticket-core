@@ -9,8 +9,9 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 주문이 PENDING으로 만들어졌다는 사실을 알리는 도메인 이벤트다. 주문 저장과 같은 트랜잭션에서 발행되고, Spring Modulith의 JPA event publication registry가 커밋 뒤
- * 최소 한 번 전달을 보장한다(ADR 0025). listener는 이 값만으로 Redis 선점 표시를 쓰고 주문을 다시 읽지 않는다.
+ * 주문이 PENDING으로 만들어졌다는 사실을 알리는 도메인 이벤트다. 주문 생성은 더는 발행하지 않고, 커밋 뒤 요청 스레드가 Redis 선점 표시를 직접 쓴다(ADR 0026). 롤링 배포 중 앞 버전 서버가
+ * 주문 저장 트랜잭션에서 남긴 publication을 listener가 읽어 비우도록 클래스 이름과 필드를 그대로 둔다(ADR 0025). listener는 이 값만으로 Redis 선점 표시를 쓰고 주문을 다시
+ * 읽지 않는다.
  *
  * <p>entity, lazy proxy, repository, exception은 담지 않는다. 주문 좌석은 생성 뒤 바뀌지 않으므로 늦게 처리돼도 같은 값이다.
  *
