@@ -2,7 +2,7 @@
 
 ## 상태
 
-채택
+일부 대체 → 0026
 
 2026-11-25에 정했다. [ADR 0024](0024-order-holds-seats-in-db-redis-marks-after-commit.md) 결정 2의 "커밋 뒤 Redis 선점 표시"를 요청
 스레드가 동기로 쓰던 방식에서 이벤트 보관함 listener가 비동기로 쓰는 방식으로 대체한다. 판정은 그대로 DB 선점 한 곳이다.

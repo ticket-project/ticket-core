@@ -517,8 +517,8 @@
     만료(D2-2의 유일한 경로)와 선택 만료 알림도 멈춘다.
   - ShedLock: 의존성과 migration이 늘지만 막을 중복이 없다.
 - **함께 볼 것**: 인스턴스가 이벤트 후처리 도중 죽으면 그 publication은 staleness(처리 중 10분) 뒤 FAILED가 되고 최대
-  1분 뒤 재처리되어, 주문 종료(`OrderTerminated`) 후처리와 주문 생성 뒤 선점 표시(`OrderCreated`, ADR 0025)가 최대 약 11분
-  늦는다. 인스턴스 수와 무관하지만 롤링 배포마다 생길 수 있어 graceful shutdown을 D4-1에서 함께 정한다. 재처리 정체(P0-2)는 [#333](https://github.com/ticket-project/ticket-core/issues/333).
+  1분 뒤 재처리되어, 주문 종료(`OrderTerminated`) 후처리가 최대 약 11분 늦는다(주문 생성 뒤 선점 표시는 ADR 0026부터 보관함을
+  거치지 않는다). 인스턴스 수와 무관하지만 롤링 배포마다 생길 수 있어 graceful shutdown을 D4-1에서 함께 정한다. 재처리 정체(P0-2)는 [#333](https://github.com/ticket-project/ticket-core/issues/333).
 
 ### D3-2. DB 연결 풀 크기
 

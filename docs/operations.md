@@ -123,7 +123,9 @@ Core는 `/actuator/prometheus`에서 용량 판정에 필요한 메트릭을 노
 `AsyncTaskExecutorConfig`가 `@Async`용 `taskExecutor`를 Boot builder로 만든다. 스레드 수·대기열·종료 대기는
 `spring.task.execution.*`(기본 8스레드, 대기열 상한 없음)를 따른다. 이 스레드는 요청과 같은 Hikari 풀에서 연결을 빌린다.
 적체는 `executor_queued_tasks{name="taskExecutor"}`와 `EVENT_PUBLICATION`의 `status`가 `PUBLISHED`·`PROCESSING`인 건수로
-본다. 주문 생성 뒤 선점 표시(ADR 0025)도 이 경로라, 적체가 쌓이면 다른 사용자 화면에서 새 주문 좌석이 그만큼 늦게 점유로 보인다.
+본다. 취소 뒤 Redis 선점 해제가 이 경로라, 적체가 쌓이면 취소한 좌석이 그만큼 늦게 빈 좌석으로 보이고 취소·만료의 RELEASED 알림도
+늦다. 주문 생성 뒤 선점 표시는 요청 스레드가 커밋 뒤 바로 쓰므로(ADR 0026) 이 적체와 상관없다. 표시가 늦거나 빠져도 주문자의 선택 키가
+남은 선택 TTL(최대 5분) 동안 그 좌석을 점유로 보이게 한다. 롤링 배포 중 앞 버전이 남긴 `OrderCreated` publication만 이 경로로 비운다.
 
 **로컬 캐시(Caffeine)는 값을 늦게 반영한다.** 캐시 이름·유지 시간·상한의 원본은 `CacheConfig`와 `CacheNames`다.
 
