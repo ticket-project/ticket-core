@@ -20,6 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.ticket.booking.exception.BookingErrorCode;
 import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.hold.domain.Hold;
+import com.ticket.booking.order.usecase.PendingOrderCreator.CreatedOrder;
 import com.ticket.bootstrap.support.BookingE2ETestSupport;
 import com.ticket.member.api.MemberAccountApi;
 import com.ticket.member.api.SocialIdentity;
@@ -52,13 +53,17 @@ class SeatHoldIntegrationTest extends BookingE2ETestSupport {
     @Autowired
     private Clock clock;
 
-    /** 선점 UPDATE가 RETURNING으로 돌려준 판매 좌석 id·단가가 그대로 주문 좌석이 된다(2026-11-20 D6). */
+    /**
+     * 선점 UPDATE가 RETURNING으로 돌려준 판매 좌석 id·단가가 그대로 주문 좌석이 된다(2026-11-20 D6). 커밋 뒤 Redis 선점 표시(ADR 0026)에도 같은 판매 좌석 id를
+     * 넘긴다.
+     */
     @Test
     void 선점이_돌려준_판매_좌석과_단가로_주문_좌석을_만든다() {
-        final String orderKey = create(memberId(), SEAT_ID, inMinutes(10));
+        final CreatedOrder created = create(memberId(), SEAT_ID, inMinutes(10));
 
-        assertThat(orderSeatPerformanceSeatIdOf(orderKey)).isEqualTo(performanceSeatId(SEAT_ID));
-        assertThat(orderSeatPriceOf(orderKey)).isEqualByComparingTo(BigDecimal.valueOf(SEAT_PRICE));
+        assertThat(created.seats()).containsExactly(new CreatedOrder.Seat(performanceSeatId(SEAT_ID), SEAT_ID));
+        assertThat(orderSeatPerformanceSeatIdOf(created.orderKey())).isEqualTo(performanceSeatId(SEAT_ID));
+        assertThat(orderSeatPriceOf(created.orderKey())).isEqualByComparingTo(BigDecimal.valueOf(SEAT_PRICE));
         assertThat(holdKeyOnSeatOf(SEAT_ID)).startsWith("hold-");
     }
 
@@ -124,7 +129,7 @@ class SeatHoldIntegrationTest extends BookingE2ETestSupport {
     @Test
     void 취소하면_좌석이_바로_풀린다() {
         final long canceler = memberId();
-        final String orderKey = create(canceler, SEAT_ID, inMinutes(10));
+        final String orderKey = create(canceler, SEAT_ID, inMinutes(10)).orderKey();
 
         cancelOrderUseCase.execute(new OrderKeyInput(orderKey, canceler));
 
@@ -132,7 +137,7 @@ class SeatHoldIntegrationTest extends BookingE2ETestSupport {
         assertThat(countOrdersOf(SEAT_ID)).isEqualTo(2L);
     }
 
-    private String create(final long memberId, final long seatId, final LocalDateTime expiresAt) {
+    private CreatedOrder create(final long memberId, final long seatId, final LocalDateTime expiresAt) {
         final Hold hold = new Hold("hold-" + System.nanoTime(), memberId, PERFORMANCE_ID, List.of(seatId), expiresAt);
         return pendingOrderCreator.create(hold);
     }

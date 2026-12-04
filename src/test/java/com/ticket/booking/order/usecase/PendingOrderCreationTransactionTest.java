@@ -31,16 +31,17 @@ import com.ticket.member.api.SocialProvider;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 주문 생성 트랜잭션이 주문·좌석 선점과 {@code OrderCreated} publication을 함께 남기는지, 롤백되면 셋이 함께 사라지는지, 이미 저장된 publication JSON이 계속 읽히는지
- * 확인한다(ADR 0025).
+ * 주문 생성 트랜잭션이 publication 없이 주문과 좌석 선점만 남기는지(ADR 0026), 롤백되면 선점까지 함께 사라지는지, 이미 저장된 {@code OrderCreated}·
+ * {@code OrderTerminated} publication JSON이 계속 읽히는지 확인한다. {@code OrderCreated}는 주문 생성이 더는 발행하지 않지만, 앞 버전이 남긴
+ * publication을 listener가 비울 때 읽는다.
  *
  * <p>좌석 선점은 Spring Data의 조회처럼 선언한 {@code UPDATE ... RETURNING}이다(2026-11-20 D6). 그 문장이 바깥 쓰기 트랜잭션에 함께 묶여 롤백되는지를 실제
  * PostgreSQL로 본다 — 묶이지 않으면 주문 없이 선점만 남아 그 좌석이 기한까지 팔리지 않는다.
  *
  * <p>Modulith의 JPA event publication registry는 {@code ApplicationEventPublisher.publishEvent}를 호출한 트랜잭션의
- * {@code EntityManager}를 그대로 타므로, 커밋되면 event_publication row가 남고 롤백되면 함께 사라진다. 이 계약은 실제 event 저장 방식(entity scan,
+ * {@code EntityManager}를 그대로 타므로, 발행하면 커밋과 함께 event_publication row가 남는다. "남지 않는다"는 이 계약도 실제 event 저장 방식(entity scan,
  * serialization)에 의존하므로 전체 애플리케이션 컨텍스트({@link TicketApplication})로 확인한다 — 좁은 슬라이스 컨텍스트는 Modulith event entity를
- * entity-scan하지 않아 이 계약을 재현하지 못한다.
+ * entity-scan하지 않아 발행해도 row가 없다.
  */
 @SuppressWarnings("NonAsciiCharacters")
 class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
@@ -101,23 +102,27 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
         assertThat(readTerminated.schemaVersion()).isEqualTo(OrderTerminated.SCHEMA_VERSION);
     }
 
-    /** Redis 선점 표시는 커밋 뒤 publication listener가 한다(ADR 0025). 주문·선점과 함께 publication 하나가 남는다. */
+    /**
+     * Redis 선점 표시는 커밋 뒤 요청 스레드가 바로 쓴다(ADR 0026). 주문과 선점은 저장되고 publication은 남지 않는다 — 주문마다 publication INSERT와 처리 중·완료
+     * UPDATE를 쓰지 않는다.
+     */
     @Test
-    void 성공하면_주문과_선점과_publication이_함께_저장된다() {
+    void 성공하면_주문과_선점만_저장되고_publication은_남지_않는다() {
         final long memberId = memberId();
         final String holdKey = "atomicity-success-" + System.nanoTime();
 
-        final String orderKey = pendingOrderCreator.create(hold(holdKey, memberId));
+        final String orderKey =
+                pendingOrderCreator.create(hold(holdKey, memberId)).orderKey();
 
         assertThat(orderKey).isNotBlank();
         assertThat(orderRepository.findByOrderKeyAndMemberId(orderKey, memberId))
                 .hasValueSatisfying(order -> assertThat(order.getHoldKey()).isEqualTo(holdKey));
         assertThat(holdKeyOnSeat()).isEqualTo(holdKey);
-        assertThat(countPublicationsFor(holdKey)).isEqualTo(1L);
+        assertThat(countPublicationsFor(holdKey)).isZero();
     }
 
     @Test
-    void 롤백되면_주문과_선점과_publication이_모두_없다() {
+    void 롤백되면_주문과_선점이_함께_사라지고_publication도_없다() {
         final long memberId = memberId();
         final String holdKey = "atomicity-rollback-" + System.nanoTime();
 
@@ -129,7 +134,7 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
 
         assertThat(countOrdersFor(holdKey)).isZero();
         assertThat(holdKeyOnSeat()).isNull();
-        assertThat(countPublicationsFor(holdKey)).isEqualTo(0L);
+        assertThat(countPublicationsFor(holdKey)).isZero();
     }
 
     long countOrdersFor(final String holdKey) {
@@ -140,8 +145,8 @@ class PendingOrderCreationTransactionTest extends BookingE2ETestSupport {
     }
 
     /**
-     * 이 holdKey가 담긴 publication이 몇 건 있는지 센다. {@code completion-mode: update}라 listener가 이미 끝냈어도
-     * {@code event_publication}에 남아 있다. 이 테스트가 확인하려는 것은 완료 여부가 아니라 "트랜잭션과 함께 publication이 남았는가"이다.
+     * 이 holdKey가 담긴 publication이 몇 건 있는지 센다. 주문 이벤트는 holdKey를 담는다. {@code completion-mode: update}라 listener가 이미 끝낸
+     * publication도 {@code event_publication}에 남아 있으므로, 완료 여부와 상관없이 "트랜잭션이 publication을 남겼는가"를 센다.
      */
     long countPublicationsFor(final String holdKey) {
         final Number count = new TransactionTemplate(transactionManager).execute(status -> (Number) entityManager

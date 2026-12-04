@@ -21,8 +21,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 주문 생성·종료 후속 처리(Redis 선점 표시·해제, WebSocket 발행)를 맡는 listener다. 생성은 주문마다 {@link OrderCreated}(ADR 0025), 취소는 주문마다
- * {@link OrderTerminated}, 만료는 청소 묶음마다 {@link OrdersExpired}로 온다(2026-11-18).
+ * 주문 종료 후속 처리(Redis 선점 해제, WebSocket 발행)를 맡는 listener다. 취소는 주문마다 {@link OrderTerminated}, 만료는 청소 묶음마다
+ * {@link OrdersExpired}로 온다(2026-11-18). 주문 생성은 {@link OrderCreated}를 발행하지 않고 요청 스레드가 커밋 뒤 선점 표시를 쓴다(ADR 0026).
+ * {@link OrderCreated} listener는 롤링 배포 중 앞 버전 서버가 남긴 publication과 그 실패 재처리분을 비우려고만 남아 있다.
  *
  * <p>Spring Modulith의 JPA event publication registry가 커밋 뒤 최소 한 번 전달을 보장한다. 여기서 실패를 catch-and-log로 삼키지 않고 그대로 던져
  * registry가 FAILED로 기록하게 하고, {@code com.ticket.shared.config.EventPublicationMaintenance}가 재시도한다.
@@ -69,8 +70,11 @@ class BookingEventListeners {
     private final Clock clock;
 
     /**
-     * 주문 좌석을 선점으로 표시한다(선점 키·점유 인덱스, 본인 선택 정리, HELD 발행). 실패하면 던져 publication을 FAILED로 남긴다 — 재처리는 같은 값을 다시 쓴다. 선점 기한이 없는
-     * 2026-11-06 전 publication과 기한이 이미 지난 주문은 표시하지 않는다.
+     * 남은 {@link OrderCreated} publication의 주문 좌석을 선점으로 표시한다(선점 키·점유 인덱스, 본인 선택 정리, HELD 발행). 실패하면 던져 publication을
+     * FAILED로 남긴다 — 재처리는 같은 값을 다시 쓴다. 선점 기한이 없는 2026-11-06 전 publication과 기한이 이미 지난 주문은 표시하지 않는다.
+     *
+     * <p>새 publication은 생기지 않는다(ADR 0026). 미완료 {@code OrderCreated} publication이 남지 않은 것을 확인한 뒤 이 메서드와
+     * {@link OrderCreated}, {@link #ORDER_CREATED_LISTENER_ID}를 함께 지운다.
      */
     @ApplicationModuleListener(id = ORDER_CREATED_LISTENER_ID, propagation = Propagation.NOT_SUPPORTED)
     void on(final OrderCreated event) {

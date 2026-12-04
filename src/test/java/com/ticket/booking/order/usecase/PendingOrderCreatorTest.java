@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -34,7 +35,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.ticket.booking.OrderCreated;
 import com.ticket.booking.exception.BookingErrorCode;
 import com.ticket.booking.exception.BookingException;
 import com.ticket.booking.hold.domain.Hold;
@@ -43,6 +43,7 @@ import com.ticket.booking.order.domain.Order;
 import com.ticket.booking.order.domain.OrderRepository;
 import com.ticket.booking.order.domain.OrderSeat;
 import com.ticket.booking.order.domain.OrderState;
+import com.ticket.booking.order.usecase.PendingOrderCreator.CreatedOrder;
 import com.ticket.booking.seat.domain.HeldSeat;
 import com.ticket.booking.seat.domain.PerformanceSeatRepository;
 import com.ticket.member.api.MemberLookupApi;
@@ -51,8 +52,9 @@ import com.ticket.show.api.PerformanceSaleInfoApi;
 import com.ticket.show.api.PerformanceSaleSnapshot;
 
 /**
- * 주문 생성의 DB 구간을 고정한다 — 한 트랜잭션 안의 순서(회원 확인 → 좌석 선점 → 표시값 → 저장)와 조립 결과(orderKey, PENDING, 표시 snapshot, 좌석 단가 합계). 실제
- * PostgreSQL에서의 선점·롤백은 {@link SeatHoldIntegrationTest}와 {@link PendingOrderCreationTransactionTest}가 본다.
+ * 주문 생성의 DB 구간을 고정한다 — 한 트랜잭션 안의 순서(회원 확인 → 좌석 선점 → 표시값 → 저장)와 조립 결과(orderKey, PENDING, 표시 snapshot, 좌석 단가 합계), 커밋 뒤
+ * Redis 선점 표시에 넘길 좌석. 실제 PostgreSQL에서의 선점·롤백과 publication이 남지 않는지는 {@link SeatHoldIntegrationTest}와
+ * {@link PendingOrderCreationTransactionTest}가 본다.
  */
 @SuppressWarnings("NonAsciiCharacters")
 @ExtendWith(MockitoExtension.class)
@@ -74,9 +76,6 @@ class PendingOrderCreatorTest {
     @Mock
     private OrderRepository orderRepository;
 
-    @Mock
-    private ApplicationEventPublisher eventPublisher;
-
     private final Clock clock = Clock.system(ZoneId.of("Asia/Seoul"));
     private PendingOrderCreator pendingOrderCreator;
 
@@ -88,7 +87,6 @@ class PendingOrderCreatorTest {
                 performanceSaleInfoApi,
                 orderRepository,
                 new TimeOrderedKeys(clock),
-                eventPublisher,
                 clock);
         lenient()
                 .when(performanceSaleInfoApi.getSaleSnapshot(PERFORMANCE_ID, Set.copyOf(SEAT_IDS)))
@@ -97,56 +95,46 @@ class PendingOrderCreatorTest {
 
     /** 회원 확인과 좌석 선점이 예전 읽기 트랜잭션을 대신한다(2026-11-20 D6). 탈퇴 회원은 좌석을 DB에 적기 전에 끊긴다. */
     @Test
-    void 회원_확인_좌석_선점_표시값_저장_이벤트_발행_순서로_한다() {
+    void 회원_확인_좌석_선점_표시값_저장_순서로_한다() {
         stubHold(heldSeat(101L, 201L, 1L, BigDecimal.TEN), heldSeat(102L, 202L, 2L, BigDecimal.valueOf(20)));
         saveAssigningId(55L);
 
         pendingOrderCreator.create(hold(SEAT_IDS));
 
-        final InOrder inOrder = inOrder(
-                memberLookupApi, performanceSeatRepository, performanceSaleInfoApi, orderRepository, eventPublisher);
+        final InOrder inOrder =
+                inOrder(memberLookupApi, performanceSeatRepository, performanceSaleInfoApi, orderRepository);
         inOrder.verify(memberLookupApi).requireActive(MEMBER_ID);
         inOrder.verify(performanceSeatRepository)
                 .holdAvailableSeats(
                         eq(PERFORMANCE_ID), eq(SEAT_IDS), eq("hold-key"), eq(EXPIRES_AT), any(LocalDateTime.class));
         inOrder.verify(performanceSaleInfoApi).getSaleSnapshot(PERFORMANCE_ID, Set.copyOf(SEAT_IDS));
         inOrder.verify(orderRepository).save(any(Order.class));
-        inOrder.verify(eventPublisher).publishEvent(any(OrderCreated.class));
     }
 
     /**
-     * Redis 선점 표시에 필요한 값을 이벤트에 모두 담는다(ADR 0025). listener는 주문을 다시 읽지 않으므로 좌석 번호순 좌석, 판매 좌석 id, DB 선점 기한이 빠지면 표시할 수 없다.
+     * 커밋 뒤 Redis 선점 표시에 쓸 좌석을 돌려준다(ADR 0026). 표시는 주문을 다시 읽지 않으므로, 선점이 돌려준 판매 좌석 id와 물리 좌석 id를 좌석 번호순으로 담는다. 선점 UPDATE가
+     * 돌려주는 행의 순서는 정해져 있지 않다.
      */
     @Test
-    void 주문_생성_이벤트에_회차_좌석_선점_기한을_담는다() {
+    void 선점_표시에_쓸_좌석을_좌석_번호순으로_돌려준다() {
         stubHold(heldSeat(102L, 202L, 2L, BigDecimal.valueOf(20)), heldSeat(101L, 201L, 1L, BigDecimal.TEN));
         saveAssigningId(55L);
 
-        pendingOrderCreator.create(hold(SEAT_IDS));
+        final CreatedOrder created = pendingOrderCreator.create(hold(SEAT_IDS));
 
-        final ArgumentCaptor<OrderCreated> captor = ArgumentCaptor.forClass(OrderCreated.class);
-        verify(eventPublisher).publishEvent(captor.capture());
-        final OrderCreated event = captor.getValue();
-        assertThat(event.schemaVersion()).isEqualTo(OrderCreated.SCHEMA_VERSION);
-        assertThat(event.orderId()).isEqualTo(55L);
-        assertThat(event.memberId()).isEqualTo(MEMBER_ID);
-        assertThat(event.holdKey()).isEqualTo("hold-key");
-        assertThat(event.performanceId()).isEqualTo(PERFORMANCE_ID);
-        assertThat(event.seatIds()).containsExactly(201L, 202L);
-        assertThat(event.performanceSeatIdBySeatId())
-                .containsExactlyInAnyOrderEntriesOf(Map.of(201L, 101L, 202L, 102L));
-        assertThat(event.performanceSeatIds()).containsExactlyInAnyOrder(101L, 102L);
-        assertThat(event.holdExpiresAt())
-                .isEqualTo(EXPIRES_AT.atZone(clock.getZone()).toInstant());
+        assertThat(created.orderKey()).isEqualTo(savedOrder().getOrderKey());
+        assertThat(created.seats())
+                .containsExactly(new CreatedOrder.Seat(101L, 201L), new CreatedOrder.Seat(102L, 202L));
     }
 
+    /**
+     * 주문 생성은 이벤트를 발행하지 않는다(ADR 0026). 발행하면 Modulith가 주문마다 publication INSERT와 처리 중·완료 UPDATE를 각자 connection으로 커밋한다. 실제
+     * registry에 행이 남지 않는지는 {@link PendingOrderCreationTransactionTest}가 본다.
+     */
     @Test
-    void 저장하지_못하면_이벤트를_발행하지_않는다() {
-        stubHold(heldSeat(101L, 201L, 1L, BigDecimal.TEN));
-
-        assertThatThrownBy(() -> pendingOrderCreator.create(hold(SEAT_IDS))).isInstanceOf(BookingException.class);
-
-        verifyNoInteractions(eventPublisher);
+    void 주문_생성은_이벤트_발행기를_쓰지_않는다() {
+        assertThat(Arrays.stream(PendingOrderCreator.class.getDeclaredFields()))
+                .noneMatch(field -> ApplicationEventPublisher.class.isAssignableFrom(field.getType()));
     }
 
     @Test
@@ -191,7 +179,7 @@ class PendingOrderCreatorTest {
         stubHold(heldSeat(102L, 202L, 2L, BigDecimal.valueOf(20)), heldSeat(101L, 201L, 1L, BigDecimal.TEN));
         saveAssigningId(55L);
 
-        final String orderKey = pendingOrderCreator.create(hold(SEAT_IDS));
+        final String orderKey = pendingOrderCreator.create(hold(SEAT_IDS)).orderKey();
 
         final Order order = savedOrder();
         // 키 형식은 TimeOrderedKeysTest가 본다. 여기서는 주문 키 접두어와 저장된 키가 같은지만 본다.
@@ -235,8 +223,8 @@ class PendingOrderCreatorTest {
                 .thenReturn(saleSnapshot());
         saveAssigningId(55L);
 
-        final String first = pendingOrderCreator.create(hold(List.of(201L)));
-        final String second = pendingOrderCreator.create(hold(List.of(201L)));
+        final String first = pendingOrderCreator.create(hold(List.of(201L))).orderKey();
+        final String second = pendingOrderCreator.create(hold(List.of(201L))).orderKey();
 
         assertThat(first).isNotEqualTo(second);
     }
