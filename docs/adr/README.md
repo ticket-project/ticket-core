@@ -51,4 +51,5 @@
 | [0022](0022-seat-status-relay-and-single-expiration-claim.md) | 좌석 상태는 Lua 스크립트가 바꾸며 relay로 모든 인스턴스에 알리고, 만료는 Redis 만료 알림 없이 처리한다 | 일부 대체 → 0024 | 2026-10-28 |
 | [0023](0023-seat-lease-is-guarded-by-db.md) | 좌석 하나는 활성 주문 하나에만 — DB가 최종 판정한다 | 채택 | 2026-11-16 |
 | [0024](0024-order-holds-seats-in-db-redis-marks-after-commit.md) | 주문은 DB에서 좌석을 선점하고, Redis 선점 키는 커밋 뒤 표시로 쓴다 | 일부 대체 → 0025 | 2026-11-20 |
-| [0025](0025-order-hold-mark-via-event-publication.md) | 주문 생성 뒤 Redis 선점 표시는 이벤트 보관함(outbox)을 거쳐 비동기로 쓴다 | 채택 | 2026-11-25 |
+| [0025](0025-order-hold-mark-via-event-publication.md) | 주문 생성 뒤 Redis 선점 표시는 이벤트 보관함(outbox)을 거쳐 비동기로 쓴다 | 일부 대체 → 0026 | 2026-11-25 |
+| [0026](0026-order-hold-mark-best-effort-after-commit.md) | 주문 생성 뒤 Redis 선점 표시는 커밋 뒤 요청 스레드가 한 번 쓰고, 실패는 로그로만 남긴다 | 채택 | 2026-12-04 |

@@ -56,23 +56,23 @@ CreateOrderUseCase          (POST /api/v1/orders, ADR 0024)
        -> PENDING 주문·OrderSeat 저장(같은 회원·회차 PENDING 유일 인덱스 위반은 E5004)
             Order에는 show/performance/venue 표시 snapshot을, OrderSeat에는 등급·좌석 라벨·unitPrice
             snapshot을 함께 저장한다 — 둘 다 생성 후 불변이다.
-       -> OrderCreated 발행(회차, 좌석, 판매 좌석 id, 선점 기한). Modulith가 같은 트랜잭션에서
-          event_publication에 남긴다(ADR 0025)
-       -> 트랜잭션이 돌려주는 것은 orderKey뿐이다(entity를 트랜잭션 밖으로 내보내지 않는다)
+       -> 트랜잭션이 돌려주는 것은 orderKey와 선점한 좌석(판매 좌석 id·물리 좌석 id, 좌석 번호순)뿐이다
+          (entity를 트랜잭션 밖으로 내보내지 않는다). 이벤트는 발행하지 않는다(ADR 0026)
   -> DB 커밋 및 connection 반환. 여기까지 Redis를 바꾸지 않았으므로 실패해도 되돌릴 것이 없다
-  -> 응답. 선점 표시를 기다리지 않는다
-  -> (비동기, taskExecutor) BookingEventListeners.on(OrderCreated) → holdStore.markHeld → Lua 한 번
+  -> 커밋 뒤 선점 표시(요청 스레드, ADR 0026): holdStore.markHeld → Lua 한 번
        -> 선점 기한이 Redis 시계로 이미 지났으면 아무것도 쓰지 않는다
        -> 좌석마다 Redis 선점 키(값 holdKey, PXAT = 선점 기한)와 점유 인덱스(점수 = 선점 기한)를 쓴다
        -> 주문 회원 소유 selection만 해제(남의 selection은 그대로)
        -> 좌석마다 HELD를 relay 채널에 PUBLISH → 각 인스턴스가 모아서 WebSocket으로 보낸다
-       -> 실패하면 publication이 FAILED로 남아 1분 안에 다시 쓴다
+       -> 실패하면 WARN 로그만 남기고 다시 쓰지 않는다. 주문은 성공이다
+  -> 응답
 ~~~
 
 같은 회원·회차의 주문 생성은 락으로 줄 세우지 않는다(2026-10-19까지는 `ORDER_CREATE` 락이 흐름 전체를
 감쌌다). "회원·회차당 PENDING 주문 하나"는 DB 유일 인덱스 `uk_orders_pending_member_performance`가 지키고,
 같은 회원이 동시에 보낸 두 번째 요청은 어디서 부딪히든 `E5004`를 받는다 — 앞 주문의 선점 표시가 지운 selection(본인 선택
 확인에서 PENDING을 확인), 같은 좌석의 DB 선점(선점이 모자랄 때 PENDING을 확인), 다른 좌석이면 주문 저장의 유일 제약.
+앞 주문의 선점 표시가 실패해 selection이 남아 있어도 뒤의 두 곳에서 `E5004`다.
 만료 시각이 지났지만 청소(5초 간격)가 아직 정리하지 않은 PENDING이 있으면 그 몇 초 동안 같은 회원·회차 주문도
 `E5004`다(2026-11-09 전에는 그 자리에서 만료시키고 다시 확인했다).
 유일 제약에서 부딪힌 경우 PostgreSQL·Hibernate 로그에 유일 인덱스 위반이 남는다. 정상 동작이라 오류로 다루지 않는다.
@@ -85,17 +85,18 @@ CreateOrderUseCase          (POST /api/v1/orders, ADR 0024)
 `performance_seats`의 `held_by_hold_key`·`held_until`을 조건부 UPDATE로 적는다. 같은 좌석을 동시에 적으면 뒤 트랜잭션이 행
 잠금을 기다렸다가 거절되고, 좌석 집합이 엇갈려 교착이 나면 PostgreSQL이 끊은 쪽도 `E6000`이다. 만료는 선점 기한(= 주문
 만료 시각)이 지나면 다음 주문이 덮어쓰므로 DB에서 할 일이 없고, 취소는 같은 트랜잭션에서 기한을 취소 시각으로 당긴다.
-Redis 선점 키는 판정하지 않는 표시다. 남이 그 좌석을 선택하지 못하게 하고 점유 조회·좌석 알림에 쓰인다. 커밋 뒤 비동기로
-쓰고 DB 선점 기한과 같은 절대 시각에 풀린다.
+Redis 선점 키는 판정하지 않는 표시다. 남이 그 좌석을 선택하지 못하게 하고 점유 조회·좌석 알림에 쓰인다. 커밋 뒤 요청
+스레드가 한 번 쓰고 DB 선점 기한과 같은 절대 시각에 풀린다.
 `PerformanceSeat`는 `@Version`(낙관적 락)만 갖고 상태를 바꾸는 메서드가 없다 — 결제 승인 시점에
 `PerformanceSeat`를 `RESERVED`로 전이하는 흐름이 아직 없다([#219](https://github.com/ticket-project/ticket-core/issues/219)). `PerformanceSeat.state`는 판매 좌석 편성(`AVAILABLE`)을
 나타낼 뿐 주문 확정으로 바뀌지 않는다.
 
-선점 표시는 응답 뒤에 쓰므로, 표시가 끝날 때까지(평소 수 ms) 다른 사용자 화면에서 그 좌석이 비어 보일 수 있다. 표시가
-실패하면 publication이 FAILED로 남아 1분 안에 다시 쓰고, 서버가 처리 중에 멈추면 멈춤 판정(처리 중 10분) 뒤 다시 쓴다. 그
-사이 남이 골라 주문하면 DB 선점이 `E6000`으로 막는다. 재처리 전에 주문이 취소됐으면 늦은 재처리가 표시를 다시 써서 그 좌석이
-선점 기한까지 점유로 보인다(주문을 다시 읽지 않는다, [ADR 0025](adr/0025-order-hold-mark-via-event-publication.md)).
-선점 기한이 없는 2026-11-06 전 `OrderCreated` publication은 표시하지 않고 끝낸다. selection은 판매 정합성을 지키지 않지만 주문의 전제 조건이다 — 본인이 선택 중인 좌석으로만
+선점 표시는 응답 전에 끝나므로 응답 직후 다른 사용자 화면에서도 그 좌석이 선점으로 보인다. 표시가 실패하면 다시 쓰지 않고
+WARN 로그(`주문 생성 뒤 선점 표시에 실패했습니다.`)만 남긴다. 그 좌석은 주문자의 selection이 남은 선택 TTL(최대 5분) 동안
+점유로 보였다가 결제나 선점 기한까지 비어 보이고, 그 사이 남이 골라 주문하면 DB 선점이 `E6000`으로 막는다
+([ADR 0026](adr/0026-order-hold-mark-best-effort-after-commit.md)). 롤링 배포 중 앞 버전이 남긴 `OrderCreated` publication은
+`BookingEventListeners`가 이벤트에 담긴 값만으로 표시해 비우고(주문을 다시 읽지 않는다, [ADR 0025](adr/0025-order-hold-mark-via-event-publication.md)),
+선점 기한이 없는 2026-11-06 전 publication은 표시하지 않고 끝낸다. selection은 판매 정합성을 지키지 않지만 주문의 전제 조건이다 — 본인이 선택 중인 좌석으로만
 주문을 시작할 수 있다.
 
 주문 생성, 주문 상세, 주문 상태 응답의 시간 계약은 동일하다. `expiresAt`은 서버의 절대

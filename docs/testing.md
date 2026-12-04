@@ -91,11 +91,12 @@ Testcontainers를 쓰고, 그렇지 않으면 순수 단위 테스트로 둔다.
 
 Event Publication Registry 자체(첫 시도 실패 → FAILED, 재처리 성공 → COMPLETED, 재시도 상한 초과 → 자동 제외, 후처리 스레드가 `taskExecutor`인지)는
 `EventPublicationMaintenanceScenarioTest`(`shared.config`)가 Modulith `Scenario`와 테스트 전용 `ProbeEvent`로 검증한다.
-booking 이벤트는 따로 고정한다. 주문 생성은 `OrderCreated`를 주문과 같은 트랜잭션에서 남긴다(`PendingOrderCreationTransactionTest`가
-성공 때 publication 하나가 남고 롤백 때 함께 사라지는지 본다, ADR 0025).
+booking 이벤트는 따로 고정한다. 주문 생성은 이벤트를 발행하지 않고 커밋 뒤 요청 스레드가 Redis 선점 표시를 쓴다(ADR 0026).
+`PendingOrderCreationTransactionTest`가 성공·롤백 모두 publication이 남지 않는지, `CreateOrderUseCaseTest`가 표시 호출과 실패해도 같은 응답인지,
+`BookingHappyPathE2ETest`가 응답 직후 표시가 있는지 본다.
 
-- 주문 생성·취소·만료가 내는 `OrderCreated`·`OrderTerminated`·`OrdersExpired`의 내용(발행기는 mock): `PendingOrderCreatorTest`,
-  `CancelOrderUseCaseTest`, `ExpireOrderUseCaseTest`.
+- 주문 취소·만료가 내는 `OrderTerminated`·`OrdersExpired`의 내용(발행기는 mock): `CancelOrderUseCaseTest`, `ExpireOrderUseCaseTest`.
+  `OrderCreated`는 앞 버전이 남긴 publication을 비우는 listener 쪽만 고정한다(아래 두 테스트).
 - 커밋 후 리스너의 해제·묶음 부분 실패: `BookingEventListenersTest`. 저장된 listener id와 미완료 publication 재처리:
   `BookingEventListenerIdContractTest`.
 - 새 publication 실패·재처리 테스트는 `Scenario`로 listener 완료를 기다린다. 고정 clock과 deterministic fake를 쓰고
@@ -113,8 +114,8 @@ DB와 Redis가 함께 맞는지 본다.
 
 - 회차당 같은 회원은 `PENDING` 주문을 하나만 가질 수 있다. 한 테스트에서 주문을 여러 번 만들면 앞 주문을
   취소해야 한다.
-- 커밋 후 처리는 `@ApplicationModuleListener`가 요청 스레드 밖에서 비동기로 끝낸다. 고정 sleep 대신
-  Awaitility(`await().atMost(...).until(...)`)로 조건을 기다린다.
+- 주문 생성 뒤 선점 표시는 응답 전에 끝나므로 기다리지 않고 바로 본다. 취소·만료 뒤 해제는 `@ApplicationModuleListener`가 요청 스레드
+  밖에서 비동기로 끝낸다. 고정 sleep 대신 Awaitility(`await().atMost(...).until(...)`)로 조건을 기다린다.
 
 ### Core 두 대
 
