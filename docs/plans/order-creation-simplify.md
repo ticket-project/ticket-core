@@ -92,7 +92,8 @@ Redis를 아직 쓰지 않았으므로 실패해도 되돌릴 것이 없다.
 ### 4. 커밋 뒤 Redis 표시(`markHeld`)
 
 [ADR 0025](../adr/0025-order-hold-mark-via-event-publication.md)가 이 단계를 요청 스레드에서 이벤트 보관함 listener(비동기)로 옮기고
-유지 시간을 DB 선점 기한(`PXAT`)으로 바꿨다. 아래는 ADR 0024 당시 설계다.
+유지 시간을 DB 선점 기한(`PXAT`)으로 바꿨다. [ADR 0026](../adr/0026-order-hold-mark-best-effort-after-commit.md)이 다시 요청 스레드로
+되돌렸다(`PXAT`는 유지). 아래는 ADR 0024 당시 설계다.
 
 지금의 확정 스크립트(`CONFIRM_HELD_SCRIPT`)를 바꾼다. 좌석 키 n개를 한 번에 처리한다.
 

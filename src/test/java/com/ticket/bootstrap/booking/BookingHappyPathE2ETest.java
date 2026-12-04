@@ -6,10 +6,13 @@ import static org.awaitility.Awaitility.await;
 import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import com.ticket.booking.hold.domain.HoldStore;
+import com.ticket.booking.selection.domain.SeatSelectionStore;
 import com.ticket.bootstrap.support.BookingE2ETestSupport;
 
 import tools.jackson.databind.JsonNode;
@@ -23,6 +26,12 @@ import tools.jackson.databind.JsonNode;
 @SuppressWarnings("NonAsciiCharacters")
 class BookingHappyPathE2ETest extends BookingE2ETestSupport {
     private static final Duration ASYNC_TIMEOUT = Duration.ofSeconds(10);
+
+    @Autowired
+    private HoldStore holdStore;
+
+    @Autowired
+    private SeatSelectionStore seatSelectionStore;
 
     @Test
     void 기존_프론트가_공연_가격과_좌석_배치도를_조회할_수_있다() {
@@ -74,9 +83,15 @@ class BookingHappyPathE2ETest extends BookingE2ETestSupport {
         assertThat(detail.getStatusCode()).isEqualTo(HttpStatus.OK);
         final JsonNode order = requireData(detail.getBody(), "주문 상세");
         assertThat(order.get("status").asText()).isEqualTo("PENDING");
-        // 5. 주문이 잡은 좌석은 hold로 계속 점유 상태여야 한다.
-        //    선택 해제와 HELD 전파는 커밋 후 background에서 끝나므로 폴링으로 기다린다.
-        await("주문한 좌석이 hold로 점유 유지").atMost(ASYNC_TIMEOUT).until(() -> SEAT_OCCUPIED.equals(seatStatus(token, seatId)));
+        // 5. 주문이 잡은 좌석은 hold로 계속 점유 상태여야 한다. Redis 선점 표시는 응답 전에 요청 스레드가 끝낸다(ADR 0026):
+        //    응답 직후 선점 인덱스에 좌석이 있고 주문자의 선택은 지워져 있다. 기다리지 않고 바로 본다.
+        assertThat(holdStore.getHoldingSeatIds(PERFORMANCE_ID))
+                .as("주문 응답 직후 선점 표시가 없다")
+                .containsExactly(seatId);
+        assertThat(seatSelectionStore.getHolder(PERFORMANCE_ID, seatId))
+                .as("주문 응답 직후 주문자의 선택이 남아 있다")
+                .isNull();
+        assertThat(seatStatus(token, seatId)).isEqualTo(SEAT_OCCUPIED);
         assertThat(seatStatus(token, SEAT_IDS.get(1))).as("주문하지 않은 좌석까지 점유됐다").isEqualTo(SEAT_AVAILABLE);
         // 6. 취소.
         final ResponseEntity<JsonNode> cancel = delete("/api/v1/orders/" + orderKey, token);
