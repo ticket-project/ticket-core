@@ -17,8 +17,9 @@ CloudFront가 60초 동안 대신 응답한다. 두 API는 인증과 무관하�
 ```
 
 - CloudFront 배포·us-east-1 인증서·정책은 Terraform 밖에서 한 번 만들어 늘 켜 둔다. 요청이 없으면 요금이 없다.
-- 켜고 끄는 것은 [`dns.tf`](../../ops/terraform/dns.tf)다. 켜면 `oneticket.site`가 CloudFront를, `origin.oneticket.site`가 그때 만든
-  ALB를 가리킨다. 끄면 둘 다 원래 A 레코드로 돌아간다. ALB는 켤 때마다 새로 만들어져 주소가 바뀌므로 CloudFront는 이 고정 이름으로 닿는다.
+- DNS는 [`dns.tf`](../../ops/terraform/dns.tf)가 관리한다. `oneticket.site`는 늘 CloudFront를 가리키고, `origin.oneticket.site`는 켤 때
+  그때 만든 ALB를 가리키게 만들고 끌 때 지운다. 꺼진 동안에는 CloudFront가 원본에 닿지 못해 오류를 낸다. ALB는 켤 때마다 새로 만들어져
+  주소가 바뀌므로 CloudFront는 이 고정 이름으로 닿는다.
 - 나머지 요청(FE 화면, 다른 API, WebSocket)은 캐시 없이 받은 헤더 그대로 ALB로 간다.
 
 ## 정한 것

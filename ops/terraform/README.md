@@ -37,7 +37,7 @@ ECS를 켜 둔 동안은 misc 서버로도 되지만, ECS를 끈 채 DB만 볼 �
 
 - 상태 파일은 S3 `ticket-tfstate-850213989711`에 있다(버전 관리, 잠금 파일).
 - RDS(생성·삭제)·ACM 인증서·ECR·SSM 비밀값(REDIS_HOST 제외)·CloudFront 배포는 Terraform 밖이다. Cloudflare DNS 주소는 `dns.tf`가
-  켤 때 `oneticket.site`는 CloudFront로, 나머지는 ALB로 바꾸고 끌 때 원래 A 레코드로 되돌린다.
+  관리한다. `oneticket.site`는 켜든 끄든 CloudFront를 가리키고, ALB를 가리키는 이름(`origin`·`queue`·`queue-state`)은 켤 때 만들고 끌 때 지운다.
 - CloudFront 배포(`EJOPHMIO77QH5`)는 늘 켜 두고 `origin.oneticket.site`로 ALB에 닿는다. 설정값은 [설계](../../docs/plans/cdn-public-gets.md)에 있다.
 - 켤 때 Redis는 새로 만들어져 빈 상태로 시작하고, 주소는 SSM `/ticket/prod/{core,queue}/REDIS_HOST`가 따라간다.
 - 태스크 정의의 내용(이미지·환경 변수)은 Core `ops/ecs/ticket-be.json`, queue `deploy/ecs/*.json`이 원본이고 배포 workflow가 등록한다.
@@ -61,7 +61,8 @@ ECS를 켜 둔 동안은 misc 서버로도 되지만, ECS를 끈 채 DB만 볼 �
 켜기(`on=true`, apply 약 5분 + 서비스 안정까지 약 5분):
 
 1. 동시에 시작: NAT(1~2분), ALB·리스너(2~3분), Redis 두 개(4~5분, 가장 길다), RDS 시작(멈춰 있었으면 수 분, `rds.tf`가 AWS CLI로 켜고 기다린다. 이 PC에 AWS CLI가 필요하다). 부하 발생기는 `on`과 따로 `loadgen_count`로 켠다(`loadgen.tf`).
-2. DNS는 ALB가 생기면 바로 바꾼다. 옛 A 레코드는 5분까지 캐시될 수 있어, 서비스보다 먼저 바꿔 두는 편이 낫다.
+2. ALB를 가리키는 DNS 레코드는 ALB가 생기면 바로 만든다. 꺼진 동안 그 이름을 조회한 DNS 서버는 "없음" 응답을 30분(SOA 최소 TTL)까지
+   기억할 수 있어, 서비스보다 먼저 만들어 두는 편이 낫다. 서비스가 안정된 뒤에도 `https://oneticket.site`가 원본 오류를 내면 이 때문이다.
 3. 위가 모두 끝나면(REDIS_HOST SSM 생성, RDS available 포함) 서비스 개수를 올린다(`ecs.tf`의 `depends_on`).
    태스크는 시작할 때 SSM 비밀값을 읽고 Core는 DB에 붙으므로, 이 순서가 아니면 시작에 실패하고 ECS가 다시 시도한다(2026-11-17 15:01).
 4. apply가 끝난 뒤에도 서버가 뜨고(약 2분) 태스크가 대상 그룹에서 healthy가 되기까지(Core 최대 약 5분) 걸린다.
